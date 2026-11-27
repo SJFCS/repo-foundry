@@ -68,7 +68,7 @@ split_commits = false
 # references and the remaining numbers in lists such as "#1, #2".
 link_parsers = [
     { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
-    { pattern = '(?:^|[\s(])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
+    { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
 ]
 # An array of regex based parsers for extracting data from the commit message.
 # Assigns commits to groups.

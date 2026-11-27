@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/cliff-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
 git -C "$root" cliff --config "$config" \
-  --with-commit $'fix(cliff): issue links\n\nrefs #101, closed #102, fixes #103, #104\n#201, #202\nclosed:#203' \
+  --with-commit $'fix(cliff): issue links\n\nrefs #101, closed #102, fixes #103, #104\n#201, #202\nclosed:#203\nclosed #204,#205,#206' \
   >"$tmp/local.md"
 # shellcheck disable=SC2016
 if grep -Eq '\$REPO|cocogitto/cocogitto' "$tmp/local.md"; then
@@ -30,7 +30,10 @@ for expected in \
   '[#104](https://github.com/SJFCS/repo_template/issues/104)' \
   '[#201](https://github.com/SJFCS/repo_template/issues/201)' \
   '[#202](https://github.com/SJFCS/repo_template/issues/202)' \
-  '[closed #203](https://github.com/SJFCS/repo_template/issues/203)'; do
+  '[closed #203](https://github.com/SJFCS/repo_template/issues/203)' \
+  '[closed #204](https://github.com/SJFCS/repo_template/issues/204)' \
+  '[#205](https://github.com/SJFCS/repo_template/issues/205)' \
+  '[#206](https://github.com/SJFCS/repo_template/issues/206)'; do
   if ! grep -Fq "$expected" "$tmp/local.md"; then
     echo "missing expected issue link: $expected" >&2
     exit 1
