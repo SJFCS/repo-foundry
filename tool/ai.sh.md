@@ -16,18 +16,24 @@ npm install -g czg @commitlint/cli
   # 每次真正执行 git commit 时，它读取 .commitlintrc.js 里的 rules，检查提交信息是否符合规则；不合规就直接报错中断提交。
 
 # 方式二：先输出为 .md 文件，再用你的 cat 查看渲染结果
+# 以下命令默认在仓库根目录执行；如果在 tool/ 目录，使用 --config ../cliff.toml
 git cliff --config ./cliff.toml -o CHANGELOG.md
 git cliff | bat -l md
 
 cat CHANGELOG.md
 
-# GitHub 链接与 New Contributors
-# git-cliff 会使用 cliff.toml 中 remote.github 的 owner/repo 生成提交、PR 和作者链接。
-# 公开仓库且提交量不大时可以不传 Token；私有仓库或历史较长时建议传入 GITHUB_TOKEN，避免 API 鉴权失败或限流。
-GITHUB_TOKEN=你的Token git cliff --config ./cliff.toml -o CHANGELOG.md
+# GitHub 链接完全在本地拼接
+# cliff.toml 开头的 postprocessors 会把 $REPO 替换成仓库地址，不会查询 GitHub API。
+# 提交和 compare 链接都不需要 GITHUB_TOKEN，也不需要额外传 --offline。
+git cliff --config ./cliff.toml -o CHANGELOG.md
 
-# 离线模式仍会生成提交链接，但 New Contributors 依赖的 PR 与首次贡献信息会省略。
-git cliff --config ./cliff.toml --offline -o CHANGELOG.md
+# 仓库地址只需修改 cliff.toml 开头 postprocessors 中的 replace 值。
+# New Contributors 已移除，因为它需要调用 GitHub API 判断是否首次贡献。
+
+# issue 链接：cliff.toml 的 link_parsers 会把 refs #1、closed #2、fixes #3
+# 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues。
+# 仓库地址同样复用 $REPO。
+# czg-issue.sh 默认前缀是 closed，可用 CZ_ISSUE_PREFIX=refs 或 fixes 覆盖。
 
 
 keepachangelog.toml：采用Keep a Changelog 格式的变更日志。

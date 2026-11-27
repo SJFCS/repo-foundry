@@ -52,7 +52,11 @@ const prompt = definePrompt({
     breaklineNumber: 100,
     breaklineChar: '|',
     skipQuestions: selectedIssues ? ['footerPrefix'] : [],
-    issuePrefixes: [{ value: 'closed', name: 'closed:   已处理相关 ISSUE' }],
+    issuePrefixes: [
+        { value: 'closed', name: 'closed:   已处理相关 ISSUE' },
+        { value: 'fixes', name: 'fixes:    修复相关 ISSUE' },
+        { value: 'refs', name: 'refs:     引用相关 ISSUE' },
+    ],
     customIssuePrefixAlign: 'top',
     emptyIssuePrefixAlias: '跳过',
     customIssuePrefixAlias: '自定义',
