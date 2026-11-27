@@ -1,51 +1,51 @@
 # 版本、Tag 与 GitHub Release 操作指南
 
-- 仓库：`SJFCS/repo_template`
-- 日期：2026-11-27
-- 维护：SongJinfeng
 - 相关脚本：`tool/changelog-split.sh`
 
-## 1. 为什么现在全是 `[unreleased]`
-
-git-cliff 的版本边界来自 Git tag，不来自提交时间，也不来自 GitHub Release。
-
-当前仓库没有任何 tag：
-
-```bash
-git tag | wc -l
-# 0
-```
-
-所以所有提交都被归入 `unreleased`。
-
-- 打第一个 tag：此前全部历史都会进入这个版本。
-- tag 之后的新提交：重新进入 `unreleased`。
-- tag 指向 HEAD：`unreleased` 会为空。
-- tag 名称默认只要包含数字就能识别，例如 `v0.1.0`、`1.0.0`。
-
-想让旧历史拆成多个版本，需要给历史提交补 tag；当前仓库还没有这一步。
-
-## 2. 发布一个新版本
+## 发布一个新版本
 
 在仓库根目录执行：
 
 ```bash
-cd /Users/admin/Workspace/MY/gitconfigrepo
-
-# 1. 计算下一个版本；当前仓库会得到 0.1.0
-next=$(git cliff --bumped-version)
+# 1. 计算版本版本号；
+NEXT_VERSION=$(git cliff --bumped-version)
 
 # 2. 把未发布内容追加到 CHANGELOG.md
-[ -f CHANGELOG.md ] || : > CHANGELOG.md
-git cliff --unreleased --tag "v$next" --prepend CHANGELOG.md
+CHANGELOG_DIR="$(pwd)/CHANGELOG"
+[ -d "$CHANGELOG_DIR" ] || mkdir -p "$CHANGELOG_DIR"
+[ -f CHANGELOG-$NEXT_VERSION.md ] || : > ${NEXT_VERSION#v}.md
+git cliff --unreleased --tag "v$NEXT_VERSION" --prepend ${NEXT_VERSION#v}.md
 
 # 3. 提交 changelog，并给这个提交打 tag
-git add CHANGELOG.md
-git commit -m "chore(version): v$next"
-git tag -a "v$next" -m "v$next"
+git add $CHANGELOG_DIR/$NEXT_VERSION.md
+git commit -m "chore(version): v$NEXT_VERSION"
+git tag -a "v$NEXT_VERSION" -m "v$NEXT_VERSION"
 
 # 4. 推送提交和 tag
 git push origin main --follow-tags
+
+## 4. 手动创建 GitHub Release
+
+只 push tag 不会创建 GitHub Release 页面，需要额外调用 GitHub API 可使用 `gh`。
+
+```bash
+gh auth login
+
+gh release create "v$NEXT_VERSION" \
+  --title "v$NEXT_VERSION" \
+  --notes-file "changelog/${NEXT_VERSION#v}.md"
+```
+
+也可以不生成分版本文件，直接现场生成 Release 正文：
+
+```bash
+git cliff --latest --strip all > /tmp/release-notes.md
+gh release create "v0.1.0" --title "v0.1.0" --notes-file /tmp/release-notes.md
+```
+
+- `--latest`：取最新 tag 对应的一次发布。
+- `--strip all`：去掉全局 header/footer，只留该版本内容。
+- 必须在 tag 创建之后再执行，否则 `--latest` 不是你要发布的版本。
 ```
 
 说明：
@@ -53,12 +53,6 @@ git push origin main --follow-tags
 - `--prepend` 要求 `CHANGELOG.md` 已存在，所以先用 `[ -f ... ] || : > ...` 创建空文件。
 - tag 必须是语义化版本，推荐 `vX.Y.Z`。
 - 发版提交用 `chore(version):`；`cliff.toml` 会跳过这类提交，不会进入下一版 changelog。
-- 本机开了 `tag.gpgSign=true`，`git tag -a` 会尝试 GPG 签名。如果只是本地试，或签名失败：
-
-```bash
-git -c tag.gpgSign=false -c tag.forceSignAnnotated=false \
-  tag -a "v$next" -m "v$next"
-```
 
 ## 3. 按版本拆分 Changelog
 
@@ -85,29 +79,6 @@ changelog/
 ./tool/changelog-split.sh /tmp/changelog
 ```
 
-## 4. 手动创建 GitHub Release
-
-只 push tag 不会创建 GitHub Release 页面，需要额外调用 GitHub API 或 `gh`。
-
-```bash
-gh auth status
-./tool/changelog-split.sh
-
-gh release create "v$next" \
-  --title "v$next" \
-  --notes-file "changelog/${next#v}.md"
-```
-
-也可以不生成分版本文件，直接现场生成 Release 正文：
-
-```bash
-git cliff --latest --strip all > /tmp/release-notes.md
-gh release create "v0.1.0" --title "v0.1.0" --notes-file /tmp/release-notes.md
-```
-
-- `--latest`：取最新 tag 对应的一次发布。
-- `--strip all`：去掉全局 header/footer，只留该版本内容。
-- 必须在 tag 创建之后再执行，否则 `--latest` 不是你要发布的版本。
 
 ## 5. 自动创建 GitHub Release
 
@@ -170,13 +141,13 @@ git push origin v0.2.0
 ```bash
 cd /Users/admin/Workspace/MY/gitconfigrepo
 
-next=$(git cliff --bumped-version)
+NEXT_VERSION=$(git cliff --bumped-version)
 [ -f CHANGELOG.md ] || : > CHANGELOG.md
-git cliff --unreleased --tag "v$next" --prepend CHANGELOG.md
+git cliff --unreleased --tag "v$NEXT_VERSION" --prepend CHANGELOG.md
 
 git add CHANGELOG.md
-git commit -m "chore(version): v$next"
-git tag -a "v$next" -m "v$next"
+git commit -m "chore(version): v$NEXT_VERSION"
+git tag -a "v$NEXT_VERSION" -m "v$NEXT_VERSION"
 git push origin main --follow-tags
 
 ./tool/changelog-split.sh
@@ -220,3 +191,22 @@ git cliff --latest
 ### 第一个版本为什么包含全部历史
 
 因为它是第一个 tag，没有上一个 tag 作为边界。想要历史版本，需要给旧提交补 tag。
+
+
+
+## FAQ
+
+### 1. 为什么 `git cliff` 后文档内是 `[unreleased]`
+
+git-cliff 的版本边界来自 Git tag。当前仓库没有任何 tag 时所有提交都被归入 `unreleased`。查看 tag :
+
+```bash
+git tag 
+# 0
+```
+
+- 打第一个 tag：此前全部历史都会进入这个版本。
+- tag 之后的新提交：重新进入 `unreleased`。
+- tag 指向 HEAD：`unreleased` 会为空。
+
+想让旧历史拆成多个版本，需要给历史提交补 tag。
