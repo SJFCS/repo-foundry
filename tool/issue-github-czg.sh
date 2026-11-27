@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-for cmd in gh fzf czg; do
-  if ! command -v "$cmd" >/dev/null 2>&1; then
-    echo "缺少命令: $cmd" >&2
-    exit 1
+
+require_command() {
+  local missing=() cmd
+  for cmd in "$@"; do
+    command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+  done
+  if ((${#missing[@]})); then
+    printf '缺少命令: %s\n' "${missing[*]}" >&2
+    return 1   # 或 exit 1
   fi
-done
+}
+
+require_command git fzf bat
+
 
 state="${CZ_ISSUE_STATE:-open}"
 limit="${CZ_ISSUE_LIMIT:-100}"
