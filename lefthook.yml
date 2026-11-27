@@ -1,6 +1,8 @@
 # lefthook install
 prepare-commit-msg:
   commands:
+    ensure-editor:
+      run: git config --local core.editor cat
     czg:
       # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
       interactive: true
@@ -10,7 +12,7 @@ prepare-commit-msg:
         fi
         czg  --hook {1} < /dev/tty
       # 使用了 git commit -m 时直接跳过 czg
-
+      # 配置 git config --local core.editor cat 跳过编辑器,只针对当前这一个 Git 仓库生效
 commit-msg:
   commands:
     commitlint:
