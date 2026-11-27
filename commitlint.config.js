@@ -33,6 +33,12 @@ const types = [
     { value: 'revert', name: '⏪ revert:   回滚之前的提交', emoji: '⏪' },
 ]
 
+const issuePrefixes = [
+    { value: 'closes', name: 'closes:   关闭相关 ISSUE' },
+    { value: 'refs', name: 'refs:     引用相关 ISSUE' },
+]
+const issuePrefixHint = issuePrefixes.map(({ value }) => value).join(' / ')
+
 const prompt = definePrompt({
     alias: { fd: 'docs: fix typos' },
     messages: {
@@ -42,7 +48,7 @@ const prompt = definePrompt({
         subject: '简要描述本次变更（使用祈使句）：\n',
         body: '补充详细的变更说明（可选），使用 "|" 换行：\n',
         breaking: '列出破坏性变更（可选），使用 "|" 换行：\n',
-        footerPrefixesSelect: '选择关联的 ISSUE 类型（可选）：',
+        footerPrefixesSelect: `选择关联的 ISSUE 前缀（可选，比如：${issuePrefixHint}）：`,
         customFooterPrefix: '输入 ISSUE 前缀：',
         footer: '关联的 ISSUE 编号，可填写多个，例如：#31, #34：\n',
         generatingByAI: '正在通过 AI 生成提交描述...',
@@ -69,10 +75,7 @@ const prompt = definePrompt({
     breaklineNumber: 100,
     breaklineChar: '|',
     skipQuestions: selectedIssues ? ['footerPrefix'] : [],
-    issuePrefixes: [
-        { value: 'closes', name: 'closes:   关闭相关 ISSUE' },
-        { value: 'refs', name: 'refs:     引用相关 ISSUE' },
-    ],
+    issuePrefixes,
     customIssuePrefixAlign: 'top',
     emptyIssuePrefixAlias: '跳过',
     customIssuePrefixAlias: '自定义',

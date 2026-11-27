@@ -19,6 +19,10 @@ set -euo pipefail
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 export ROOT_DIR
 
+# shellcheck source=tool/changelog-env.sh
+source "$ROOT_DIR/tool/changelog-env.sh"
+changelog_export_repo
+
 # 检查命令是否存在，缺失时一次性列出后返回非零。
 require_command() {
   local missing=() cmd

@@ -2,6 +2,9 @@
 # https://git-cliff.org/docs/configuration
 
 [changelog]
+# 模板可选字段（环境变量）：
+#   CHANGELOG_REPO          仓库地址，默认 https://github.com/SJFCS/repo_template
+#   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
 header = """
@@ -11,10 +14,12 @@ All notable changes to this project will be documented in this file. See [conven
 # A Tera template to be rendered for each release in the changelog.
 # See https://keats.github.io/tera/#getting-started
 body = """
+{%- set repo = get_env(name="CHANGELOG_REPO", default="https://github.com/SJFCS/repo_template") | trim_end_matches(pat="/") -%}
+{%- set show_authors = get_env(name="CHANGELOG_SHOW_AUTHORS", default="true") | lower -%}
 ---
 {% if version %}\
     {% if previous.version %}\
-        ## [{{ version | trim_start_matches(pat="v") }}]($REPO/compare/{{ previous.version }}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+        ## [{{ version | trim_start_matches(pat="v") }}]({{ repo }}/compare/{{ previous.version }}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
     {% else %}\
         ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
     {% endif %}\
@@ -26,20 +31,20 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - **({{commit.scope}})**{% if commit.breaking %} ![BREAKING]($REPO/raw/main/assets/breaking.svg){% endif %} \
-            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}{{ self::issue_links(commit=commit) }}
+        - **({{commit.scope}})**{% if commit.breaking %} ![BREAKING]({{ repo }}/raw/main/assets/breaking.svg){% endif %} \
+            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}{% if commit.breaking_description %}{{ "\n" }}    > **BREAKING:** {{ commit.breaking_description | replace(from="\n", to="\n" ~ "    > ") }}{% endif %}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - {% if commit.breaking %}![BREAKING]($REPO/raw/main/assets/breaking.svg) {% endif %}\
-                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}{{ self::issue_links(commit=commit) }}
+            - {% if commit.breaking %}![BREAKING]({{ repo }}/raw/main/assets/breaking.svg) {% endif %}\
+                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}{% if commit.breaking_description %}{{ "\n" }}    > **BREAKING:** {{ commit.breaking_description | replace(from="\n", to="\n" ~ "    > ") }}{% endif %}
         {% endif -%}
     {% endfor -%}
 {% endfor %}\n
-{%- macro issue_links(commit) -%}
-{%- if commit.links %}, {% for link in commit.links | unique(attribute="href") %}[{{ link.text }}]({{ link.href }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif -%}
+{%- macro issue_links(commit, repo) -%}
+{%- if commit.links %}, {% for link in commit.links | unique(attribute="href") %}[{{ link.text }}]({{ link.href | replace(from="$REPO", to=repo) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif -%}
 {%- endmacro -%}
 """
 # A Tera template to be rendered as the changelog's footer.
@@ -49,12 +54,6 @@ footer = """
 """
 # Remove leading and trailing whitespaces from the changelog's body.
 trim = true
-# postprocessors
-postprocessors = [
-    # Replace the placeholder `<REPO>` with a URL.
-    { pattern = '\$REPO', replace = "https://github.com/SJFCS/repo_template" }, # replace repository URL "git remote get-url origin"
-]
-
 [git]
 # Parse commits according to the conventional commits specification.
 # See https://www.conventionalcommits.org
@@ -66,6 +65,7 @@ split_commits = false
 # Extract issue references from commit messages, including footers such as
 # "refs #1", "closed #2" and "fixes #3". The second parser also handles bare
 # references and the remaining numbers in lists such as "#1, #2".
+# `$REPO` is replaced with CHANGELOG_REPO by the issue_links template macro.
 link_parsers = [
     { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
     { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },

@@ -34,6 +34,10 @@ ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG="$ROOT_DIR/cliff.toml"
 OUT_DIR="${1:-$ROOT_DIR/CHANGELOG}"
 
+# shellcheck source=tool/changelog-env.sh
+source "$ROOT_DIR/tool/changelog-env.sh"
+changelog_export_repo
+
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 

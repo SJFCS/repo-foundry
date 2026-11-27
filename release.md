@@ -27,6 +27,27 @@
 
 如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
 
+## Changelog 可选字段
+
+`cliff.toml` 支持以下环境变量：
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CHANGELOG_REPO` | `https://github.com/SJFCS/repo_template` | 仓库地址，用于版本对比、提交、Issue 和 breaking 徽标链接 |
+| `CHANGELOG_SHOW_AUTHORS` | `true` | 是否在每条变更后显示提交作者；设为 `false`、`0`、`no` 或 `off` 可关闭 |
+
+`tool/tag-gh-release.sh`、`tool/changelog-split.sh` 和
+`tool/cliff-preview-default-template.sh` 会自动从 `origin` 推导
+`CHANGELOG_REPO`，也可以显式覆盖：
+
+```bash
+CHANGELOG_REPO=https://github.com/your-name/your-repo \
+CHANGELOG_SHOW_AUTHORS=false \
+./tool/changelog-split.sh
+```
+
+`BREAKING CHANGE:` footer 的内容会作为缩进引用块显示在对应提交下方。
+
 也可以直接传入版本，跳过交互输入：
 
 ```bash
@@ -127,6 +148,7 @@ jobs:
           args: --latest --strip all
         env:
           OUTPUT: CHANGELOG.md
+          CHANGELOG_REPO: https://github.com/${{ github.repository }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

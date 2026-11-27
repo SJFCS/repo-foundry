@@ -67,6 +67,10 @@ ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG="$ROOT_DIR/cliff.toml"
 [[ -f "$CONFIG" ]] || die "找不到 cliff.toml 配置: $CONFIG"
 
+# shellcheck source=tool/changelog-env.sh
+source "$ROOT_DIR/tool/changelog-env.sh"
+changelog_export_repo
+
 git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
   die "不是 Git 仓库: $ROOT_DIR"
 
