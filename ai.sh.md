@@ -1,3 +1,5 @@
+git cliff |cat -l md
+
 czg \
 --api-key="你的DeepSeek_API_Key" \
 --api-endpoint="https://api.deepseek.com" \
@@ -35,7 +37,7 @@ git cliff --config ./cliff.toml -o CHANGELOG.md
 # 历史提交里的 closed #3、fixes #3 也继续兼容。
 # 仓库地址同样复用 $REPO。
 # czg 自带的 footerPrefixesSelect 一次只能选一种前缀。需要混用时，用
-# czg-issue.sh 在单屏列表里用 TAB 多选 “类型 + ISSUE” 行，例如 closes #1, refs #2。
+# issue-github-czg.sh 在单屏列表里用 TAB 多选 “类型 + ISSUE” 行，例如 closes #1, refs #2。
 # 关闭 ISSUE 统一用 closes，refs 只引用但不关闭。若只要统一前缀，
 # 可设置 CZ_ISSUE_PREFIX=closes|refs，列表会只显示该类型。
 # czg 的 formatMessageCB 会为手写的逗号分隔列表补齐同一种前缀。
@@ -53,3 +55,5 @@ scoped.toml：变更日志及其提交记录按其作用域分组。
 scopesorted.toml：变更日志，提交记录按范围分组，并按组排序。
 cocogitto.toml：类似于cocogitto 格式的变更日志。
 unconventional.toml：非常规提交的变更日志。
+
+# 版本、tag、GitHub Release 和分版本 changelog：见 release.md

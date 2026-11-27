@@ -1,7 +1,27 @@
 #!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# 脚本: issue-github-czg.sh
+# 版本: 1.0.0
+# 日期: 2026-11-27
+# 维护: SongJinfeng <song.jinfeng@outlook.com>
+#
+# 用法:
+#   ./tool/issue-github-czg.sh [czg 参数...]
+#
+# 说明:
+#   从 GitHub 拉取 issue，多选“类型 + issue”后，通过 CZG_ISSUES 变量
+#   把引用传给 czg，生成提交信息。
+#
+# 环境变量:
+#   CZ_ISSUE_STATE   issue 状态，默认 open
+#   CZ_ISSUE_LIMIT   最大拉取数量，默认 100
+#   CZ_ISSUE_PREFIX  只显示 closes 或 refs 一种类型
+#
+# 依赖: gh fzf czg
+# ---------------------------------------------------------------------------
 set -euo pipefail
 
-
+# 检查命令是否存在，缺失时一次性列出后返回非零。
 require_command() {
   local missing=() cmd
   for cmd in "$@"; do
@@ -9,16 +29,20 @@ require_command() {
   done
   if ((${#missing[@]})); then
     printf '缺少命令: %s\n' "${missing[*]}" >&2
-    return 1   # 或 exit 1
+    return 1
   fi
 }
 
-require_command git fzf bat
-
+require_command gh fzf czg
 
 state="${CZ_ISSUE_STATE:-open}"
 limit="${CZ_ISSUE_LIMIT:-100}"
+if ! [[ "$limit" =~ ^[1-9][0-9]*$ ]]; then
+  echo "CZ_ISSUE_LIMIT 必须是正整数: $limit" >&2
+  exit 1
+fi
 
+# 在 stderr 上显示耗时任务的进度，结束后清理整行。
 spinner() {
   local pid="$1"
   local message="$2"
@@ -35,6 +59,7 @@ spinner() {
   wait "$pid"
 }
 
+# 以 TAB 分隔 id、编号、标题，便于后续解析。
 fetch_issues() {
   gh issue list \
     --state "$state" \
@@ -43,6 +68,7 @@ fetch_issues() {
     --jq '.[] | "\(.id)\t#\(.number)\t\(.title)"'
 }
 
+# 后台拉取 issue，避免网络慢时界面一直没有反馈。
 results_file=$(mktemp)
 errors_file=$(mktemp)
 trap 'rm -f "$results_file" "$errors_file"' EXIT
@@ -71,6 +97,7 @@ if [[ -z "${issues:-}" ]]; then
   exit 0
 fi
 
+# 每行选择一种关联类型：closes 关闭，refs 仅引用。
 prefix_options=(
   $'closes\t关闭'
   $'refs\t引用'
@@ -102,6 +129,7 @@ for prefix in "${active_prefixes[@]}"; do
   legend+="${legend:+  }$prefix=$(prefix_label "$prefix")"
 done
 
+# 计算编号列宽，让后续列表保持对齐。
 number_width=0
 while IFS=$'\t' read -r _ number _; do
   [[ -z "$number" ]] && continue
@@ -112,6 +140,7 @@ done <<< "$issues"
 
 column_header=$(printf '%-7s %-*s  %s' 'TYPE' "$number_width" 'ISSUE' 'TITLE')
 
+# 展开为“类型 + issue”行，第 3 列是 fzf 实际展示的文本。
 association_options=()
 while IFS=$'\t' read -r _ number title; do
   [[ -z "$number" ]] && continue
@@ -121,6 +150,7 @@ while IFS=$'\t' read -r _ number title; do
   done
 done <<< "$issues"
 
+# 前两列保留给解析，第 3 列用于展示。
 fzf_status=0
 selected_associations=$(
   printf '%s\n' "${association_options[@]}" |
@@ -158,6 +188,7 @@ while IFS=$'\t' read -r prefix number _; do
   association_rows+=("$prefix"$'\t'"$number")
 done <<< "$selected_associations"
 
+# 拼接成 czg 需要的 footer 引用，例如：closes #1, refs #2。
 issue_refs=""
 for association in "${association_rows[@]}"; do
   IFS=$'\t' read -r prefix number <<< "$association"
@@ -173,4 +204,5 @@ fi
 printf '已选 issue: %s\n' "$issue_refs" >&2
 rm -f "$results_file" "$errors_file"
 trap - EXIT
+# 清理临时文件后再 exec，让 czg 直接继承当前终端。
 CZG_ISSUES="$issue_refs" exec czg "$@"
