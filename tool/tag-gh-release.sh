@@ -12,6 +12,7 @@
 #   未传版本时交互输入；默认值由 git-cliff 推断并预填，可直接回车。
 #   没有任何 tag 时默认 0.0.1；输入版本支持 vX.Y.Z 或 X.Y.Z。
 #   生成 CHANGELOG-<版本>.md 并提交。
+#   目标文件已存在时，会询问是否覆盖。
 #   随后询问是否创建 tag、是否发布 GitHub Release 页面。
 #   发布 GitHub Release 前会推送当前分支和 tag。
 #
@@ -133,7 +134,7 @@ fi
 version="${version#v}"
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-  die "版本格式无效: $version（git-cliff 需要三段式语义化版本，如 1.14.0）"
+  die "版本格式无效: ${version}（git-cliff 需要三段式语义化版本，如 1.14.0）"
 fi
 
 tag="v$version"
@@ -145,7 +146,8 @@ if git -C "$ROOT_DIR" show-ref --verify --quiet "refs/tags/$tag"; then
 fi
 
 if [[ -e "$notes_file" ]]; then
-  die "changelog 文件已存在: $notes_rel"
+  confirm "changelog 文件已存在: ${notes_rel}，是否覆盖" ||
+    die '已取消，未覆盖 changelog 文件。'
 fi
 
 tmp=$(mktemp "${TMPDIR:-/tmp}/release-changelog.XXXXXX")
