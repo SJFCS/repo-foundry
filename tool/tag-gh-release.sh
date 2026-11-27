@@ -9,9 +9,9 @@
 #   ./tool/tag-gh-release.sh [tag 版本]
 #
 # 说明:
-#   未传版本时交互输入；默认值由 git-cliff 推断并预填，可直接回车。
-#   没有任何 tag 时默认 0.0.1；输入版本支持 vX.Y.Z 或 X.Y.Z。
-#   生成 CHANGELOG-<版本>.md 并提交。
+#   未传版本时交互输入；推荐版本由 git-cliff 推断并预填，可直接回车。
+#   没有任何 tag 时推荐 0.0.1；输入版本支持 vX.Y.Z 或 X.Y.Z。
+#   生成 CHANGELOG/CHANGELOG-<版本>.md 并提交。
 #   目标文件已存在时，会询问是否覆盖。
 #   随后询问是否创建 tag、是否发布 GitHub Release 页面。
 #   发布 GitHub Release 前会推送当前分支和 tag。
@@ -86,6 +86,13 @@ infer_version() {
   git -C "$ROOT_DIR" cliff --config "$CONFIG" --bumped-version 2>/dev/null
 }
 
+latest_version() {
+  local tag
+  tag=$(git -C "$ROOT_DIR" tag --merged HEAD --list --sort=-version:refname | sed -n '1p')
+  [[ -n "$tag" ]] || return 1
+  printf '%s\n' "${tag#v}"
+}
+
 # 优先使用支持 read -i 的 Bash；旧版 Bash 退回普通输入，回车仍可使用默认值。
 readline_bash() {
   local candidate
@@ -103,17 +110,18 @@ readline_bash() {
   return 1
 }
 
-# 默认值已预填到输入行，可直接回车，也可以 Tab 补全/编辑后再回车。
+# 当前版本单独显示，推荐版本只预填到输入行。
 prompt_version() {
-  local default_version="$1" value="" bash_bin=""
+  local default_version="$1" current_version="$2" value="" bash_bin=""
+  printf '当前版本: %s\n' "$current_version" >&2
   if ((BASH_VERSINFO[0] >= 4)); then
-    IFS= read -r -e -i "$default_version" -p "版本 [默认 $default_version]: " value || return 1
+    IFS= read -r -e -i "$default_version" -p "版本: " value || return 1
   elif bash_bin=$(readline_bash); then
     value=$("$bash_bin" -c \
-      'IFS= read -r -e -i "$1" -p "版本 [默认 $1]: " value || exit 1; printf "%s" "${value:-$1}"' \
+      'IFS= read -r -e -i "$1" -p "版本: " value || exit 1; printf "%s" "${value:-$1}"' \
       _ "$default_version") || return 1
   else
-    printf '版本 [默认 %s]: ' "$default_version" >&2
+    printf '版本: ' >&2
     IFS= read -r value || return 1
   fi
   printf '%s\n' "${value:-$default_version}"
@@ -125,7 +133,8 @@ if [[ -z "$version" ]]; then
     die 'git-cliff 无法计算下一个版本，请手动传入版本，例如 v0.3.0。'
   default_version="${default_version#v}"
   if [[ -t 0 ]]; then
-    version=$(prompt_version "$default_version") || die '未输入版本。'
+    current_version=$(latest_version) || current_version='无'
+    version=$(prompt_version "$default_version" "$current_version") || die '未输入版本。'
   else
     version="$default_version"
     printf '自动推断版本: %s\n' "$version" >&2
@@ -138,7 +147,7 @@ if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
 fi
 
 tag="v$version"
-notes_rel="CHANGELOG-$version.md"
+notes_rel="CHANGELOG/CHANGELOG-$version.md"
 notes_file="$ROOT_DIR/$notes_rel"
 
 if git -C "$ROOT_DIR" show-ref --verify --quiet "refs/tags/$tag"; then
@@ -188,6 +197,7 @@ if ((want_release)); then
     die '未配置 origin remote，无法发布 GitHub Release。'
 fi
 
+mkdir -p "$(dirname -- "$notes_file")"
 chmod 644 "$tmp"
 mv "$tmp" "$notes_file"
 printf '已创建: %s\n' "$notes_rel" >&2

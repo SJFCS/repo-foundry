@@ -10,15 +10,20 @@
 ./tool/tag-gh-release.sh
 ```
 
-脚本会先给出默认版本，默认值已经预填在输入行中：
+脚本会先显示当前版本，并把推荐的下一个版本预填在 `版本:` 输入行中：
 
-- 直接回车使用默认版本；
+```text
+当前版本: 0.3.1
+版本: 0.4.0
+```
+
+- 直接回车使用预填的推荐版本；
 - 也可以输入其他版本，例如 `v1.14.0`；
 - 支持 `vX.Y.Z` 和 `X.Y.Z`，保存时会去掉 `v` 前缀。
 - 版本号必须是三段式语义化版本；例如 `1.14` 需要写成 `1.14.0`。
 
-随后脚本生成 `CHANGELOG-<版本>.md`，例如 `CHANGELOG-1.14.0.md`，并询问是否创建 tag、
-是否发布 GitHub Release。
+随后脚本生成 `CHANGELOG/CHANGELOG-<版本>.md`，例如
+`CHANGELOG/CHANGELOG-1.14.0.md`，并询问是否创建 tag、是否发布 GitHub Release。
 
 如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
 
@@ -34,8 +39,9 @@
 # 1. 计算版本号；
 NEXT_VERSION=$(git cliff --bumped-version)
 
-# 2. 生成 CHANGELOG-<版本>.md
-CHANGELOG_MD="$(pwd)/CHANGELOG-${NEXT_VERSION#v}.md"
+# 2. 生成 CHANGELOG/CHANGELOG-<版本>.md
+CHANGELOG_MD="$(pwd)/CHANGELOG/CHANGELOG-${NEXT_VERSION#v}.md"
+mkdir -p "$(dirname "$CHANGELOG_MD")"
 [ -f "$CHANGELOG_MD" ] || : > "$CHANGELOG_MD"
 git cliff --unreleased --tag "$NEXT_VERSION" --prepend "$CHANGELOG_MD"
 
@@ -74,21 +80,21 @@ gh release create "$NEXT_VERSION" \
 ./tool/changelog-split.sh
 ```
 
-默认输出到项目根目录的 `changelog/`：
+默认输出到项目根目录的 `CHANGELOG/`：
 
 ```text
-changelog/
-├── unreleased.md
-├── 0.1.0.md
-└── 0.2.0.md
+CHANGELOG/
+├── CHANGELOG-unreleased.md
+├── CHANGELOG-0.1.0.md
+└── CHANGELOG-0.2.0.md
 ```
 
-- 仓库没有 tag 时只会生成 `changelog/unreleased.md`。
-- 文件名会去掉 `v` 前缀：tag `v0.1.0` 对应 `changelog/0.1.0.md`。
+- 仓库没有 tag 时只会生成 `CHANGELOG/CHANGELOG-unreleased.md`。
+- 文件名会去掉 `v` 前缀：tag `v0.1.0` 对应 `CHANGELOG/CHANGELOG-0.1.0.md`。
 - 也可以指定输出目录：
 
 ```bash
-./tool/changelog-split.sh /tmp/changelog
+./tool/changelog-split.sh /tmp/CHANGELOG
 ```
 
 ## 自动创建 GitHub Release
@@ -159,7 +165,7 @@ git push origin v0.2.0
   `No releases found, using 0.1.0 as the next version`。
 
 因此“总是 +0.1”通常是因为仓库还没有任何 tag。`tool/tag-gh-release.sh` 在没有 tag 时
-把默认值改为 `0.0.1`；如果只想发修订版本，也可以在提示中直接输入 `0.2.1`。
+把推荐版本改为 `0.0.1`；如果只想发修订版本，也可以在提示中直接输入 `0.2.1`。
 
 ### 为什么 `git cliff` 后文档内是 `[unreleased]`
 

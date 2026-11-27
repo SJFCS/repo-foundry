@@ -10,7 +10,7 @@
 #
 # 说明:
 #   生成完整 CHANGELOG 后，按 "## [版本]" 拆成每个版本一个文件。
-#   默认输出到项目根目录的 changelog/，未发布内容写入 unreleased.md。
+#   默认输出到项目根目录的 CHANGELOG/，文件名为 CHANGELOG-<版本>.md。
 #
 # 依赖: git git-cliff awk
 # ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ require_command git git-cliff awk
 
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG="$ROOT_DIR/cliff.toml"
-OUT_DIR="${1:-$ROOT_DIR/changelog}"
+OUT_DIR="${1:-$ROOT_DIR/CHANGELOG}"
 
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
@@ -58,7 +58,7 @@ awk -v out="$OUT_DIR" '
     sub(/\].*/, "", version)
     gsub(/[^A-Za-z0-9._-]/, "-", version)
     if (version == "") next
-    file = out "/" version ".md"
+    file = out "/CHANGELOG-" version ".md"
     buf[++count] = $0
     next
   }

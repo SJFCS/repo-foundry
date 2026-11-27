@@ -1,15 +1,15 @@
 # lefthook install
 prepare-commit-msg:
   commands:
-    czg:
-      # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
-      interactive: true
-      run: |
-        if [ "{2}" = "message" ]; then
-          exit 0
-        fi
-        czg  --hook {1} < /dev/tty
-      # 使用了 git commit -m 时直接跳过 czg
+    # czg:
+    #   # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
+    #   interactive: true
+    #   run: |
+    #     if [ "{2}" = "message" ]; then
+    #       exit 0
+    #     fi
+    #     czg  --hook {1} < /dev/tty
+    #   # 使用了 git commit -m 时直接跳过 czg
 
 commit-msg:
   commands:
