@@ -14,12 +14,16 @@ All notable changes to this project will be documented in this file. See [conven
 - **(cliff)** 🐛 keep issue links on one line - ([0155c14](https://github.com/SJFCS/repo_template/commit/0155c148bd57c09e97d629ed212127d99792ccb3)) - SongJinfeng, [refs #9007](https://github.com/SJFCS/repo_template/issues/9007)
 - **(cliff)** 🐛 link comma lists without spaces - ([18e94ad](https://github.com/SJFCS/repo_template/commit/18e94ad5860a2e0d5623a6bd96e707aee78cb8cf)) - SongJinfeng, [refs #9008](https://github.com/SJFCS/repo_template/issues/9008)
 - **(cliff)** 🐛 demo comma without spaces - ([a8c88d1](https://github.com/SJFCS/repo_template/commit/a8c88d173c61c8826d7b80803c653def5b501152)) - SongJinfeng, [closed #9009](https://github.com/SJFCS/repo_template/issues/9009), [#9010](https://github.com/SJFCS/repo_template/issues/9010), [#9011](https://github.com/SJFCS/repo_template/issues/9011)
+- **(cliff)** 🐛 demo repeated close prefixes - ([affca90](https://github.com/SJFCS/repo_template/commit/affca9006813d221e195bcc078d95f31a3610f61)) - SongJinfeng, [closed #9012](https://github.com/SJFCS/repo_template/issues/9012), [closed #9013](https://github.com/SJFCS/repo_template/issues/9013)
 - **(tool)** 🐛 make changelog preview work without fzf - ([1bde0cb](https://github.com/SJFCS/repo_template/commit/1bde0cbc289b6c8fc7ff5a2e36e6f2013dfb41de)) - SongJinfeng
+- **(tool)** 🐛 repeat issue prefix for multiple closures - ([643725d](https://github.com/SJFCS/repo_template/commit/643725de6a78b99f118902683642b7db0c6b25c1)) - SongJinfeng, [refs #9014](https://github.com/SJFCS/repo_template/issues/9014)
+- **(tool,commitlint,lefthook,cliff)** [**breaking**] 🐛 asda - ([ff570e4](https://github.com/SJFCS/repo_template/commit/ff570e40e7e61c57c77e663fc84d96543f04e333)) - SongJinfeng, [closed #229](https://github.com/SJFCS/repo_template/issues/229), [#544](https://github.com/SJFCS/repo_template/issues/544), [#333](https://github.com/SJFCS/repo_template/issues/333)
 
 ### Documentation
 
 - **(changelog)** 📝 refresh issue link examples - ([dee11cf](https://github.com/SJFCS/repo_template/commit/dee11cfbdd866c94d732997d4cb473e08b7d9922)) - SongJinfeng
 - **(changelog)** 📝 refresh comma issue examples - ([63f7ed4](https://github.com/SJFCS/repo_template/commit/63f7ed46e1a5d538d5c1938a4880bdecc8bf76bd)) - SongJinfeng
+- **(changelog)** 📝 refresh no-space comma examples - ([eea500a](https://github.com/SJFCS/repo_template/commit/eea500a95643d60aacdda959d8554c74efa1cc8f)) - SongJinfeng
 - **(tool)** 📝 document GitHub changelog metadata - ([18b26d4](https://github.com/SJFCS/repo_template/commit/18b26d40d7895395ecb6870d879467f079e92808)) - SongJinfeng
 
 ### Features
