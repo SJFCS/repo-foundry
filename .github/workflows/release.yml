@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+" # vX.Y.Z
+      - "v[0-9]+.[0-9]+.[0-9]+-*" # vX.Y.Z-rc.1
+  workflow_dispatch: # 我一般通过脚本发布，所以不需要这个自动发布，就改成手动了
+    inputs:
+      version:
+        description: "版本号 (如 v1.2.3)"
+        required: true
+permissions:
+  # GITHUB_TOKEN 的权限声明（最小权限原则）。contents: write 允许 workflow 用内置 token 创建 Release、推送 tag、写仓库内容
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4 # orhun 是 git-cliff 的作者，这是官方 action
+        with:
+          fetch-depth: 0
+          # 拉取完整 git 历史，git-cliff 需要遍历历史 commit 来生成 changelog。
+
+      - name: Generate release notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip all
+          # 只为最新一个 tag生成变更（而不是全部历史）。
+          # 去掉输出中的 header 和 footer（即 cliff.toml 里 [changelog] 的 header 和 footer 部分），只保留 body 内容（各个版本段落）。
+        env:
+          OUTPUT: CHANGELOG.md # 不保存到 git
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          # 用 tag 名里是否含 - 来自动判断这个 Release 是不是"预发布版"，是就勾上 prerelease，不是就当正式版发布。
+          prerelease: ${{ contains(github.ref_name, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

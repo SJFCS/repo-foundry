@@ -12,40 +12,28 @@ NEXT_VERSION=$(git cliff --bumped-version)
 
 # 2. 把未发布内容追加到 CHANGELOG.md
 CHANGELOG_DIR="$(pwd)/CHANGELOG"
+CHANGELOG_MD=$CHANGELOG_DIR/${NEXT_VERSION#v}.md
 [ -d "$CHANGELOG_DIR" ] || mkdir -p "$CHANGELOG_DIR"
-[ -f CHANGELOG-$NEXT_VERSION.md ] || : > ${NEXT_VERSION#v}.md
-git cliff --unreleased --tag "v$NEXT_VERSION" --prepend ${NEXT_VERSION#v}.md
+[ -f $CHANGELOG_MD ] || : > $CHANGELOG_MD
+git cliff --unreleased --tag "$NEXT_VERSION" --prepend $CHANGELOG_MD
 
 # 3. 提交 changelog，并给这个提交打 tag
-git add $CHANGELOG_DIR/$NEXT_VERSION.md
-git commit -m "chore(version): v$NEXT_VERSION"
-git tag -a "v$NEXT_VERSION" -m "v$NEXT_VERSION"
+git add $CHANGELOG_MD
+git commit -m "chore(version): $NEXT_VERSION"
+git tag -a "$NEXT_VERSION" -m "$NEXT_VERSION"
 
 # 4. 推送提交和 tag
 git push origin main --follow-tags
 
 ## 4. 手动创建 GitHub Release
 
-只 push tag 不会创建 GitHub Release 页面，需要额外调用 GitHub API 可使用 `gh`。
+# 只 push tag 不会创建 GitHub Release 页面，需要额外调用 GitHub API 可使用 `gh`。
 
-```bash
 gh auth login
 
-gh release create "v$NEXT_VERSION" \
-  --title "v$NEXT_VERSION" \
-  --notes-file "changelog/${NEXT_VERSION#v}.md"
-```
-
-也可以不生成分版本文件，直接现场生成 Release 正文：
-
-```bash
-git cliff --latest --strip all > /tmp/release-notes.md
-gh release create "v0.1.0" --title "v0.1.0" --notes-file /tmp/release-notes.md
-```
-
-- `--latest`：取最新 tag 对应的一次发布。
-- `--strip all`：去掉全局 header/footer，只留该版本内容。
-- 必须在 tag 创建之后再执行，否则 `--latest` 不是你要发布的版本。
+gh release create "$NEXT_VERSION" \
+  --title "$NEXT_VERSION" \
+  --notes-file "$CHANGELOG_MD"
 ```
 
 说明：
@@ -78,7 +66,6 @@ changelog/
 ```bash
 ./tool/changelog-split.sh /tmp/changelog
 ```
-
 
 ## 5. 自动创建 GitHub Release
 
@@ -136,67 +123,9 @@ git push origin v0.2.0
 - git-cliff 只负责生成 Markdown，不会自己发布 Release。
 - 这个 workflow 只创建 GitHub Release，不会自动把 `CHANGELOG.md` 提交回仓库。
 
-## 6. 推荐日常顺序
-
-```bash
-cd /Users/admin/Workspace/MY/gitconfigrepo
-
-NEXT_VERSION=$(git cliff --bumped-version)
-[ -f CHANGELOG.md ] || : > CHANGELOG.md
-git cliff --unreleased --tag "v$NEXT_VERSION" --prepend CHANGELOG.md
-
-git add CHANGELOG.md
-git commit -m "chore(version): v$NEXT_VERSION"
-git tag -a "v$NEXT_VERSION" -m "v$NEXT_VERSION"
-git push origin main --follow-tags
-
-./tool/changelog-split.sh
-```
-
-如果配置了自动 Release，push tag 之后不需要再手动执行 `gh release create`。
-
-## 7. 常见问题
-
-### 为什么打了 tag 还有 `[unreleased]`
-
-tag 之后又产生了新提交。这是正常的；下次发版会进入新版本。
-
-### 为什么 tag 没被识别
-
-默认 tag 规则是“包含数字”。像 `release`、`stable` 这种没有数字的 tag 会被忽略。
-
-### 为什么 changelog 少了某些提交
-
-`cliff.toml` 里开了：
-
-```toml
-conventional_commits = true
-filter_unconventional = true
-```
-
-不符合 Conventional Commits 的提交会被过滤掉。
-
-### GitHub Release 正文是空的
-
-优先检查：
-
-```bash
-git fetch --tags
-git tag --sort=-creatordate | head
-git cliff --latest
-```
-
-如果 `git cliff --latest` 本身有内容，通常是 Actions 缺少 `fetch-depth: 0`。
-
-### 第一个版本为什么包含全部历史
-
-因为它是第一个 tag，没有上一个 tag 作为边界。想要历史版本，需要给旧提交补 tag。
-
-
-
 ## FAQ
 
-### 1. 为什么 `git cliff` 后文档内是 `[unreleased]`
+### 为什么 `git cliff` 后文档内是 `[unreleased]`
 
 git-cliff 的版本边界来自 Git tag。当前仓库没有任何 tag 时所有提交都被归入 `unreleased`。查看 tag :
 
@@ -210,3 +139,14 @@ git tag
 - tag 指向 HEAD：`unreleased` 会为空。
 
 想让旧历史拆成多个版本，需要给历史提交补 tag。
+
+### 为什么 changelog 少了某些提交
+
+`cliff.toml` 里开了：
+
+```toml
+conventional_commits = true
+filter_unconventional = true
+```
+
+不符合 Conventional Commits 的提交会被过滤掉。
