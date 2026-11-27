@@ -17,9 +17,17 @@ npm install -g czg @commitlint/cli
 
 # 方式二：先输出为 .md 文件，再用你的 cat 查看渲染结果
 git cliff --config ./cliff.toml -o CHANGELOG.md
-git cliff |bat -l md
+git cliff | bat -l md
 
 cat CHANGELOG.md
+
+# GitHub 链接与 New Contributors
+# git-cliff 会从 origin 自动识别 GitHub 的 owner/repo，并生成提交、PR 和作者链接。
+# 公开仓库且提交量不大时可以不传 Token；私有仓库或历史较长时建议传入 GITHUB_TOKEN，避免 API 鉴权失败或限流。
+GITHUB_TOKEN=你的Token git cliff --config ./cliff.toml -o CHANGELOG.md
+
+# New Contributors 依赖 GitHub API 中的 PR 与首次贡献信息，离线模式下会自动省略。
+git cliff --config ./cliff.toml --offline -o CHANGELOG.md
 
 
 keepachangelog.toml：采用Keep a Changelog 格式的变更日志。
@@ -29,7 +37,7 @@ gitlab.toml：专为 GitLab Releases 定制的发布说明格式。
 gitlab-keepachangelog.toml：GitLab 和 Keep a Changelog 格式的结合。
 detailed.toml：包含指向提交记录链接的变更日志。
 minimal.toml：最简变更日志。
-scoped.toml变更日志及其提交记录按其作用域分组。
-scopesorted.toml变更日志，提交记录按范围分组，并按组排序。
+scoped.toml：变更日志及其提交记录按其作用域分组。
+scopesorted.toml：变更日志，提交记录按范围分组，并按组排序。
 cocogitto.toml：类似于cocogitto 格式的变更日志。
 unconventional.toml：非常规提交的变更日志。
