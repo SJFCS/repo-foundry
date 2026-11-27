@@ -33,9 +33,11 @@ git cliff --config ./cliff.toml -o CHANGELOG.md
 # issue 链接：cliff.toml 的 link_parsers 会把 refs #1、closed #2、fixes #3
 # 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues。
 # 仓库地址同样复用 $REPO。
-# czg-issue.sh 默认前缀是 closed，可用 CZ_ISSUE_PREFIX=refs 或 fixes 覆盖。
-# GitHub 关闭多个 issue 时每个编号前都要写前缀，例如 closed #1, closed #2；
-# czg-issue.sh 和 czg 的 formatMessageCB 都会自动补全成这个格式。
+# czg 自带的 footerPrefixesSelect 一次只能选一种前缀。需要混用时，用
+# czg-issue.sh 先多选 issue，再为每个 issue 多选 closed/fixes/refs，例如可生成
+# fixes #1, refs #2。若只要统一前缀，可设置 CZ_ISSUE_PREFIX=closed|fixes|refs
+# 跳过第二步。czg 的 formatMessageCB 会为手写的逗号分隔列表补齐同一种前缀。
+# 手写时用空格分隔也可以，例如 fixes #1 #2 会规范为 fixes #1, fixes #2。
 
 
 keepachangelog.toml：采用Keep a Changelog 格式的变更日志。

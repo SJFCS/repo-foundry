@@ -1,5 +1,0 @@
-{
-  "plugins": ["prettier-plugin-align-assignments"],
-  "alignAssignments": true,
-  "alignObjectProperties": true
-}

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/czg-issue-test.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir -p "$tmp/bin" "$tmp/fzf"
+
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' \
+  $'I_1\t#12322\tFix thing' \
+  $'I_2\t#12344\tRef thing'
+EOF
+
+cat >"$tmp/bin/fzf" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+count_file="${FZF_OUTPUT_DIR}/count"
+count=0
+[[ -f "$count_file" ]] && count=$(<"$count_file")
+count=$((count + 1))
+printf '%s\n' "$count" >"$count_file"
+cat >/dev/null
+
+output_file="${FZF_OUTPUT_DIR}/${count}.out"
+if [[ ! -f "$output_file" ]]; then
+  exit 130
+fi
+cat "$output_file"
+EOF
+
+cat >"$tmp/bin/czg" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${CZG_ISSUES:-}" >"$CZG_CAPTURE_FILE"
+printf '%s\n' "$*" >>"$CZG_CAPTURE_FILE"
+EOF
+
+chmod +x "$tmp/bin/gh" "$tmp/bin/fzf" "$tmp/bin/czg"
+
+run_script() {
+  PATH="$tmp/bin:$PATH" \
+    FZF_OUTPUT_DIR="$tmp/fzf" \
+    CZG_CAPTURE_FILE="$1" \
+    CZ_ISSUE_PREFIX="${CZ_ISSUE_PREFIX:-}" \
+    "$root/tool/czg-issue.sh" --hook "$tmp/COMMIT_EDITMSG" >/dev/null
+}
+
+printf '%s\n' \
+  $'I_1\t#12322\tFix thing' \
+  $'I_2\t#12344\tRef thing' >"$tmp/fzf/1.out"
+printf '%s\n' \
+  $'fixes\t#12322\tfixes  #12322  Fix thing' \
+  $'refs\t#12344\trefs   #12344  Ref thing' >"$tmp/fzf/2.out"
+
+run_script "$tmp/mixed"
+if [[ "$(<"$tmp/mixed")" != $'fixes #12322, refs #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
+  echo "mixed issue prefixes were not passed to czg correctly" >&2
+  cat "$tmp/mixed" >&2
+  exit 1
+fi
+
+rm -f "$tmp/fzf/count" "$tmp/fzf/2.out"
+CZ_ISSUE_PREFIX=closed run_script "$tmp/single"
+if [[ "$(<"$tmp/single")" != $'closed #12322, closed #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
+  echo "CZ_ISSUE_PREFIX compatibility was not preserved" >&2
+  cat "$tmp/single" >&2
+  exit 1
+fi
+
+echo "czg-issue smoke test passed"
