@@ -12,10 +12,12 @@ All notable changes to this project will be documented in this file. See [conven
 - **(cliff)** 🐛 demo fixes issue - ([999a672](https://github.com/SJFCS/repo_template/commit/999a67241ea9c325f5433ea1912c03f1a91a7326)) - SongJinfeng, [fixes #9004](https://github.com/SJFCS/repo_template/issues/9004)
 - **(cliff)** 🐛 demo bare refs - ([fbc2cc8](https://github.com/SJFCS/repo_template/commit/fbc2cc8b2eb46dd332417e67138aab4ddb4d81ec)) - SongJinfeng, [#9005](https://github.com/SJFCS/repo_template/issues/9005), [#9006](https://github.com/SJFCS/repo_template/issues/9006)
 - **(cliff)** 🐛 keep issue links on one line - ([0155c14](https://github.com/SJFCS/repo_template/commit/0155c148bd57c09e97d629ed212127d99792ccb3)) - SongJinfeng, [refs #9007](https://github.com/SJFCS/repo_template/issues/9007)
+- **(cliff)** 🐛 link comma lists without spaces - ([18e94ad](https://github.com/SJFCS/repo_template/commit/18e94ad5860a2e0d5623a6bd96e707aee78cb8cf)) - SongJinfeng, [refs #9008](https://github.com/SJFCS/repo_template/issues/9008)
 - **(tool)** 🐛 make changelog preview work without fzf - ([1bde0cb](https://github.com/SJFCS/repo_template/commit/1bde0cbc289b6c8fc7ff5a2e36e6f2013dfb41de)) - SongJinfeng
 
 ### Documentation
 
+- **(changelog)** 📝 refresh issue link examples - ([dee11cf](https://github.com/SJFCS/repo_template/commit/dee11cfbdd866c94d732997d4cb473e08b7d9922)) - SongJinfeng
 - **(tool)** 📝 document GitHub changelog metadata - ([18b26d4](https://github.com/SJFCS/repo_template/commit/18b26d40d7895395ecb6870d879467f079e92808)) - SongJinfeng
 
 ### Features
@@ -27,6 +29,14 @@ All notable changes to this project will be documented in this file. See [conven
 ### Miscellaneous Chores
 
 - 🔧 initial commit - ([c46227d](https://github.com/SJFCS/repo_template/commit/c46227d501e1cf1aabf0fc8678caf7cf0b27eaae)) - SongJinfeng
+
+### Performance
+
+- **(tool,commitlint)** ⚡️ asd - ([df509e7](https://github.com/SJFCS/repo_template/commit/df509e787cef133ca39c21d05db574ab57848787)) - SongJinfeng, [fixes #33](https://github.com/SJFCS/repo_template/issues/33), [#22](https://github.com/SJFCS/repo_template/issues/22)
+
+### Style
+
+- **(lefthook)** 💄 asdasdasad - ([774f775](https://github.com/SJFCS/repo_template/commit/774f7751a7eb1983c143057c32db0d42028cba74)) - SongJinfeng, [refs #12](https://github.com/SJFCS/repo_template/issues/12)
 
 ### Tests
 
