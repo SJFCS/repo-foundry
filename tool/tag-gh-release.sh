@@ -9,7 +9,9 @@
 #   ./tool/tag-gh-release.sh [tag 版本]
 #
 # 说明:
-#   自动计算或使用指定版本，生成 CHANGELOG/<版本>.md 并提交。
+#   未传版本时交互输入；默认值由 git-cliff 推断并预填，可直接回车。
+#   没有任何 tag 时默认 0.0.1；输入版本支持 vX.Y.Z 或 X.Y.Z。
+#   生成 CHANGELOG-<版本>.md 并提交。
 #   随后询问是否创建 tag、是否发布 GitHub Release 页面。
 #   发布 GitHub Release 前会推送当前分支和 tag。
 #
@@ -35,12 +37,14 @@ require_command() {
   fi
 }
 
+require_command git git-cliff
+
 die() {
   printf '错误: %s\n' "$*" >&2
   exit 1
 }
 
-# 默认不执行有副作用的操作，只有明确输入 y/yes/是 才继续。
+# 默认不执行有副作用的操作，只有明确输入 y/Y 才继续。
 confirm() {
   local prompt="$1" answer=""
   printf '%s [y/N] ' "$prompt" >&2
@@ -49,20 +53,18 @@ confirm() {
     return 1
   fi
   case "$answer" in
-    y|Y|yes|YES|Yes|是) return 0 ;;
+    y|Y) return 0 ;;
     *) return 1 ;;
   esac
 }
 
 if (($# > 1)); then
-  die '用法: ./tool/release.sh [版本]'
+  die '用法: ./tool/tag-gh-release.sh [版本]'
 fi
-
-require_command git git-cliff
 
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 CONFIG="$ROOT_DIR/cliff.toml"
-[[ -f "$CONFIG" ]] || die "找不到配置: $CONFIG"
+[[ -f "$CONFIG" ]] || die "找不到 cliff.toml 配置: $CONFIG"
 
 git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
   die "不是 Git 仓库: $ROOT_DIR"
@@ -74,19 +76,68 @@ fi
 branch=$(git -C "$ROOT_DIR" symbolic-ref --quiet --short HEAD) ||
   die '当前处于 detached HEAD，无法确定要发布的分支。'
 
+# git-cliff 在没有 tag 时会固定返回 0.1.0；首个版本改用 0.0.1。
+infer_version() {
+  if [[ -z "$(git -C "$ROOT_DIR" tag --list)" ]]; then
+    printf '0.0.1\n'
+    return 0
+  fi
+  git -C "$ROOT_DIR" cliff --config "$CONFIG" --bumped-version 2>/dev/null
+}
+
+# 优先使用支持 read -i 的 Bash；旧版 Bash 退回普通输入，回车仍可使用默认值。
+readline_bash() {
+  local candidate
+  if ((BASH_VERSINFO[0] >= 4)); then
+    printf '%s\n' "$BASH"
+    return 0
+  fi
+  for candidate in /opt/homebrew/bin/bash /usr/local/bin/bash bash5 bash4; do
+    candidate=$(command -v "$candidate" 2>/dev/null) || continue
+    if "$candidate" -c '((BASH_VERSINFO[0] >= 4))' >/dev/null 2>&1; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# 默认值已预填到输入行，可直接回车，也可以 Tab 补全/编辑后再回车。
+prompt_version() {
+  local default_version="$1" value="" bash_bin=""
+  if ((BASH_VERSINFO[0] >= 4)); then
+    IFS= read -r -e -i "$default_version" -p "版本 [默认 $default_version]: " value || return 1
+  elif bash_bin=$(readline_bash); then
+    value=$("$bash_bin" -c \
+      'IFS= read -r -e -i "$1" -p "版本 [默认 $1]: " value || exit 1; printf "%s" "${value:-$1}"' \
+      _ "$default_version") || return 1
+  else
+    printf '版本 [默认 %s]: ' "$default_version" >&2
+    IFS= read -r value || return 1
+  fi
+  printf '%s\n' "${value:-$default_version}"
+}
+
 version="${1:-}"
 if [[ -z "$version" ]]; then
-  version=$(git -C "$ROOT_DIR" cliff --config "$CONFIG" --bumped-version 2>/dev/null) ||
+  default_version=$(infer_version) ||
     die 'git-cliff 无法计算下一个版本，请手动传入版本，例如 v0.3.0。'
+  default_version="${default_version#v}"
+  if [[ -t 0 ]]; then
+    version=$(prompt_version "$default_version") || die '未输入版本。'
+  else
+    version="$default_version"
+    printf '自动推断版本: %s\n' "$version" >&2
+  fi
 fi
 version="${version#v}"
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-  die "版本格式无效: $version（应为 X.Y.Z 或 vX.Y.Z）"
+  die "版本格式无效: $version（git-cliff 需要三段式语义化版本，如 1.14.0）"
 fi
 
 tag="v$version"
-notes_rel="CHANGELOG/$version.md"
+notes_rel="CHANGELOG-$version.md"
 notes_file="$ROOT_DIR/$notes_rel"
 
 if git -C "$ROOT_DIR" show-ref --verify --quiet "refs/tags/$tag"; then
@@ -135,7 +186,6 @@ if ((want_release)); then
     die '未配置 origin remote，无法发布 GitHub Release。'
 fi
 
-mkdir -p "$(dirname -- "$notes_file")"
 chmod 644 "$tmp"
 mv "$tmp" "$notes_file"
 printf '已创建: %s\n' "$notes_rel" >&2
