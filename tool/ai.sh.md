@@ -34,6 +34,8 @@ git cliff --config ./cliff.toml -o CHANGELOG.md
 # 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues。
 # 仓库地址同样复用 $REPO。
 # czg-issue.sh 默认前缀是 closed，可用 CZ_ISSUE_PREFIX=refs 或 fixes 覆盖。
+# GitHub 关闭多个 issue 时每个编号前都要写前缀，例如 closed #1, closed #2；
+# czg-issue.sh 已按这个格式生成，手写时不要只写 closed #1, #2。
 
 
 keepachangelog.toml：采用Keep a Changelog 格式的变更日志。

@@ -91,10 +91,11 @@ if [[ -z "${selected:-}" ]]; then
   exit 0
 fi
 
+prefix="${CZ_ISSUE_PREFIX:-closed}"
 issue_refs=""
 while IFS=$'\t' read -r _ number _; do
   [[ -z "$number" ]] && continue
-  issue_refs+="${issue_refs:+, }$number"
+  issue_refs+="${issue_refs:+, }$prefix $number"
 done <<< "$selected"
 
 if [[ -z "$issue_refs" ]]; then
@@ -102,8 +103,7 @@ if [[ -z "$issue_refs" ]]; then
   exit 1
 fi
 
-prefix="${CZ_ISSUE_PREFIX:-closed}"
 printf '已选 issue: %s\n' "$issue_refs" >&2
 rm -f "$results_file" "$errors_file"
 trap - EXIT
-CZG_ISSUES="$prefix $issue_refs" exec czg "$@"
+CZG_ISSUES="$issue_refs" exec czg "$@"
