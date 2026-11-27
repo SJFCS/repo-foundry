@@ -1,0 +1,23 @@
+# lefthook install
+prepare-commit-msg:
+  commands:
+    czg:
+      interactive: true
+      run: |
+        if [ "{2}" = "message" ]; then
+          exit 0
+        fi
+        czg  --hook {1} < /dev/tty
+
+      # czg emoji  czg checkbox
+
+      # 使用了 git commit -m 时直接跳过 czg：
+# 如果某次只想用编辑器手写而不走 czg，可加环境变量跳过（如 LEFTHOOK_EXCLUDE=czg git commit）。
+
+commit-msg:
+  commands:
+    commitlint:
+      run: commitlint --edit {1}
+
+# todo 检查前面
+# 检查签署
