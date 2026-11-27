@@ -1,6 +1,16 @@
 # git-cliff ~ configuration file
 # https://git-cliff.org/docs/configuration
 
+# Repository links and contributor metadata are inferred from the `origin`
+# remote. For private repositories, set GITHUB_TOKEN when running git-cliff.
+# Without a GitHub remote, links fall back to plain identifiers and the
+# "New Contributors" section is omitted.
+#
+# To override automatic detection:
+# [remote.github]
+# owner = "your-account"
+# repo = "your-repository"
+
 [changelog]
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
@@ -13,8 +23,8 @@ All notable changes to this project will be documented in this file. See [conven
 body = """
 ---
 {% if version %}\
-    {% if previous.version %}\
-        ## [{{ version | trim_start_matches(pat="v") }}]($REPO/compare/{{ previous.version }}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+    {% if previous.version and remote.github.owner and remote.github.repo %}\
+        ## [{{ version | trim_start_matches(pat="v") }}]({{ self::remote_url() }}/compare/{{ previous.version }}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
     {% else %}\
         ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
     {% endif %}\
@@ -26,18 +36,47 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - **({{commit.scope}})**{% if commit.breaking %} [**breaking**]{% endif %} \
-            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}
+{{ self::commit_entry(commit=commit) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - {% if commit.breaking %} [**breaking**]{% endif %}\
-                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}
+{{ self::commit_entry(commit=commit) }}
         {% endif -%}
     {% endfor -%}
-{% endfor %}\n
+{% endfor %}\
+{% set new_contributors = github.contributors | filter(attribute="is_first_time", value=true) %}\
+{% if new_contributors | length != 0 %}
+### New Contributors
+{% for contributor in new_contributors %}\
+    {% if contributor.username %}\
+- [@{{ contributor.username }}](https://github.com/{{ contributor.username }}) made their first contribution\
+        {%- if contributor.pr_number and remote.github.owner and remote.github.repo %} in \
+[#{{ contributor.pr_number }}]({{ self::remote_url() }}/pull/{{ contributor.pr_number }})\
+        {%- endif %}
+    {% endif %}\
+{% endfor %}\
+{% endif %}\
+
+{%- macro remote_url() -%}
+https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{%- endmacro -%}
+
+{%- macro commit_entry(commit) -%}
+- {% if commit.scope %}**({{ commit.scope }})** {% endif %}\
+{%- if commit.breaking %}[**breaking**] {% endif %}\
+{{ commit.message }}\
+{%- if remote.github.owner and remote.github.repo %} - \
+([{{ commit.id | truncate(length=7, end="") }}]({{ self::remote_url() }}/commit/{{ commit.id }}))\
+    {%- if commit.remote.pr_number %} \
+([#{{ commit.remote.pr_number }}]({{ self::remote_url() }}/pull/{{ commit.remote.pr_number }}))\
+    {%- endif -%}
+{% endif %}\
+{%- if commit.remote.username %} - [@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }})\
+{%- else %} - {{ commit.author.name }}\
+{%- endif %}
+{%- endmacro -%}
 """
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
@@ -46,11 +85,8 @@ footer = """
 """
 # Remove leading and trailing whitespaces from the changelog's body.
 trim = true
-# postprocessors
-postprocessors = [
-    # Replace the placeholder `<REPO>` with a URL.
-    { pattern = '\$REPO', replace = "https://github.com/cocogitto/cocogitto" }, # replace repository URL
-]
+# No postprocessors are needed: repository URLs come from remote.github.
+postprocessors = []
 
 [git]
 # Parse commits according to the conventional commits specification.
