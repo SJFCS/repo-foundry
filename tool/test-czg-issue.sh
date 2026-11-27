@@ -23,7 +23,7 @@ count=0
 [[ -f "$count_file" ]] && count=$(<"$count_file")
 count=$((count + 1))
 printf '%s\n' "$count" >"$count_file"
-cat >/dev/null
+cat >"${FZF_OUTPUT_DIR}/${count}.input"
 
 output_file="${FZF_OUTPUT_DIR}/${count}.out"
 if [[ ! -f "$output_file" ]]; then
@@ -49,22 +49,29 @@ run_script() {
 }
 
 printf '%s\n' \
-  $'I_1\t#12322\tFix thing' \
-  $'I_2\t#12344\tRef thing' >"$tmp/fzf/1.out"
-printf '%s\n' \
-  $'fixes\t#12322\tfixes  #12322  Fix thing' \
-  $'refs\t#12344\trefs   #12344  Ref thing' >"$tmp/fzf/2.out"
+  $'closes\t#12322\tcloses  #12322  Fix thing' \
+  $'refs\t#12344\trefs    #12344  Ref thing' >"$tmp/fzf/1.out"
 
 run_script "$tmp/mixed"
-if [[ "$(<"$tmp/mixed")" != $'fixes #12322, refs #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
+if [[ "$(<"$tmp/mixed")" != $'closes #12322, refs #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
   echo "mixed issue prefixes were not passed to czg correctly" >&2
   cat "$tmp/mixed" >&2
   exit 1
 fi
+if ! grep -Fq $'closes  #12322  Fix thing' "$tmp/fzf/1.input" ||
+   ! grep -Fq $'refs    #12322  Fix thing' "$tmp/fzf/1.input" ||
+   grep -Fq $'fixes' "$tmp/fzf/1.input"; then
+  echo "association columns are not aligned" >&2
+  cat "$tmp/fzf/1.input" >&2
+  exit 1
+fi
 
-rm -f "$tmp/fzf/count" "$tmp/fzf/2.out"
-CZ_ISSUE_PREFIX=closed run_script "$tmp/single"
-if [[ "$(<"$tmp/single")" != $'closed #12322, closed #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
+rm -f "$tmp/fzf/count"
+printf '%s\n' \
+  $'closes\t#12322\tcloses  #12322  Fix thing' \
+  $'closes\t#12344\tcloses  #12344  Ref thing' >"$tmp/fzf/1.out"
+CZ_ISSUE_PREFIX=closes run_script "$tmp/single"
+if [[ "$(<"$tmp/single")" != $'closes #12322, closes #12344\n--hook '"$tmp"'/COMMIT_EDITMSG' ]]; then
   echo "CZ_ISSUE_PREFIX compatibility was not preserved" >&2
   cat "$tmp/single" >&2
   exit 1

@@ -10,7 +10,10 @@ function repeatIssuePrefix({ defaultMessage, footer }) {
     if (!match) return defaultMessage
 
     const prefix = match[1]
-    const updatedFooter = footer.replace(/([,;])(\s*)(?=#\d)/g, `$1 ${prefix} `)
+    const updatedFooter = footer.replace(
+        /(#\d+)(?:[,;]\s*|\s+)(?=#\d)/g,
+        `$1, ${prefix} `
+    )
     return updatedFooter === footer
         ? defaultMessage
         : defaultMessage.replace(footer, updatedFooter)
@@ -67,8 +70,7 @@ const prompt = definePrompt({
     breaklineChar: '|',
     skipQuestions: selectedIssues ? ['footerPrefix'] : [],
     issuePrefixes: [
-        { value: 'closed', name: 'closed:   已处理相关 ISSUE' },
-        { value: 'fixes', name: 'fixes:    修复相关 ISSUE' },
+        { value: 'closes', name: 'closes:   关闭相关 ISSUE' },
         { value: 'refs', name: 'refs:     引用相关 ISSUE' },
     ],
     customIssuePrefixAlign: 'top',

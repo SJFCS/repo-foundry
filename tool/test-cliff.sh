@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/cliff-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
 git -C "$root" cliff --config "$config" \
-  --with-commit $'fix(cliff): issue links\n\nrefs #101, closed #102, fixes #103, #104\n#201, #202\nclosed:#203\nclosed #204,#205,#206' \
+  --with-commit $'fix(cliff): issue links\n\nrefs #101, closes #102, fixes #103, #104\n#201, #202\nclosed:#203\nclosed #204,#205,#206' \
   >"$tmp/local.md"
 # shellcheck disable=SC2016
 if grep -Eq '\$REPO|cocogitto/cocogitto' "$tmp/local.md"; then
@@ -25,7 +25,7 @@ fi
 
 for expected in \
   '[refs #101](https://github.com/SJFCS/repo_template/issues/101)' \
-  '[closed #102](https://github.com/SJFCS/repo_template/issues/102)' \
+  '[closes #102](https://github.com/SJFCS/repo_template/issues/102)' \
   '[fixes #103](https://github.com/SJFCS/repo_template/issues/103)' \
   '[#104](https://github.com/SJFCS/repo_template/issues/104)' \
   '[#201](https://github.com/SJFCS/repo_template/issues/201)' \

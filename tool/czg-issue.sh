@@ -63,21 +63,74 @@ if [[ -z "${issues:-}" ]]; then
   exit 0
 fi
 
+prefix_options=(
+  $'closes\t关闭'
+  $'refs\t引用'
+)
+
+if [[ -n "${CZ_ISSUE_PREFIX:-}" ]]; then
+  active_prefixes=("$CZ_ISSUE_PREFIX")
+else
+  active_prefixes=()
+  for option in "${prefix_options[@]}"; do
+    active_prefixes+=("${option%%$'\t'*}")
+  done
+fi
+
+prefix_label() {
+  local wanted="$1"
+  local option
+  for option in "${prefix_options[@]}"; do
+    if [[ "${option%%$'\t'*}" == "$wanted" ]]; then
+      printf '%s' "${option#*$'\t'}"
+      return
+    fi
+  done
+  printf '%s' "$wanted"
+}
+
+legend=""
+for prefix in "${active_prefixes[@]}"; do
+  legend+="${legend:+  }$prefix=$(prefix_label "$prefix")"
+done
+
+number_width=0
+while IFS=$'\t' read -r _ number _; do
+  [[ -z "$number" ]] && continue
+  if [[ "${#number}" -gt "$number_width" ]]; then
+    number_width="${#number}"
+  fi
+done <<< "$issues"
+
+column_header=$(printf '%-7s %-*s  %s' 'TYPE' "$number_width" 'ISSUE' 'TITLE')
+
+association_options=()
+while IFS=$'\t' read -r _ number title; do
+  [[ -z "$number" ]] && continue
+  for prefix in "${active_prefixes[@]}"; do
+    display=$(printf '%-7s %-*s  %s' "$prefix" "$number_width" "$number" "$title")
+    association_options+=("$prefix"$'\t'"$number"$'\t'"$display")
+  done
+done <<< "$issues"
+
 fzf_status=0
-selected=$(
-  printf '%s\n' "$issues" |
+selected_associations=$(
+  printf '%s\n' "${association_options[@]}" |
     fzf --multi \
-        --border \
+        --no-sort \
+        --height=80% \
+        --layout=reverse \
+        --border=rounded \
         --delimiter=$'\t' \
-        --with-nth=2.. \
-        --prompt='issue> ' \
-        --header='TAB 多选 · Enter 确认 · Esc 取消 · 底部显示 GitHub ID' \
-        --preview='printf "GitHub ID: %s\n" {1}' \
-        --preview-window='down:1'
+        --with-nth=3 \
+        --marker='✓' \
+        --pointer='▶' \
+        --prompt='选择关联 > ' \
+        --header="TAB 多选，每行 = 类型 + ISSUE"$'\n'"$column_header"$'\n'"$legend"
 ) || fzf_status=$?
 
 if [[ "$fzf_status" -eq 130 ]]; then
-  echo "已取消 issue 选择" >&2
+  echo "已取消关联选择" >&2
   exit 0
 fi
 
@@ -86,67 +139,16 @@ if [[ "$fzf_status" -ne 0 ]]; then
   exit "$fzf_status"
 fi
 
-if [[ -z "${selected:-}" ]]; then
-  echo "未选择 issue，退出" >&2
+if [[ -z "${selected_associations:-}" ]]; then
+  echo "未选择关联类型，退出" >&2
   exit 0
 fi
 
-prefix_options=(
-  $'closed\tclosed   已处理相关 ISSUE'
-  $'fixes\tfixes    修复相关 ISSUE'
-  $'refs\trefs      引用相关 ISSUE'
-)
-
-if [[ -n "${CZ_ISSUE_PREFIX:-}" ]]; then
-  association_rows=()
-  while IFS=$'\t' read -r _ number _; do
-    [[ -z "$number" ]] && continue
-    association_rows+=("$CZ_ISSUE_PREFIX"$'\t'"$number")
-  done <<< "$selected"
-else
-  association_options=()
-  while IFS=$'\t' read -r _ number title; do
-    [[ -z "$number" ]] && continue
-    for option in "${prefix_options[@]}"; do
-      prefix="${option%%$'\t'*}"
-      label="${option#*$'\t'}"
-      association_options+=("$prefix"$'\t'"$number"$'\t'"$label  $number  $title")
-    done
-  done <<< "$selected"
-
-  fzf_status=0
-  selected_associations=$(
-    printf '%s\n' "${association_options[@]}" |
-      fzf --multi \
-          --no-sort \
-          --border \
-          --delimiter=$'\t' \
-          --with-nth=3 \
-          --prompt='关联> ' \
-          --header='TAB 多选关联类型 · 可为不同 issue 选择不同前缀 · Enter 确认 · Esc 取消'
-  ) || fzf_status=$?
-
-  if [[ "$fzf_status" -eq 130 ]]; then
-    echo "已取消关联类型选择" >&2
-    exit 0
-  fi
-
-  if [[ "$fzf_status" -ne 0 ]]; then
-    echo "fzf 执行失败，退出码: $fzf_status" >&2
-    exit "$fzf_status"
-  fi
-
-  if [[ -z "${selected_associations:-}" ]]; then
-    echo "未选择关联类型，退出" >&2
-    exit 0
-  fi
-
-  association_rows=()
-  while IFS=$'\t' read -r prefix number _; do
-    [[ -z "$prefix" || -z "$number" ]] && continue
-    association_rows+=("$prefix"$'\t'"$number")
-  done <<< "$selected_associations"
-fi
+association_rows=()
+while IFS=$'\t' read -r prefix number _; do
+  [[ -z "$prefix" || -z "$number" ]] && continue
+  association_rows+=("$prefix"$'\t'"$number")
+done <<< "$selected_associations"
 
 issue_refs=""
 for association in "${association_rows[@]}"; do
