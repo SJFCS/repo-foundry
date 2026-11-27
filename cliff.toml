@@ -26,14 +26,14 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - **({{commit.scope}})**{% if commit.breaking %} [**breaking**]{% endif %} \
+        - **({{commit.scope}})**{% if commit.breaking %} ![BREAKING]($REPO/raw/main/assets/breaking.svg){% endif %} \
             {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}{{ self::issue_links(commit=commit) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - {% if commit.breaking %} [**breaking**]{% endif %}\
+            - {% if commit.breaking %}![BREAKING]($REPO/raw/main/assets/breaking.svg) {% endif %}\
                 {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]($REPO/commit/{{ commit.id }})) - {{ commit.author.name }}{{ self::issue_links(commit=commit) }}
         {% endif -%}
     {% endfor -%}

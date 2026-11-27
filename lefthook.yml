@@ -11,6 +11,7 @@ prepare-commit-msg:
         czg  --hook {1} < /dev/tty
       # 使用了 git commit -m 时直接跳过 czg
       # 配置 git config --local core.editor cat 跳过编辑器,只针对当前这一个 Git 仓库生效
+      # 或者使用 git commit --no-edit
 commit-msg:
   commands:
     commitlint:
