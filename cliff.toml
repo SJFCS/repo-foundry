@@ -3,7 +3,7 @@
 
 [changelog]
 # 模板可选字段（环境变量）：
-#   CHANGELOG_REPO          仓库地址，默认 https://github.com/SJFCS/repo_template
+#   CHANGELOG_REPO          覆盖仓库地址；默认读取 git remote，未配置时生成会报错
 #   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file. See [conven
 # A Tera template to be rendered for each release in the changelog.
 # See https://keats.github.io/tera/#getting-started
 body = """
-{%- set repo = get_env(name="CHANGELOG_REPO", default="https://github.com/SJFCS/repo_template") | trim_end_matches(pat="/") -%}
+{%- set_global repo = self::repo_url() -%}
 {%- set show_authors = get_env(name="CHANGELOG_SHOW_AUTHORS", default="true") | lower -%}
 ---
 {% if version %}\
@@ -31,20 +31,27 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - **({{commit.scope}})**{% if commit.breaking %} ![BREAKING]({{ repo }}/raw/main/assets/breaking.svg){% endif %} \
-            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}{% if commit.breaking_description %}{{ "\n" }}    > **BREAKING:** {{ commit.breaking_description | replace(from="\n", to="\n" ~ "    > ") }}{% endif %}
+        - **({{commit.scope}})**{% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+            {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - {% if commit.breaking %}![BREAKING]({{ repo }}/raw/main/assets/breaking.svg) {% endif %}\
-                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}{% if commit.breaking_description %}{{ "\n" }}    > **BREAKING:** {{ commit.breaking_description | replace(from="\n", to="\n" ~ "    > ") }}{% endif %}
+            - {% if commit.breaking %}<img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle"> {% endif %}\
+                {{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }})){% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ commit.author.name }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
 {% endfor %}\n
 {%- macro issue_links(commit, repo) -%}
 {%- if commit.links %}, {% for link in commit.links | unique(attribute="href") %}[{{ link.text }}]({{ link.href | replace(from="$REPO", to=repo) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif -%}
+{%- endmacro -%}
+{%- macro repo_url() -%}
+{%- set override = get_env(name="CHANGELOG_REPO", default="") | trim_end_matches(pat="/") -%}
+{%- if override -%}{{ override }}
+{%- elif remote.github.owner and remote.github.repo -%}https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{%- else -%}{{ throw(message="无法确定仓库地址：请设置 CHANGELOG_REPO，或为当前分支配置 git remote") }}
+{%- endif -%}
 {%- endmacro -%}
 """
 # A Tera template to be rendered as the changelog's footer.

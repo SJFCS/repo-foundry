@@ -33,12 +33,13 @@
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CHANGELOG_REPO` | `https://github.com/SJFCS/repo_template` | 仓库地址，用于版本对比、提交、Issue 和 breaking 徽标链接 |
+| `CHANGELOG_REPO` | 自动读取 git remote | 覆盖仓库地址；remote 不可用时必须设置，否则生成失败 |
 | `CHANGELOG_SHOW_AUTHORS` | `true` | 是否在每条变更后显示提交作者；设为 `false`、`0`、`no` 或 `off` 可关闭 |
 
-`tool/tag-gh-release.sh`、`tool/changelog-split.sh` 和
-`tool/cliff-preview-default-template.sh` 会自动从 `origin` 推导
-`CHANGELOG_REPO`，也可以显式覆盖：
+`cliff.toml` 通过 git-cliff 的 `remote.github.owner` / `remote.github.repo`
+读取当前仓库的 GitHub remote。`tool/tag-gh-release.sh`、
+`tool/changelog-split.sh` 和 `tool/cliff-preview-default-template.sh`
+还会从 `origin` 自动补全 `CHANGELOG_REPO`，也可以显式覆盖：
 
 ```bash
 CHANGELOG_REPO=https://github.com/your-name/your-repo \
@@ -46,7 +47,7 @@ CHANGELOG_SHOW_AUTHORS=false \
 ./tool/changelog-split.sh
 ```
 
-`BREAKING CHANGE:` footer 的内容会作为缩进引用块显示在对应提交下方。
+`BREAKING CHANGE:` footer 仍用于版本升级和红色 `BREAKING` 徽标，不额外展开 footer 内容。
 
 也可以直接传入版本，跳过交互输入：
 
