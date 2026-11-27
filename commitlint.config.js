@@ -2,6 +2,20 @@ const { defineConfig, definePrompt } = require('cz-git')
 
 const selectedIssues = process.env.CZG_ISSUES || ''
 
+function repeatIssuePrefix({ defaultMessage, footer }) {
+    if (!footer || !defaultMessage) return defaultMessage
+
+    const plain = footer.replace(/\x1b\[[0-9;]*m/g, '')
+    const match = plain.match(/(?:^|\n)\s*([^\s#]\S*)\s+(?=#\d)/)
+    if (!match) return defaultMessage
+
+    const prefix = match[1]
+    const updatedFooter = footer.replace(/([,;])(\s*)(?=#\d)/g, `$1 ${prefix} `)
+    return updatedFooter === footer
+        ? defaultMessage
+        : defaultMessage.replace(footer, updatedFooter)
+}
+
 // https://github.com/ericrisco/rsc-harness/blob/2b316aab8a3d179e4e12db8cbd6f35c2e8f2c73b/skills/git-workflow/references/gitmoji.md
 const types = [
     { value: 'feat', name: '✨ feat:     新功能', emoji: '✨' },
@@ -71,6 +85,7 @@ const prompt = definePrompt({
     defaultIssues: selectedIssues,
     defaultScope: '',
     defaultSubject: '',
+    formatMessageCB: repeatIssuePrefix,
 })
 
 module.exports = defineConfig({
