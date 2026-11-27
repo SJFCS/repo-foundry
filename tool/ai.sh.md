@@ -22,11 +22,11 @@ git cliff | bat -l md
 cat CHANGELOG.md
 
 # GitHub 链接与 New Contributors
-# git-cliff 会从 origin 自动识别 GitHub 的 owner/repo，并生成提交、PR 和作者链接。
+# git-cliff 会使用 cliff.toml 中 remote.github 的 owner/repo 生成提交、PR 和作者链接。
 # 公开仓库且提交量不大时可以不传 Token；私有仓库或历史较长时建议传入 GITHUB_TOKEN，避免 API 鉴权失败或限流。
 GITHUB_TOKEN=你的Token git cliff --config ./cliff.toml -o CHANGELOG.md
 
-# New Contributors 依赖 GitHub API 中的 PR 与首次贡献信息，离线模式下会自动省略。
+# 离线模式仍会生成提交链接，但 New Contributors 依赖的 PR 与首次贡献信息会省略。
 git cliff --config ./cliff.toml --offline -o CHANGELOG.md
 
 

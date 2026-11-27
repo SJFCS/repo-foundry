@@ -1,15 +1,13 @@
 # git-cliff ~ configuration file
 # https://git-cliff.org/docs/configuration
 
-# Repository links and contributor metadata are inferred from the `origin`
-# remote. For private repositories, set GITHUB_TOKEN when running git-cliff.
-# Without a GitHub remote, links fall back to plain identifiers and the
-# "New Contributors" section is omitted.
-#
-# To override automatic detection:
-# [remote.github]
-# owner = "your-account"
-# repo = "your-repository"
+# Repository links use this GitHub remote. Keeping owner/repo here also keeps
+# commit links available in --offline mode. Contributor metadata still comes
+# from the GitHub API, so "New Contributors" is omitted while offline. Set
+# GITHUB_TOKEN for private repositories or to avoid API rate limits.
+[remote.github]
+owner = "SJFCS"
+repo = "repo_template"
 
 [changelog]
 # A Tera template to be rendered as the changelog's footer.

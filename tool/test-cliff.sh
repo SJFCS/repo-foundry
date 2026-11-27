@@ -12,6 +12,10 @@ if grep -Eq '\$REPO|cocogitto/cocogitto' "$tmp/offline.md"; then
   echo "offline output contains a stale repository URL" >&2
   exit 1
 fi
+if ! grep -Fq 'https://github.com/SJFCS/repo_template/commit/' "$tmp/offline.md"; then
+  echo "offline output is missing repository commit links" >&2
+  exit 1
+fi
 
 git -C "$root" cliff --config "$config" --offline --context >"$tmp/context.json"
 jq '
