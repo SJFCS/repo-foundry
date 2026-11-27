@@ -13,11 +13,13 @@ All notable changes to this project will be documented in this file. See [conven
 - **(cliff)** 🐛 demo bare refs - ([fbc2cc8](https://github.com/SJFCS/repo_template/commit/fbc2cc8b2eb46dd332417e67138aab4ddb4d81ec)) - SongJinfeng, [#9005](https://github.com/SJFCS/repo_template/issues/9005), [#9006](https://github.com/SJFCS/repo_template/issues/9006)
 - **(cliff)** 🐛 keep issue links on one line - ([0155c14](https://github.com/SJFCS/repo_template/commit/0155c148bd57c09e97d629ed212127d99792ccb3)) - SongJinfeng, [refs #9007](https://github.com/SJFCS/repo_template/issues/9007)
 - **(cliff)** 🐛 link comma lists without spaces - ([18e94ad](https://github.com/SJFCS/repo_template/commit/18e94ad5860a2e0d5623a6bd96e707aee78cb8cf)) - SongJinfeng, [refs #9008](https://github.com/SJFCS/repo_template/issues/9008)
+- **(cliff)** 🐛 demo comma without spaces - ([a8c88d1](https://github.com/SJFCS/repo_template/commit/a8c88d173c61c8826d7b80803c653def5b501152)) - SongJinfeng, [closed #9009](https://github.com/SJFCS/repo_template/issues/9009), [#9010](https://github.com/SJFCS/repo_template/issues/9010), [#9011](https://github.com/SJFCS/repo_template/issues/9011)
 - **(tool)** 🐛 make changelog preview work without fzf - ([1bde0cb](https://github.com/SJFCS/repo_template/commit/1bde0cbc289b6c8fc7ff5a2e36e6f2013dfb41de)) - SongJinfeng
 
 ### Documentation
 
 - **(changelog)** 📝 refresh issue link examples - ([dee11cf](https://github.com/SJFCS/repo_template/commit/dee11cfbdd866c94d732997d4cb473e08b7d9922)) - SongJinfeng
+- **(changelog)** 📝 refresh comma issue examples - ([63f7ed4](https://github.com/SJFCS/repo_template/commit/63f7ed46e1a5d538d5c1938a4880bdecc8bf76bd)) - SongJinfeng
 - **(tool)** 📝 document GitHub changelog metadata - ([18b26d4](https://github.com/SJFCS/repo_template/commit/18b26d40d7895395ecb6870d879467f079e92808)) - SongJinfeng
 
 ### Features
