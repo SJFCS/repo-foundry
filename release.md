@@ -24,17 +24,44 @@
 
 随后脚本生成 `CHANGELOG/CHANGELOG-<版本>.md`，例如
 `CHANGELOG/CHANGELOG-1.14.0.md`，并询问是否创建 tag、是否发布 GitHub Release。
+如果发现新的 GitHub 贡献者，`contributors.list` 会随 changelog 一起提交。
 
 如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
 
-## Changelog 可选字段
+## Changelog 配置与可选字段
+
+`cliff.toml` 的 `[customize]` 段由仓库内辅助脚本读取；git-cliff 会忽略这个
+自定义配置段，再由脚本转换成模板需要的环境变量：
+
+```toml
+[customize]
+# "remote" 读取 origin；也可以直接写仓库 URL
+repository = "remote"
+
+github_contributors = true
+contributors_file = "contributors.list"
+contributors_update = true
+```
+
+- `repository = "remote"`：读取当前仓库的 `origin` remote，并转换成 HTTPS 地址。
+- `repository = "https://github.com/your-name/your-repo"`：手动指定仓库地址；
+  也支持 `git@github.com:your-name/your-repo.git` 和 `your-name/your-repo`。
+- `github_contributors = true`：只对本地名单中不存在的提交邮箱调用 GitHub API。
+- `contributors_file`：本地名单路径，相对仓库根目录。
+- `contributors_update = true`：成功生成 changelog 后将新贡献者写回名单。
+
+`CHANGELOG_REPO` 环境变量优先级最高，可用于 CI 覆盖 `[customize] repository`。
 
 `cliff.toml` 支持以下环境变量：
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CHANGELOG_REPO` | 自动读取 git remote | 覆盖仓库地址；remote 不可用时必须设置，否则生成失败 |
+| `CHANGELOG_REPO` | 读取 `[customize] repository` | 覆盖仓库地址；remote 不可用时必须设置，否则生成失败 |
 | `CHANGELOG_SHOW_AUTHORS` | `true` | 是否在每条变更后显示提交作者；设为 `false`、`0`、`no` 或 `off` 可关闭 |
+| `CHANGELOG_CONTRIBUTORS` | 读取 `[customize] github_contributors` | 是否查询并展示新贡献者 |
+| `CHANGELOG_CONTRIBUTORS_FILE` | 读取 `[customize] contributors_file` | 覆盖本地贡献者名单路径 |
+| `CHANGELOG_CONTRIBUTORS_UPDATE` | 读取 `[customize] contributors_update` | 是否在成功生成后写回名单 |
+| `CHANGELOG_NEW_CONTRIBUTORS` | 空 | 手动提供已渲染的 Markdown 新贡献者列表 |
 
 `cliff.toml` 通过 git-cliff 的 `remote.github.owner` / `remote.github.repo`
 读取当前仓库的 GitHub remote。`tool/tag-gh-release.sh`、
@@ -47,7 +74,75 @@ CHANGELOG_SHOW_AUTHORS=false \
 ./tool/changelog-split.sh
 ```
 
-`BREAKING CHANGE:` footer 仍用于版本升级和红色 `BREAKING` 徽标，不额外展开 footer 内容。
+## 提交作者与 GitHub 账号
+
+Git 提交本身只保存 `author.name` 和 `author.email`，不包含 GitHub 账号。
+`cliff.toml` 的作者模板会读取 `commit.remote.username`，因此 git-cliff 会请求
+GitHub API，按提交 SHA 匹配仓库提交并读取 `author.login`：
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" \
+git cliff --config ./cliff.toml | bat -l md
+```
+
+在线生成时，作者会显示成可点击的账号，例如：
+
+```text
+41c9769 - 🐛 asd - [@SJFCS](https://github.com/SJFCS)
+5b3fbaa <BREAKING> - (**changelog**) add support for GitHub trailers - [@oknozor](https://github.com/oknozor)
+```
+
+- 只有已经推送到 GitHub 的提交才能按 SHA 匹配到账号；本地未推送或被 rebase
+  改写过的提交会回退到本地作者姓名。
+- 提交邮箱没有关联 GitHub 账号时，GitHub API 的 `author.login` 可能为空，也会
+  回退到本地作者姓名。
+- git-cliff 会分页拉取仓库 commits 和 closed PRs，第一次运行可能较慢；
+  `GITHUB_TOKEN` 可提高限流额度。
+- `--offline` 会禁止网络请求，并回退到本地作者姓名：
+
+```bash
+git cliff --offline --config ./cliff.toml -o CHANGELOG.md
+```
+
+`BREAKING CHANGE:` footer 仍用于版本升级；红色 `BREAKING` 徽标位于短 hash
+之后、`-` 之前，不额外展开 footer 内容。
+
+## 新贡献者与本地名单
+
+`tool/tag-gh-release.sh` 会执行以下流程：
+
+1. 用 `git log` 读取当前范围的提交作者，按邮箱去重。
+2. 跳过 `contributors.list` 中已有的邮箱。
+3. 对每个新邮箱只调用一次 GitHub API：
+   `GET /repos/<owner>/<repo>/commits/<sha>`，读取 `author.login`。
+4. 将新贡献者写入 `cliff.toml` footer 的 `New Contributors` 区域。
+5. 生成成功后，把新记录追加到 `contributors.list`，随 changelog 一起提交。
+
+名单是纯文本，可以手工维护或修正：
+
+```text
+email<TAB>name<TAB>GitHub username
+song.jinfeng@outlook.com	SongJinfeng	SJFCS
+```
+
+GitHub API 需要已登录的 `gh`，或 CI 中可用的 `GITHUB_TOKEN`：
+
+```bash
+gh auth login
+# 或
+GITHUB_TOKEN=github_pat_xxx ./tool/tag-gh-release.sh
+```
+
+API 不可用时不会中断 changelog 生成，贡献者会回退为提交姓名，且本次不会写回
+名单，下次运行会重试。若要完全离线生成：
+
+```bash
+CHANGELOG_CONTRIBUTORS=false ./tool/tag-gh-release.sh v1.14.0
+```
+
+`tool/cliff-preview-default-template.sh` 只预览，不写回名单。
+`tool/changelog-split.sh` 只负责按版本拆分，不查询也不写回贡献者名单；它会移除
+全局 footer，避免把 footer 归到最后一个版本。
 
 也可以直接传入版本，跳过交互输入：
 
@@ -64,8 +159,7 @@ NEXT_VERSION=$(git cliff --bumped-version)
 # 2. 生成 CHANGELOG/CHANGELOG-<版本>.md
 CHANGELOG_MD="$(pwd)/CHANGELOG/CHANGELOG-${NEXT_VERSION#v}.md"
 mkdir -p "$(dirname "$CHANGELOG_MD")"
-[ -f "$CHANGELOG_MD" ] || : > "$CHANGELOG_MD"
-git cliff --unreleased --tag "$NEXT_VERSION" --prepend "$CHANGELOG_MD"
+git cliff --unreleased --tag "$NEXT_VERSION" --output "$CHANGELOG_MD"
 
 # 3. 提交 changelog，并给这个提交打 tag
 git add "$CHANGELOG_MD"
@@ -90,7 +184,10 @@ gh release create "$NEXT_VERSION" \
 
 说明：
 
-- `--prepend` 要求目标文件已存在，所以先用 `[ -f ... ] || : > ...` 创建空文件。
+- `--output` 会保留 header、body 和 footer；git-cliff 的 `--prepend` 会主动移除
+  footer，不适合用来生成带新贡献者区的单版本 release notes。
+- 直接手动运行 `git cliff` 不会执行本地贡献者缓存；需要新贡献者区时使用
+  `tool/tag-gh-release.sh`，或先通过辅助脚本设置 `CHANGELOG_NEW_CONTRIBUTORS`。
 - tag 必须是语义化版本，推荐 `vX.Y.Z`。
 - 发版提交用 `chore(version):`；`cliff.toml` 会跳过这类提交，不会进入下一版 changelog。
 
@@ -150,6 +247,7 @@ jobs:
         env:
           OUTPUT: CHANGELOG.md
           CHANGELOG_REPO: https://github.com/${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -173,6 +271,9 @@ git push origin v0.2.0
 
 - `fetch-depth: 0` 必须保留，否则 Actions 拿不到完整 tag 历史。
 - `permissions.contents: write` 必须保留，否则无法创建 Release。
+- 示例里的 `--strip all` 会移除 footer。若要在 Actions 的 Release notes
+  展示新贡献者，需要先注入 `CHANGELOG_NEW_CONTRIBUTORS`，并改成
+  `--strip header`（保留 footer）。
 - git-cliff 只负责生成 Markdown，不会自己发布 Release。
 - 这个 workflow 只创建 GitHub Release，不会自动把 `CHANGELOG.md` 提交回仓库。
 

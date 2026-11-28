@@ -1,4 +1,5 @@
-git cliff |cat -l md
+GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
+# macOS 的 BSD cat 不支持 -l；要纯文本查看可直接去掉 -l md，或使用 bat -l md。
 
 czg \
 --api-key="你的DeepSeek_API_Key" \
@@ -24,13 +25,19 @@ git cliff | bat -l md
 
 cat CHANGELOG.md
 
-# GitHub 链接完全在本地拼接
-# cliff.toml 开头的 postprocessors 会把 $REPO 替换成仓库地址，不会查询 GitHub API。
-# 提交和 compare 链接都不需要 GITHUB_TOKEN，也不需要额外传 --offline。
-git cliff --config ./cliff.toml -o CHANGELOG.md
+# 提交链接、compare 链接和仓库地址在本地拼接。
+# 提交作者默认只有本地 Git 姓名/邮箱；cliff.toml 读取 commit.remote.username 后，
+# git-cliff 会请求 GitHub API，按提交 SHA 匹配并显示真实的 author.login。
+GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
 
-# 仓库地址只需修改 cliff.toml 开头 postprocessors 中的 replace 值。
-# New Contributors 已移除，因为它需要调用 GitHub API 判断是否首次贡献。
+# 未推送的提交、未关联 GitHub 账号的邮箱或 API 查不到时会回退到本地作者姓名。
+# 完全不联网时使用 --offline：
+git cliff --offline --config ./cliff.toml -o CHANGELOG.md
+
+# 仓库地址在 cliff.toml 的 [customize] repository 中设置：
+#   "remote" 读取 origin；也可以直接写 https://github.com/owner/repo
+# New Contributors 仍可由 tool/changelog-env.sh 的本地名单 + GitHub API 增量查询实现，
+# tool/tag-gh-release.sh 会保留 footer 并写回名单；changelog-split.sh 不查询名单。
 
 # issue 链接：cliff.toml 的 link_parsers 会把 refs #1、closes #2
 # 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues；

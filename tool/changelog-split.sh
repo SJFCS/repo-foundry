@@ -41,7 +41,7 @@ changelog_export_repo
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
-git -C "$ROOT_DIR" cliff --config "$CONFIG" >"$tmp"
+git -C "$ROOT_DIR" cliff --offline --config "$CONFIG" >"$tmp"
 mkdir -p "$OUT_DIR"
 
 # 以 "## [" 为分隔；版本名去掉首尾标记后作为文件名。
@@ -54,6 +54,14 @@ awk -v out="$OUT_DIR" '
     close(file)
     file = ""
     count = 0
+  }
+  /<!-- cliff-new-contributors:start -->/ {
+    footer_skip = 1
+    next
+  }
+  footer_skip {
+    if ($0 == "<!-- cliff-new-contributors:end -->") footer_skip = 0
+    next
   }
   /^## \[/ {
     flush()
