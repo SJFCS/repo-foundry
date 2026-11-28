@@ -21,16 +21,15 @@ function repeatIssuePrefix({ defaultMessage, footer }) {
 
 // https://github.com/ericrisco/rsc-harness/blob/2b316aab8a3d179e4e12db8cbd6f35c2e8f2c73b/skills/git-workflow/references/gitmoji.md
 const types = [
-    { value: 'feat', name: '✨ feat:     新功能', emoji: '✨' },
+    { value: 'feat', name: '✨ feat:     新增功能', emoji: '✨' },
     { value: 'fix', name: '🐛 fix:      修复缺陷', emoji: '🐛' },
-    { value: 'docs', name: '📝 docs:     仅文档变更', emoji: '📝' },
-    { value: 'refactor', name: '💡 refactor: 重构，既不修复缺陷也不新增功能', emoji: '💡' },
-    { value: 'test', name: '✅ test:     新增或修正测试', emoji: '✅' },
-    { value: 'chore', name: '🔧 chore:    琐碎操作，对代码功能没有任何影响，如日志注释等', emoji: '🔧' },
+    { value: 'docs', name: '📝 docs:     文档变更', emoji: '📝' },
     { value: 'perf', name: '⚡️ perf:     性能优化', emoji: '⚡️' },
-    { value: 'ci', name: '👷 ci:       CI 配置或脚本变更', emoji: '👷' },
-    { value: 'style', name: '💄 style:    不影响代码含义的格式变更', emoji: '💄' },
+    { value: 'refactor', name: '💡 refactor: 重构代码，既不修复缺陷也不新增功能', emoji: '💡' },
+    { value: 'style', name: '💄 style:    不影响逻辑的格式调整', emoji: '💄' },
     { value: 'revert', name: '⏪ revert:   回滚之前的提交', emoji: '⏪' },
+    { value: 'test', name: '✅ test:     新增或修正测试', emoji: '✅' },
+    { value: 'chore', name: '🔧 chore:    琐碎操作，杂项维护', emoji: '🔧' },
 ]
 
 const issuePrefixes = [
@@ -61,7 +60,7 @@ const prompt = definePrompt({
     useAI: false,
     aiNumber: 1,
     themeColorCode: '',
-    scopes: ['tool', 'commitlint', 'lefthook', 'cliff'],
+    scopes: ['scopes1', 'scopes2', 'scopes3', 'scopes4'],
     enableMultipleScopes: true,
     scopeEnumSeparator: ',',
     allowCustomScopes: true,

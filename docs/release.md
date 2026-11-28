@@ -91,6 +91,28 @@ GITHUB_TOKEN="$(gh auth token)" \
 git cliff --config ./cliff.toml | bat -l md
 ```
 
+这条命令的调用链是：
+
+1. shell 执行 `git cliff`；
+2. git-cliff 读取 `cliff.toml`，解析本地 Git 历史；
+3. 因为模板引用了 `remote.github.*` / `commit.remote.username`，git-cliff
+   用自己的 HTTP 客户端分页请求 GitHub commits 和 closed PRs；
+4. git-cliff 按提交 SHA 填充 `commit.remote.username`；
+5. Tera 模板渲染出 `@username`，查不到时回退到本地作者姓名。
+
+git-cliff 不会执行 `tool/changelog-contributors.sh`，也不会调用 GitHub 的
+`/contributors` 接口。远程响应会缓存在 `~/Library/Caches/git-cliff-core`
+（macOS），缓存命中时即使暂时没有网络也可能继续显示账号。用
+`git cliff --offline` 可以强制关闭远程请求。
+
+`gh auth token` 未登录或登录失效时会返回空值，命令仍可能因公开仓库匿名额度
+或 git-cliff 缓存而成功；私有仓库或限流时则会回退到本地姓名。可先执行
+`gh auth status` 检查，再运行 `gh auth login`。
+
+查看 Markdown 必须用 `bat -l md` 或直接 `cat`。macOS 的 BSD `cat` 没有
+`-l` 选项，`git cliff | cat -l md` 会把 `md` 当作文件名，报错并输出空内容，
+看起来就像 API 查询失败。
+
 在线生成时，作者会显示成可点击的账号，例如：
 
 ```text
@@ -146,9 +168,15 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 把结果注入 changelog footer：
 
 ```bash
+export GITHUB_TOKEN="$(gh auth token)"
 CHANGELOG_NEW_CONTRIBUTORS="$(./tool/changelog-contributors.sh)" \
-  git cliff --config ./cliff.toml
+  git cliff --config ./cliff.toml | bat -l md
 ```
+
+这一步会依次执行 `tool/changelog-contributors.sh`、`git log`、每个新邮箱对应
+的 `gh api /repos/<owner>/<repo>/commits/<sha>`，然后把生成的 Markdown 放进
+`CHANGELOG_NEW_CONTRIBUTORS`。git-cliff 只读取该环境变量，不会自己启动脚本。
+Token 必须在同一 shell 中先 `export`，否则命令替换里的 `gh api` 读不到。
 
 名单是纯文本，可以手工维护或修正：
 

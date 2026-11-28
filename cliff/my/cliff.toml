@@ -1,29 +1,27 @@
 # git-cliff ~ configuration file
 # https://git-cliff.org/docs/configuration
-
-# 以下字段由 tool/changelog-env.sh 读取；git-cliff 会忽略未知的配置段。
-# 新贡献者相关字段由独立脚本 tool/changelog-contributors.sh 使用。
-[customize]
-# 仓库地址来源：
-#   "remote"                        读取 origin remote（默认）
-#   "https://github.com/owner/repo" 手动指定仓库地址
-repository = "remote"
-# 新贡献者脚本是否通过 GitHub API 查询提交作者，并在 footer 展示新贡献者。
-github_contributors = true
-# 本地贡献者名单，相对仓库根目录；格式：邮箱<TAB>姓名<TAB>GitHub 用户名。
-contributors_file = "contributors.list"
-# 新贡献者脚本成功输出后，将本次新发现的贡献者写回名单。
-contributors_update = true
+# 沿袭 cocogitto 的风格并加以优化，结合 github 的风格获取用户和新贡献者，github专属可以配置关闭
+# git cliff --config ./cliff/github/cliff.toml  |cat -l md 
+# git cliff --config ./cliff/cocogitto/cliff.toml   |cat -l md
+# git cliff --config ./cliff/my/cliff.toml    |cat -l md
+# ---------------------------------------------------------------------------
 
 [changelog]
-# 模板可选字段（环境变量）：
+# 模板可选字段（环境变量，由 git-cliff 在渲染时读取）：
 #   CHANGELOG_REPO          覆盖仓库地址；默认读取 git remote，未配置时生成会报错
 #   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
 #   CHANGELOG_NEW_CONTRIBUTORS  预渲染的新贡献者 Markdown 列表，由
 #                               tool/changelog-contributors.sh 注入
+#
+# 注意：CHANGELOG_NEW_CONTRIBUTORS 是 git-cliff 唯一用于 footer 新贡献者的输入。
+# git-cliff 不会因为本配置存在就去执行 tool/changelog-contributors.sh。
+#
 # GitHub 用户名来自 commit.remote.username。模板引用该字段后，git-cliff 会查询
 # GitHub API，并把本地提交 SHA 对应的 author.login 填入模板。查不到账号时回退
-# commit.author.name，姓名也为空时才使用邮箱。
+# commit.author.name，姓名也为空时才使用邮箱。仓库 URL 则优先取
+# CHANGELOG_REPO，其次取 git-cliff 自动识别的 remote.github.owner/repo。
+# 每条提交后的账号由 commit_author 读取 commit.remote.username 得到。
+
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
 header = """
@@ -33,8 +31,8 @@ All notable changes to this project will be documented in this file. See [conven
 # A Tera template to be rendered for each release in the changelog.
 # See https://keats.github.io/tera/#getting-started
 body = """
-{%- set_global repo = self::repo_url() -%}
-{%- set show_authors = get_env(name="CHANGELOG_SHOW_AUTHORS", default="true") | lower -%}
+{%- set_global repo = get_env(name="CHANGELOG_GIT_REPO", default=self::repo_url()) -%}
+{%- set show_authors = get_env(name="CHANGELOG_SHOW_AUTHORS", default="1") | lower -%}
 ---
 {% if version %}\
     {% if previous.version %}\
@@ -50,15 +48,16 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
-            - (**{{ commit.scope }}**) {{ commit.message }}{% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
+        - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
+        {% if commit.breaking %} <img src="{{ repo }}/raw/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+            - (**{{ commit.scope }}**) {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
-                - {{ commit.message }}{% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
+            - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+                - {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
 {% endfor %}\n
@@ -83,6 +82,8 @@ body = """
 {%- endmacro -%}
 """
 # A Tera template to be rendered as the changelog's footer.
+# git-cliff 在这里只做一件事：读取环境变量 CHANGELOG_NEW_CONTRIBUTORS。
+# 变量为空时整段（包括 New Contributors 标题）都不会输出。
 # See https://keats.github.io/tera/#getting-started
 footer = """
 {%- set new_contributors = get_env(name="CHANGELOG_NEW_CONTRIBUTORS", default="") | trim -%}
@@ -116,6 +117,7 @@ link_parsers = [
 # An array of regex based parsers for extracting data from the commit message.
 # Assigns commits to groups.
 # Optionally sets the commit's scope and can decide to exclude commits from further processing.
+# 保持和 commitlint.config.js 统一
 commit_parsers = [
     { message = "^feat", group = "Features" },
     { message = "^fix", group = "Bug Fixes" },
@@ -127,12 +129,19 @@ commit_parsers = [
     { message = "^test", group = "Tests" },
     { message = "^chore\\(version\\):", skip = true },
     { message = "^chore", group = "Miscellaneous Chores" },
-    { body = ".*security", group = "Security" },
+    { body = "(?i)security", group = "Security" },
 ]
 # Exclude commits that are not matched by any commit parser.
+# 是否过滤掉没有匹配任何 commit_parsers 规则的提交。
 filter_commits = false
 # Order releases topologically instead of chronologically.
+# 控制 Release 的排序方式。
+# false	按时间顺序
+# true	按 Git 拓扑顺序
 topo_order = false
 # Order of commits in each group/release within the changelog.
 # Allowed values: newest, oldest
+# 控制同一个 Release 分组内的 Commit 排序。
+# newest	新提交在前
+# oldest	旧提交在前
 sort_commits = "oldest"

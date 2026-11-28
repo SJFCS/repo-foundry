@@ -232,6 +232,8 @@ changelog_contributors_lookup_login() {
   local login error_file status
   error_file=$(mktemp "${TMPDIR:-/tmp}/cliff-gh-error.XXXXXX")
 
+  # gh api 会继承当前进程的 GITHUB_TOKEN；未设置时才使用 gh 的登录状态。
+  # 成功时只取第一行，避免接口返回额外空白影响 Markdown。
   if login=$(gh api \
     "repos/$CHANGELOG_GITHUB_OWNER/$CHANGELOG_GITHUB_REPO/commits/$sha" \
     --jq '.author.login // empty' 2>"$error_file"); then
@@ -248,6 +250,8 @@ changelog_contributors_lookup_login() {
     return 2
   fi
 
+  # 401/403、限流或网络错误统一返回非零，由调用方切换到本地作者姓名；
+  # 此类失败不会写回 contributors.list，避免把“没查到”误记成永久结果。
   rm -f "$error_file"
   return "$status"
 }
@@ -280,6 +284,8 @@ changelog_contributors_prepare() {
     printf '提示: 离线模式，贡献者将使用提交作者姓名，本次不写回名单。\n' >&2
   fi
 
+  # 这里只读取 Git 本地历史，不访问网络。参数可以是 tag..HEAD、单个
+  # revision 或 HEAD；git log 失败时跳过贡献者段，不让整个 changelog 失败。
   if ! git -C "$ROOT_DIR" log --reverse --format='%H%x09%ae%x09%an' "$@" >"$authors" 2>/dev/null; then
     printf '警告: 无法读取提交作者，已跳过新贡献者列表。\n' >&2
     rm -f "$authors" "$pending" "$markdown" "$keys"
@@ -308,6 +314,8 @@ changelog_contributors_prepare() {
     if ((api_available)); then
       if ((!api_checked)); then
         api_checked=1
+        # owner/repo 来自 [customize] repository、CHANGELOG_REPO 或 origin；
+        # 只有 GitHub 仓库才能使用下面的 GitHub API。
         if ! changelog_github_repository; then
           api_available=0
           CHANGELOG_CONTRIBUTORS_API_FAILED=1
@@ -319,6 +327,8 @@ changelog_contributors_prepare() {
         fi
       fi
       if ((api_available)); then
+        # 成功返回 username；2 表示该 SHA 在 GitHub 上不存在（例如尚未推送），
+        # 其他非零值按 API 整体不可用处理，避免逐条重复打印网络错误。
         if login=$(changelog_contributors_lookup_login "$sha"); then
           :
         else
@@ -351,6 +361,7 @@ changelog_contributors_prepare() {
     printf '%s\n' "$display_key" >>"$keys"
 
     if [[ -n "$login" ]]; then
+      # 账号存在时优先展示账号；括号内保留本地 Git 姓名，方便排查邮箱映射。
       if [[ -n "$name" ]]; then
         printf -- '- [@%s](%s/%s) (%s)\n' "$login" "$CHANGELOG_WEB_BASE" "$login" "$name" >>"$markdown"
       else

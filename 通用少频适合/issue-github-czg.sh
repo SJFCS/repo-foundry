@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: issue-github-czg.sh
-# 版本: 1.0.0
-# 日期: 2026-11-27
+# 版本: 1.0.1
+# 日期: 2026-11-28
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
@@ -34,6 +34,119 @@ require_command() {
 }
 
 require_command gh fzf czg
+
+# 解析 remote URL 的主机名，兼容 https、ssh 和 scp 风格地址。
+remote_host() {
+  local url="$1" host
+  case "$url" in
+    *://*)
+      host="${url#*://}"
+      host="${host%%/*}"
+      ;;
+    *:*)
+      host="${url%%:*}"
+      ;;
+    *)
+      host=""
+      ;;
+  esac
+  host="${host##*@}"
+  printf '%s' "${host%%:*}"
+}
+
+# 从 remote URL 提取 owner/repo，兼容 https、ssh 和 scp 风格地址。
+remote_repository() {
+  local url="$1" path
+  case "$url" in
+    *://*)
+      path="${url#*://}"
+      path="${path#*/}"
+      ;;
+    *:*)
+      path="${url#*:}"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+
+  path="${path%/}"
+  path="${path%.git}"
+  case "$path" in
+    */*)
+      printf '%s' "$path"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+# gh 默认优先使用 origin；没有时回退到当前分支上游或第一个 remote。
+resolve_remote() {
+  local remote
+  for remote in $(git remote); do
+    if [[ "$remote" == origin ]]; then
+      printf '%s' "$remote"
+      return 0
+    fi
+  done
+
+  remote=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || remote=""
+  if [[ -n "$remote" ]] && git remote get-url "${remote%%/*}" >/dev/null 2>&1; then
+    printf '%s' "${remote%%/*}"
+    return 0
+  fi
+
+  git remote | head -n 1
+}
+
+# 确认当前目录可向 GitHub 仓库取 issue，并给出对应的错误提示。
+require_github_repository() {
+  if [[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]]; then
+    echo "错误: 当前目录不是 git 仓库" >&2
+    return 1
+  fi
+
+  if [[ -z "$(git remote)" ]]; then
+    echo "错误: 当前 git 仓库没有配置 remote" >&2
+    return 1
+  fi
+
+  local remote url host auth_ok=0
+  remote=$(resolve_remote)
+  url=$(git remote get-url "$remote" 2>/dev/null) || url=""
+  host=$(remote_host "$url")
+
+  if [[ -z "$host" ]]; then
+    echo "错误: 无法识别 remote 地址: ${url:-$remote}" >&2
+    return 1
+  fi
+
+  repository_name=$(remote_repository "$url") || {
+    echo "错误: 无法从 remote 地址识别仓库名: $url" >&2
+    return 1
+  }
+
+  gh auth token --hostname "$host" >/dev/null 2>&1 && auth_ok=1
+
+  case "$host" in
+    github.com|*.ghe.com) ;;
+    *)
+      if ((auth_ok == 0)); then
+        echo "错误: 当前 remote 不是 GitHub 仓库: $url" >&2
+        return 1
+      fi
+      ;;
+  esac
+
+  ((auth_ok)) || {
+    echo "错误: GitHub 未登录 ($host)，请执行: gh auth login --hostname $host" >&2
+    return 1
+  }
+}
+
+require_github_repository
 
 state="${CZ_ISSUE_STATE:-open}"
 limit="${CZ_ISSUE_LIMIT:-100}"
@@ -76,11 +189,12 @@ trap 'rm -f "$results_file" "$errors_file"' EXIT
 fetch_issues >"$results_file" 2>"$errors_file" &
 fetch_pid=$!
 fetch_status=0
+fetch_message="正在获取 GitHub issue（${repository_name}）..."
 
 if [[ -t 2 ]]; then
-  spinner "$fetch_pid" '正在获取 GitHub issue...' || fetch_status=$?
+  spinner "$fetch_pid" "$fetch_message" || fetch_status=$?
 else
-  echo '正在获取 GitHub issue...' >&2
+  echo "$fetch_message" >&2
   wait "$fetch_pid" || fetch_status=$?
 fi
 
@@ -163,7 +277,7 @@ selected_associations=$(
         --with-nth=3 \
         --marker='✓' \
         --pointer='▶' \
-        --prompt='选择关联 > ' \
+        --prompt="选择关联（${repository_name}） > " \
         --header="TAB 多选，每行 = 类型 + ISSUE"$'\n'"$column_header"$'\n'"$legend"
 ) || fzf_status=$?
 

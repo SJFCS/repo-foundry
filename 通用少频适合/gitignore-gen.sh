@@ -35,6 +35,7 @@ if ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null); then
 else
   ROOT_DIR=$(pwd -P)
 fi
+
 GITIGNORE="$ROOT_DIR/.gitignore"
 
 # 1. 多选模板；Esc、Ctrl-C 或空选择都直接退出。

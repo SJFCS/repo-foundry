@@ -16,6 +16,22 @@
 # 依赖:
 #   git
 #   gh（可选；未安装、未登录或 API 不可用时自动回退到提交作者姓名）
+#
+# 调用链路:
+#   1. git log 读取版本范围内的提交作者，按邮箱做第一次去重。
+#   2. 读取 contributors.list，跳过已经在名单中的邮箱。
+#   3. 对每个新邮箱对应的一次提交调用：
+#        gh api /repos/<owner>/<repo>/commits/<sha> --jq '.author.login'
+#      gh 会优先使用环境变量 GITHUB_TOKEN；没有 Token 时使用 gh auth login
+#      保存的凭据。这里查询的是单个 commit，不调用 /contributors 接口。
+#   4. 查到 author.login 时输出 @username；否则回退到本地 Git 作者姓名。
+#   5. 结果写入 CHANGELOG_NEW_CONTRIBUTORS，由 git-cliff 的 footer 展开。
+#      脚本本身不会启动 git-cliff；需要调用方把环境变量传给它。
+#
+# 与直接运行 git cliff 的区别:
+#   git-cliff 自己查询 commit.remote.username 用于正文作者，但它不会知道这个
+#   脚本，也不会自动注入 New Contributors。两条链路都只在已推送到 GitHub 的
+#   提交上匹配账号；API 失败、未推送或邮箱未关联账号时会显示本地姓名。
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
