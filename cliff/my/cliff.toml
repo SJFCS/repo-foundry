@@ -3,11 +3,6 @@
 # 沿袭 cocogitto 的风格并加以优化，结合 github 的风格获取用户和新贡献者，github专属可以配置关闭
 # ---------------------------------------------------------------------------
 
-# [remote.github]
-# owner = "orhun"
-# repo = "git-cliff"
-# token = ""
-
 [changelog]
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
@@ -18,8 +13,7 @@ All notable changes to this project will be documented in this file. See [conven
 # A Tera template to be rendered for each release in the changelog.
 # See https://keats.github.io/tera/#getting-started
 body = """
-{%- set_global repo = get_env(name="CHANGELOG_GIT_REPO", default=self::repo_url()) -%}
-{%- set show_authors = get_env(name="CHANGELOG_SHOW_AUTHORS", default="1") | lower -%}
+{%- set_global repo = get_env(name="CHANGELOG_REPO", default=self::repo_url()) -%}
 ---
 {% if version %}\
     {% if previous.version %}\
@@ -37,7 +31,7 @@ body = """
     | sort(attribute="scope") %}
         - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
         {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
-            - (**{{ commit.scope }}**) {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
+            - (**{{ commit.scope }}**) {{ commit.message }} - {{ self::commit_author(commit=commit) }}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
@@ -45,7 +39,7 @@ body = """
         {% else -%}
             - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
             {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
-                - {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
+                - {{ commit.message }} - {{ self::commit_author(commit=commit) }}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
 {% endfor %}\n
@@ -76,26 +70,22 @@ body = """
   ### New Contributors
 {%- endif %}\
 {% for contributor in github.contributors | filter(attribute="is_first_time", value=true) %}
-  * @{{ contributor.username }} made their first contribution
+  - [@{{ contributor.username }}](https://github.com/{{ contributor.username }}) made their first contribution
     {%- if contributor.pr_number %} in \
-      [#{{ contributor.pr_number }}]({{ self::remote_url() }}/pull/{{ contributor.pr_number }}) \
+      [#{{ contributor.pr_number }}]({{ repo }}/pull/{{ contributor.pr_number }}) \
     {%- endif %}
 {%- endfor -%}
 {%- endif -%}
 
 {% if version %}
     {% if previous.version %}
-      **Full Changelog**: {{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
+      **Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
 
-      **Historical Changelogs**: {{ self::remote_url() }}/tree/{{ version }}/CHANGELOG
+      **Historical Changelogs**: {{ repo }}/tree/{{ version }}/CHANGELOG
     {% endif %}
 {% else -%}
   {% raw %}\n{% endraw %}
 {% endif %}
-
-{%- macro remote_url() -%}
-  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
-{%- endmacro -%}
 """
 
 # ISSUE
@@ -121,15 +111,9 @@ body = """
 footer = """
 {% if version %}
 {% if previous.version %}
-**Full Changelog**: {{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
+**Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
 {% endif %}
 {% endif %}
-
-{% macro remote_url() %}
-https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
-{% endmacro %}
-
-
 """
 # Remove leading and trailing whitespaces from the changelog's body.
 trim = true
