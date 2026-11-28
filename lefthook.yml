@@ -19,3 +19,14 @@ commit-msg:
 
 # todo 检查前面
 # 检查签署
+# Linter 与格式化：如 ESLint、Prettier、Rubocop、Ruff、Biome、rustfmt 等。
+# 自动修复并暂存：配合 stage_fixed: true，在检查或格式化后，自动把修改过的文件重新加入暂存区，避免二次手动添加。
+
+# 密钥泄露检测：使用 Gitleaks 等工具扫描暂存内容。
+# 文件规范：阻止提交大文件（如 >5MB）、私钥文件（.pem/.key）、包含未解决合并冲突标记的文件，或检测拼写错误。
+# 敏感文件名拦截：阻止 .env、.npmrc 等本地私有配置文件被误提交。
+
+# 测试与类型检查-通常放在 pre-push 钩子中，因为运行完整测试耗时较长，不适合每次提交都跑。
+
+# 注意：如果你在 pre-commit 中写了自动修复命令，记得加上 stage_fixed: true，否则修复后的代码不会自动进入本次提交。
+

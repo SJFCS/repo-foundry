@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# 脚本: cliff-preview-default-template.sh
+# 脚本: cliff-preview.sh
 # 版本: 1.0.0
 # 日期: 2026-11-27
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./tool/cliff-preview-default-template.sh
+#   ./tool/cliff-preview.sh
 #
 # 说明:
 #   用 fzf 预览 git-cliff 各内置模板生成的 CHANGELOG。

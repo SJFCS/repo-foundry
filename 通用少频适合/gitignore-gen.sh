@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: gitignore-gen.sh
-# 版本: 1.0.0
-# 日期: 2026-11-27
+# 版本: 1.0.1
+# 日期: 2026-11-28
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
 #   ./tool/gitignore-gen.sh
 #
 # 说明:
-#   用 gibo 多选模板，去重合并到项目根目录的 .gitignore。
-#   项目根目录 = 本脚本所在目录的上级目录，与当前工作目录无关。
+#   用 gibo 多选模板，去重合并到 .gitignore。
+#   Git 工作区内写入仓库根目录；非 Git 目录写入当前目录。
 #
 # 依赖: fzf gibo
 # ---------------------------------------------------------------------------
@@ -30,7 +30,11 @@ require_command() {
 
 require_command fzf gibo
 
-ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null); then
+  :
+else
+  ROOT_DIR=$(pwd -P)
+fi
 GITIGNORE="$ROOT_DIR/.gitignore"
 
 # 1. 多选模板；Esc、Ctrl-C 或空选择都直接退出。
@@ -86,4 +90,4 @@ trap 'rm -f "$tmp"' EXIT
 ' >"$tmp"
 
 mv "$tmp" "$GITIGNORE"
-printf '✅ 已合并: %s\n' "${selected//$'\n'/ }" >&2
+printf '✅ 已合并: %s -> %s\n' "${selected//$'\n'/ }" "$GITIGNORE" >&2

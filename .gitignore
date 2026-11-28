@@ -111,3 +111,165 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# ===== gibo dump AL @ 2026-11-28 =====
+### https://raw.github.com/github/gitignore/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/Global/AL.gitignore
+
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# Local History for Visual Studio Code
+.history/
+*.app
+.snapshots/*
+
+# ===== gibo dump Actionscript @ 2026-11-28 =====
+### https://raw.github.com/github/gitignore/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/Actionscript.gitignore
+
+# Build and Release Folders
+bin-debug/
+bin-release/
+[Oo]bj/
+[Bb]in/
+
+# Other files and folders
+.settings/
+
+# Executables
+*.swf
+*.air
+*.ipa
+*.apk
+
+# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
+# should NOT be excluded as they contain compiler settings and other important
+# information for Eclipse / Flash Builder.
+
+# ===== gibo dump Agents @ 2026-11-28 =====
+### https://raw.github.com/github/gitignore/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/Global/Agents.gitignore
+
+# AI agents and assistants
+#
+# Some common agent instruction and project configuration files are listed
+# below as commented-out examples. They are often intentionally committed and
+# shared with a team, so only uncomment them if they are local-only in your
+# project.
+
+# PLAN.md
+# WARP.md
+# CRUSH.md
+# QWEN.md
+
+# OpenAI Codex
+# AGENTS.md
+# .codex/
+
+# Aider
+.aider.input.history
+.aider.chat.history.md
+.aider.llm.history
+.aider.tags.cache.v*
+# .aiderignore
+
+# Claude Code
+.claude/*.local.json
+.claude/**/*.log
+.claude/worktrees/
+CLAUDE.local.md
+# .claude/
+
+# Gemini CLI
+# GEMINI.md
+gemini-debug.log
+.gemini-clipboard/
+# .gemini/
+
+# Mistral Vibe
+# .vibe/
+# .vibe/config.toml
+# .vibe/hooks.toml
+
+# Cursor AI
+# .cursorrules
+# .cursor/
+# .cursor.json
+# .cursor-settings.yaml
+
+# Continue
+# .continue/
+# .continuerc.json
+
+# Cline
+# .cline/
+# .clinerules
+# cline.json
+
+# Other agent/editor project config
+# .warp/
+# .crush/
+# .codeium/
+# .deepseek/
+# .amazon-codewhisperer/
+# .tabnineignore
+# .tabnine/
+
+# Agent tool output written into the project
+.playwright-mcp/
+.remember/
+.superpowers/
+
+# GitHub Copilot
+# .github/copilot-instructions.md
+
+# Windsurf Editor
+# .windsurfrules
+# .windsurf/
+
+# Replit AI Development
+# .replit
+# replit.nix
+
+# ===== gibo dump Agda @ 2026-11-28 =====
+### https://raw.github.com/github/gitignore/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/Agda.gitignore
+
+*.agdai
+**/MAlonzo/**
+
+# ===== gibo dump AdventureGameStudio @ 2026-11-28 =====
+### https://raw.github.com/github/gitignore/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/AdventureGameStudio.gitignore
+
+# Built things
+_Debug/
+Compiled/
+
+# AudioCache can be rebuilt from sources
+AudioCache/
+
+# Lockfile
+_OpenInEditor.lock
+
+# User settings
+Game.agf.user
+*.crm.user
+
+# Backups
+Game.agf.bak
+backup_acsprset.spr
+
+# Memory dumps
+*.dmp
+
+# Temporary files
+# temporarily created during sprite or room background compression
+~aclzw.tmp
+# temporary, main game data, before getting packed into exe
+game28.dta
+# temporary build of the game before being moved to Compiled/ folder
+*.exe
+
+# Log files
+warnings.log
