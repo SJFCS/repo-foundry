@@ -47,14 +47,14 @@ body = """
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
-        - [{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+        - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
             - (**{{ commit.scope }}**) {{ commit.message }}{% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - [{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+            - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
                 - {{ commit.message }}{% if show_authors != "false" and show_authors != "0" and show_authors != "no" and show_authors != "off" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
