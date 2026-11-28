@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: cliff-preview.sh
-# 版本: 1.0.0
+# 版本: 1.0.2
 # 日期: 2026-11-27
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
@@ -56,8 +56,10 @@ require_command git fzf bat git-cliff
 
 # 单引号内的 {} 由 fzf 替换，$ROOT_DIR 由预览子进程展开。
 # shellcheck disable=SC2016
-git cliff --list-templates |
-  fzf --preview '
+{
+  printf '%s\n' current
+  git cliff --list-templates
+}| fzf --preview '
     if [ {} = current ]; then
       config="$ROOT_DIR/cliff.toml"
     else
@@ -68,4 +70,4 @@ git cliff --list-templates |
     fi
     git -C "$ROOT_DIR" cliff --config "$config" |
       bat -l md --color=always --style=plain
-  ' --preview-window=right:70%:wrap
+  ' --preview-window=right:85%:wrap

@@ -1,27 +1,14 @@
 # git-cliff ~ configuration file
 # https://git-cliff.org/docs/configuration
 # 沿袭 cocogitto 的风格并加以优化，结合 github 的风格获取用户和新贡献者，github专属可以配置关闭
-# git cliff --config ./cliff/github/cliff.toml  |cat -l md 
-# git cliff --config ./cliff/cocogitto/cliff.toml   |cat -l md
-# git cliff --config ./cliff/my/cliff.toml    |cat -l md
 # ---------------------------------------------------------------------------
 
-[changelog]
-# 模板可选字段（环境变量，由 git-cliff 在渲染时读取）：
-#   CHANGELOG_REPO          覆盖仓库地址；默认读取 git remote，未配置时生成会报错
-#   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
-#   CHANGELOG_NEW_CONTRIBUTORS  预渲染的新贡献者 Markdown 列表，由
-#                               tool/changelog-contributors.sh 注入
-#
-# 注意：CHANGELOG_NEW_CONTRIBUTORS 是 git-cliff 唯一用于 footer 新贡献者的输入。
-# git-cliff 不会因为本配置存在就去执行 tool/changelog-contributors.sh。
-#
-# GitHub 用户名来自 commit.remote.username。模板引用该字段后，git-cliff 会查询
-# GitHub API，并把本地提交 SHA 对应的 author.login 填入模板。查不到账号时回退
-# commit.author.name，姓名也为空时才使用邮箱。仓库 URL 则优先取
-# CHANGELOG_REPO，其次取 git-cliff 自动识别的 remote.github.owner/repo。
-# 每条提交后的账号由 commit_author 读取 commit.remote.username 得到。
+# [remote.github]
+# owner = "orhun"
+# repo = "git-cliff"
+# token = ""
 
+[changelog]
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
 header = """
@@ -49,18 +36,20 @@ body = """
     | filter(attribute="scope")
     | sort(attribute="scope") %}
         - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
-        {% if commit.breaking %} <img src="{{ repo }}/raw/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+        {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
             - (**{{ commit.scope }}**) {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
     {%- for commit in commits %}
         {%- if commit.scope -%}
         {% else -%}
-            - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}){% if commit.breaking %} <img src="{{ repo }}/raw/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+            - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
+            {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
                 - {{ commit.message }}{% if show_authors != "0" %} - {{ self::commit_author(commit=commit) }}{% endif %}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
 {% endfor %}\n
+
 {%- macro issue_links(commit, repo) -%}
 {%- if commit.links %}, {% for link in commit.links | unique(attribute="href") %}[{{ link.text }}]({{ link.href | replace(from="$REPO", to=repo) }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif -%}
 {%- endmacro -%}
@@ -80,21 +69,67 @@ body = """
 {%- else -%}{{ throw(message="无法确定仓库地址：请设置 CHANGELOG_REPO，或为当前分支配置 git remote") }}
 {%- endif -%}
 {%- endmacro -%}
+
+{%- if github -%}
+{% if github.contributors | filter(attribute="is_first_time", value=true) | length != 0 %}
+  {% raw %}\n{% endraw -%}
+  ### New Contributors
+{%- endif %}\
+{% for contributor in github.contributors | filter(attribute="is_first_time", value=true) %}
+  * @{{ contributor.username }} made their first contribution
+    {%- if contributor.pr_number %} in \
+      [#{{ contributor.pr_number }}]({{ self::remote_url() }}/pull/{{ contributor.pr_number }}) \
+    {%- endif %}
+{%- endfor -%}
+{%- endif -%}
+
+{% if version %}
+    {% if previous.version %}
+      **Full Changelog**: {{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
+
+      **Historical Changelogs**: {{ self::remote_url() }}/tree/{{ version }}/CHANGELOG
+    {% endif %}
+{% else -%}
+  {% raw %}\n{% endraw %}
+{% endif %}
+
+{%- macro remote_url() -%}
+  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{%- endmacro -%}
 """
+
+# ISSUE
+# 模板可选字段（环境变量，由 git-cliff 在渲染时读取）：
+#   CHANGELOG_REPO          覆盖仓库地址；默认读取 git remote，未配置时生成会报错
+#   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
+#   CHANGELOG_NEW_CONTRIBUTORS  预渲染的新贡献者 Markdown 列表，由
+#                               tool/changelog-contributors.sh 注入
+#
+# 注意：CHANGELOG_NEW_CONTRIBUTORS 是 git-cliff 唯一用于 footer 新贡献者的输入。
+# git-cliff 不会因为本配置存在就去执行 tool/changelog-contributors.sh。
+#
+# GitHub 用户名来自 commit.remote.username。模板引用该字段后，git-cliff 会查询
+# GitHub API，并把本地提交 SHA 对应的 author.login 填入模板。查不到账号时回退
+# commit.author.name，姓名也为空时才使用邮箱。仓库 URL 则优先取
+# CHANGELOG_REPO，其次取 git-cliff 自动识别的 remote.github.owner/repo。
+# 每条提交后的账号由 commit_author 读取 commit.remote.username 得到。
+
 # A Tera template to be rendered as the changelog's footer.
 # git-cliff 在这里只做一件事：读取环境变量 CHANGELOG_NEW_CONTRIBUTORS。
 # 变量为空时整段（包括 New Contributors 标题）都不会输出。
 # See https://keats.github.io/tera/#getting-started
 footer = """
-{%- set new_contributors = get_env(name="CHANGELOG_NEW_CONTRIBUTORS", default="") | trim -%}
-{%- if new_contributors %}
-<!-- cliff-new-contributors:start -->
-### New Contributors
-
-{{ new_contributors }}
-<!-- cliff-new-contributors:end -->
+{% if version %}
+{% if previous.version %}
+**Full Changelog**: {{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }}
 {% endif %}
-<!-- generated by git-cliff -->
+{% endif %}
+
+{% macro remote_url() %}
+https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{% endmacro %}
+
+
 """
 # Remove leading and trailing whitespaces from the changelog's body.
 trim = true
