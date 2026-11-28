@@ -36,8 +36,10 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 
 # 仓库地址在 cliff.toml 的 [customize] repository 中设置：
 #   "remote" 读取 origin；也可以直接写 https://github.com/owner/repo
-# New Contributors 仍可由 tool/changelog-env.sh 的本地名单 + GitHub API 增量查询实现，
-# tool/tag-gh-release.sh 会保留 footer 并写回名单；changelog-split.sh 不查询名单。
+# New Contributors 由独立脚本 tool/changelog-contributors.sh 生成；
+# tool/tag-gh-release.sh 不查询也不写回名单，changelog-split.sh 不查询名单。
+# 示例：CHANGELOG_NEW_CONTRIBUTORS="$(./tool/changelog-contributors.sh --range v0.3.1..HEAD)" \
+#         git cliff --config ./cliff.toml
 
 # issue 链接：cliff.toml 的 link_parsers 会把 refs #1、closes #2
 # 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues；

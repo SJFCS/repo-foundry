@@ -180,6 +180,13 @@ changelog_contributors_update_enabled() {
   esac
 }
 
+changelog_contributors_offline() {
+  case "$(printf '%s' "${CHANGELOG_CONTRIBUTORS_OFFLINE:-}" | tr '[:upper:]' '[:lower:]')" in
+    true|1|yes|on) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 changelog_contributors_cache_path() {
   local configured="${CHANGELOG_CONTRIBUTORS_FILE:-}"
   [[ -n "$configured" ]] || configured=$(changelog_config_value contributors_file)
@@ -222,12 +229,27 @@ changelog_contributors_displayed() {
 
 changelog_contributors_lookup_login() {
   local sha="$1"
-  local login
-  login=$(gh api \
+  local login error_file status
+  error_file=$(mktemp "${TMPDIR:-/tmp}/cliff-gh-error.XXXXXX")
+
+  if login=$(gh api \
     "repos/$CHANGELOG_GITHUB_OWNER/$CHANGELOG_GITHUB_REPO/commits/$sha" \
-    --jq '.author.login // empty' 2>/dev/null) || return 1
-  login=${login%%$'\n'*}
-  printf '%s\n' "$login"
+    --jq '.author.login // empty' 2>"$error_file"); then
+    rm -f "$error_file"
+    login=${login%%$'\n'*}
+    printf '%s\n' "$login"
+    return 0
+  else
+    status=$?
+  fi
+
+  if grep -qiE 'HTTP 404|not found' "$error_file" 2>/dev/null; then
+    rm -f "$error_file"
+    return 2
+  fi
+
+  rm -f "$error_file"
+  return "$status"
 }
 
 changelog_contributors_prepare() {
@@ -240,7 +262,7 @@ changelog_contributors_prepare() {
 
   local cache
   local authors pending markdown keys
-  local email name sha login display_name display_key
+  local email name sha login display_name display_key status cacheable
   local api_available=1 api_checked=0
   changelog_contributors_cache_path
   cache=$CHANGELOG_CONTRIBUTORS_CACHE
@@ -251,6 +273,12 @@ changelog_contributors_prepare() {
   keys=$(mktemp "${TMPDIR:-/tmp}/cliff-contributors-keys.XXXXXX")
   CHANGELOG_CONTRIBUTORS_PENDING="$pending"
   export CHANGELOG_CONTRIBUTORS_PENDING
+
+  if changelog_contributors_offline; then
+    api_available=0
+    CHANGELOG_CONTRIBUTORS_API_FAILED=1
+    printf '提示: 离线模式，贡献者将使用提交作者姓名，本次不写回名单。\n' >&2
+  fi
 
   if ! git -C "$ROOT_DIR" log --reverse --format='%H%x09%ae%x09%an' "$@" >"$authors" 2>/dev/null; then
     printf '警告: 无法读取提交作者，已跳过新贡献者列表。\n' >&2
@@ -276,6 +304,7 @@ changelog_contributors_prepare() {
     changelog_contributors_known "$cache" "$email" && continue
 
     login=""
+    cacheable=1
     if ((api_available)); then
       if ((!api_checked)); then
         api_checked=1
@@ -290,10 +319,20 @@ changelog_contributors_prepare() {
         fi
       fi
       if ((api_available)); then
-        if ! login=$(changelog_contributors_lookup_login "$sha"); then
-          api_available=0
-          CHANGELOG_CONTRIBUTORS_API_FAILED=1
-          printf '警告: GitHub API 查询失败，贡献者将使用提交姓名；请检查 gh auth login 或 GITHUB_TOKEN。\n' >&2
+        if login=$(changelog_contributors_lookup_login "$sha"); then
+          :
+        else
+          status=$?
+          if ((status == 2)); then
+            login=""
+            cacheable=0
+            printf '提示: 未在 GitHub 找到提交 %s，作者 %s 将显示提交姓名。\n' \
+              "${sha:0:7}" "${name:-$email}" >&2
+          else
+            api_available=0
+            CHANGELOG_CONTRIBUTORS_API_FAILED=1
+            printf '警告: GitHub API 查询失败，贡献者将使用提交姓名；请检查 gh auth login 或 GITHUB_TOKEN。\n' >&2
+          fi
         fi
       fi
     fi
@@ -301,7 +340,9 @@ changelog_contributors_prepare() {
     email=$(printf '%s' "$email" | tr '\t\r\n' '   ')
     name=$(printf '%s' "$name" | tr '\t\r\n' '   ')
     login=$(printf '%s' "$login" | tr -d '\t\r\n')
-    printf '%s\t%s\t%s\n' "$email" "$name" "$login" >>"$pending"
+    if ((cacheable)); then
+      printf '%s\t%s\t%s\n' "$email" "$name" "$login" >>"$pending"
+    fi
 
     display_name=${name:-$email}
     display_key=${login:-$display_name}
@@ -371,7 +412,7 @@ changelog_contributors_save() {
   {
     printf '# Changelog contributors cache.\n'
     printf '# Format: email<TAB>name<TAB>GitHub username\n'
-    printf '# Updated automatically by tool/tag-gh-release.sh.\n'
+    printf '# Updated automatically by tool/changelog-contributors.sh.\n'
     cat "$data"
   } >"$tmp"
 

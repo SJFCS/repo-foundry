@@ -1,6 +1,7 @@
 # 版本、Tag 与 GitHub Release 操作指南
 
-- 相关脚本：`tool/tag-gh-release.sh`、`tool/changelog-split.sh`
+- 相关脚本：`tool/tag-gh-release.sh`、`tool/changelog-contributors.sh`、
+  `tool/changelog-split.sh`
 
 ## 发布一个新版本
 
@@ -24,7 +25,8 @@
 
 随后脚本生成 `CHANGELOG/CHANGELOG-<版本>.md`，例如
 `CHANGELOG/CHANGELOG-1.14.0.md`，并询问是否创建 tag、是否发布 GitHub Release。
-如果发现新的 GitHub 贡献者，`contributors.list` 会随 changelog 一起提交。
+`tool/tag-gh-release.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
+需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
 如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
 
@@ -46,9 +48,13 @@ contributors_update = true
 - `repository = "remote"`：读取当前仓库的 `origin` remote，并转换成 HTTPS 地址。
 - `repository = "https://github.com/your-name/your-repo"`：手动指定仓库地址；
   也支持 `git@github.com:your-name/your-repo.git` 和 `your-name/your-repo`。
-- `github_contributors = true`：只对本地名单中不存在的提交邮箱调用 GitHub API。
+- `github_contributors = true`：新贡献者脚本是否查询 GitHub 用户；只对本地名单中
+  不存在的提交邮箱调用 GitHub API。
 - `contributors_file`：本地名单路径，相对仓库根目录。
-- `contributors_update = true`：成功生成 changelog 后将新贡献者写回名单。
+- `contributors_update = true`：新贡献者脚本成功输出后是否写回名单。
+
+贡献者相关字段只由 `tool/changelog-contributors.sh` 读取；直接运行 `git cliff`
+不会查询贡献者名单，也不会写回。
 
 `CHANGELOG_REPO` 环境变量优先级最高，可用于 CI 覆盖 `[customize] repository`。
 
@@ -58,9 +64,9 @@ contributors_update = true
 | --- | --- | --- |
 | `CHANGELOG_REPO` | 读取 `[customize] repository` | 覆盖仓库地址；remote 不可用时必须设置，否则生成失败 |
 | `CHANGELOG_SHOW_AUTHORS` | `true` | 是否在每条变更后显示提交作者；设为 `false`、`0`、`no` 或 `off` 可关闭 |
-| `CHANGELOG_CONTRIBUTORS` | 读取 `[customize] github_contributors` | 是否查询并展示新贡献者 |
+| `CHANGELOG_CONTRIBUTORS` | 读取 `[customize] github_contributors` | 新贡献者脚本是否查询 GitHub 用户 |
 | `CHANGELOG_CONTRIBUTORS_FILE` | 读取 `[customize] contributors_file` | 覆盖本地贡献者名单路径 |
-| `CHANGELOG_CONTRIBUTORS_UPDATE` | 读取 `[customize] contributors_update` | 是否在成功生成后写回名单 |
+| `CHANGELOG_CONTRIBUTORS_UPDATE` | 读取 `[customize] contributors_update` | 新贡献者脚本是否写回名单 |
 | `CHANGELOG_NEW_CONTRIBUTORS` | 空 | 手动提供已渲染的 Markdown 新贡献者列表 |
 
 `cliff.toml` 通过 git-cliff 的 `remote.github.owner` / `remote.github.repo`
@@ -109,14 +115,40 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 
 ## 新贡献者与本地名单
 
-`tool/tag-gh-release.sh` 会执行以下流程：
+新贡献者由独立脚本处理，不接入 `tool/tag-gh-release.sh`。默认只输出 Markdown，
+加 `--write` 才会修改 `contributors.list`：
 
-1. 用 `git log` 读取当前范围的提交作者，按邮箱去重。
+```bash
+# 默认范围：最新 tag..HEAD
+./tool/changelog-contributors.sh
+
+# 指定范围，或查看全部历史
+./tool/changelog-contributors.sh --range v0.3.1..HEAD
+./tool/changelog-contributors.sh --all
+
+# 写回名单
+./tool/changelog-contributors.sh --write
+
+# 不调用 GitHub API，直接显示提交作者姓名
+./tool/changelog-contributors.sh --offline
+```
+
+脚本流程：
+
+1. 用 `git log` 读取范围内的提交作者，按邮箱去重。
 2. 跳过 `contributors.list` 中已有的邮箱。
 3. 对每个新邮箱只调用一次 GitHub API：
    `GET /repos/<owner>/<repo>/commits/<sha>`，读取 `author.login`。
-4. 将新贡献者写入 `cliff.toml` footer 的 `New Contributors` 区域。
-5. 生成成功后，把新记录追加到 `contributors.list`，随 changelog 一起提交。
+4. 查到账号显示 `@username`；查不到时显示 commit 作者姓名，包括邮箱未关联
+   GitHub 账号、提交尚未推送、API 不可用或使用 `--offline` 的情况。
+5. 加 `--write` 且 API 可用时，把新记录追加到 `contributors.list`。
+
+把结果注入 changelog footer：
+
+```bash
+CHANGELOG_NEW_CONTRIBUTORS="$(./tool/changelog-contributors.sh)" \
+  git cliff --config ./cliff.toml
+```
 
 名单是纯文本，可以手工维护或修正：
 
@@ -130,14 +162,21 @@ GitHub API 需要已登录的 `gh`，或 CI 中可用的 `GITHUB_TOKEN`：
 ```bash
 gh auth login
 # 或
-GITHUB_TOKEN=github_pat_xxx ./tool/tag-gh-release.sh
+GITHUB_TOKEN=github_pat_xxx ./tool/changelog-contributors.sh --write
 ```
 
-API 不可用时不会中断 changelog 生成，贡献者会回退为提交姓名，且本次不会写回
-名单，下次运行会重试。若要完全离线生成：
+API 不可用时不会中断输出，贡献者会回退为提交姓名，且本次不会写回名单，下次
+运行会重试。单条提交查不到（例如尚未推送）只回退当前作者，不影响其他提交。
+若要完全离线：
 
 ```bash
-CHANGELOG_CONTRIBUTORS=false ./tool/tag-gh-release.sh v1.14.0
+./tool/changelog-contributors.sh --offline
+```
+
+关闭贡献者功能：
+
+```bash
+CHANGELOG_CONTRIBUTORS=false ./tool/changelog-contributors.sh
 ```
 
 `tool/cliff-preview-default-template.sh` 只预览，不写回名单。
@@ -186,8 +225,9 @@ gh release create "$NEXT_VERSION" \
 
 - `--output` 会保留 header、body 和 footer；git-cliff 的 `--prepend` 会主动移除
   footer，不适合用来生成带新贡献者区的单版本 release notes。
-- 直接手动运行 `git cliff` 不会执行本地贡献者缓存；需要新贡献者区时使用
-  `tool/tag-gh-release.sh`，或先通过辅助脚本设置 `CHANGELOG_NEW_CONTRIBUTORS`。
+- 直接手动运行 `git cliff` 不会查询贡献者；需要新贡献者区时，用
+  `CHANGELOG_NEW_CONTRIBUTORS="$(./tool/changelog-contributors.sh --range <范围>)"`
+  注入，或使用 `--output` 保留 footer。
 - tag 必须是语义化版本，推荐 `vX.Y.Z`。
 - 发版提交用 `chore(version):`；`cliff.toml` 会跳过这类提交，不会进入下一版 changelog。
 
