@@ -20,7 +20,7 @@
 当前步骤和具体请求：
 
 ```text
-╭─ Release Console ─────────────────────────────────────────────╮
+╭─ ⠋ Release Console ───────────────────────────────────────────╮
 │  SJFCS/repo_template · main · HEAD 3a98a78                    │
 │  Version v2.2.0                                               │
 │                                                               │
@@ -31,7 +31,7 @@
 │  5  ○ Release    GitHub Release v2.2.0               待创建   │
 ╰───────────────────────────────────────────────────────────────╯
 
-⠋ 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
+▶ 当前步骤：生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
 ┌─ 执行日志 ────────────────────────────────────────────────────┐
 │  ▶ Changelog · 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md  │
 │  INFO  git_cliff > Using configuration from: cliff.toml        │

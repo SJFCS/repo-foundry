@@ -417,10 +417,6 @@ tui_render() {
     plain="▶ 当前步骤：$tui_prompt"
     content=$(tui_clip "$plain" "$frame_width")
     output+="$margin$C_PROMPT$content$C_RESET"$'\n'
-  elif [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
-    plain="$spinner $tui_current_step"
-    content=$(tui_clip "$plain" "$frame_width")
-    output+="$margin$C_BOLD$content$C_RESET"$'\n'
   else
     plain="▶ 当前步骤：$tui_current_step"
     content=$(tui_clip "$plain" "$frame_width")
