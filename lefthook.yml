@@ -5,46 +5,8 @@ prepare-commit-msg:
       # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
       interactive: true
       run: |
-        if [ "{2}" = "message" ]; then
-          exit 0
-        fi
-        key="${CZ_OPENAI_API_KEY:-}"
-        if [ -z "$key" ]; then
-          key="$(
-            bw get item "${CZG_AI_BW_ITEM:-deepseek-key}" 2>/dev/null |
-              jq -er --arg field "${CZG_AI_BW_FIELD:-key}" \
-                '.fields[] | select(.name == $field) | .value' 2>/dev/null
-          )" || key=""
-        fi
-        if [ -z "$key" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
-          status="$(
-            bw status 2>/dev/null | jq -r '.status // empty' 2>/dev/null
-          )" || status=""
-          if [ "$status" = "locked" ]; then
-            printf '\n[czg-ai] Bitwarden 已锁定，请输入 Master password（输入不会显示）：\n' >/dev/tty
-            IFS= read -rs password < /dev/tty || password=""
-            printf '\n' >/dev/tty
-            if [ -n "$password" ]; then
-              session="$(
-                BW_PASSWORD="$password" BW_NOINTERACTION=true \
-                  bw unlock --raw --passwordenv BW_PASSWORD 2>/dev/null
-              )" || session=""
-            fi
-            if [ -n "$session" ]; then
-              key="$(
-                BW_SESSION="$session" \
-                  bw get item "${CZG_AI_BW_ITEM:-deepseek-key}" 2>/dev/null |
-                  jq -er --arg field "${CZG_AI_BW_FIELD:-key}" \
-                    '.fields[] | select(.name == $field) | .value' 2>/dev/null
-              )" || key=""
-            fi
-            unset password
-            unset session
-          fi
-          unset status
-        fi
-        CZ_OPENAI_API_KEY="$key" \
-          node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
+        export CZ_OPENAI_API_KEY=$(bw get item "deepseek-key" |jq -r '.fields[] | select(.name == "key") | .value')
+        node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
       # 关闭路径规则：CZG_NO_RULES=1 git commit
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit

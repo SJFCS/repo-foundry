@@ -15,15 +15,12 @@ git-cliff 只能通过 GitHub API 拿到远端已有 commit 的作者账号；�
 # BSD cat 没有 -l，`| cat -l md` 会把 md 当文件名，导致管道输出为空。
 GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
 
-# git 钩子在 lefthook.yml 中读取 Bitwarden，并只传给本次 node 进程：
-#   CZ_OPENAI_API_KEY="$key" node tools/czg-ai-better.js
-# 默认读取 fields 中 name=key 的字段，可用这些变量覆盖：
-#   CZG_AI_BW_ITEM=deepseek-key
-#   CZG_AI_BW_FIELD=key
-# 需要当前 Git 进程可访问 BW_SESSION；命令行和仓库配置中不保存密钥。
-# Bitwarden 处于 locked 状态时，钩子会通过 /dev/tty 提示输入 Master password，
-# 用 --passwordenv 跳过桌面生物识别；解锁后只用临时 BW_SESSION 重试一次，
-# 不会写回仓库或 shell 配置。
+# git 钩子先执行 bw unlock 取得 session，再用它读取 Bitwarden：
+#   bw unlock --raw
+#   bw get item deepseek-key
+# 读取 fields 中 name=key 的字段。
+# 需要 Bitwarden Desktop 正在运行并已开启生物识别；解锁失败则跳过 AI。
+# 临时 BW_SESSION 只用于当前钩子，不写回仓库或 shell 配置。
 
 CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" cz
 
