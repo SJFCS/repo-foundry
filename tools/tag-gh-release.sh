@@ -84,7 +84,7 @@ branch=$(git -C "$ROOT_DIR" symbolic-ref --quiet --short HEAD) ||
 # git-cliff 在没有 tag 时会固定返回 0.1.0；首个版本改用 0.0.1。
 infer_version() {
   if [[ -z "$(git -C "$ROOT_DIR" tag --list)" ]]; then
-    printf '0.0.1\n'
+    printf 'v0.0.1\n'
     return 0
   fi
   git -C "$ROOT_DIR" cliff --config "$CONFIG" --bumped-version 2>/dev/null
