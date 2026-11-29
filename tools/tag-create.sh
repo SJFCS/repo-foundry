@@ -557,14 +557,14 @@ github_token() {
 confirm() {
   local prompt="$1" default="${2:-N}" answer="" label
 
-  if ((tui_enabled)); then
-    tui_confirm "$prompt" "$default"
-    return
-  fi
-
   if ((apply_all)); then
     info "自动执行: $prompt"
     return 0
+  fi
+
+  if ((tui_enabled)); then
+    tui_confirm "$prompt" "$default"
+    return
   fi
 
   if [[ "$default" == "Y" ]]; then
