@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 1.3.1
+# 版本: 1.3.2
 # 日期: 2026-11-30
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
@@ -28,7 +28,7 @@
 # 依赖:
 #   git
 #   git-cliff（推断版本和生成 changelog 时需要）
-#   gh（仅在发布 GitHub Release 时需要）
+#   gh（git-cliff 查询 GitHub 元数据时需要；已设置 GITHUB_TOKEN 时不需要）
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
@@ -58,6 +58,23 @@ require_command() {
     printf '缺少命令: %s\n' "${missing[*]}" >&2
     return 1
   fi
+}
+
+github_token() {
+  local token
+
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    printf '%s\n' "$GITHUB_TOKEN"
+    return 0
+  fi
+
+  require_command gh || die '缺少 gh，无法获取 GITHUB_TOKEN。'
+
+  if ! token=$(gh auth token 2>/dev/null) || [[ -z "$token" ]]; then
+    die '无法通过 gh 获取 GITHUB_TOKEN，请先执行 gh auth login，或直接设置 GITHUB_TOKEN。'
+  fi
+
+  printf '%s\n' "$token"
 }
 
 confirm() {
@@ -154,14 +171,15 @@ fi
 # ---------------------------------------------------------------------------
 
 next_version_from_cliff() {
-  local config="$ROOT_DIR/cliff.toml" output bumped err_file
+  local config="$ROOT_DIR/cliff.toml" output bumped err_file token
 
   require_command git-cliff || die '缺少 git-cliff，无法推断下一个版本。'
   [[ -f "$config" ]] || die "找不到 cliff.toml 配置: $config"
 
+  token=$(github_token) || return 1
   err_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-cliff.XXXXXX")
 
-  if ! output=$(git cliff \
+  if ! output=$(GITHUB_TOKEN="$token" git cliff \
     --config "$config" \
     --bumped-version \
     --use-branch-tags 2>"$err_file"); then
@@ -197,8 +215,11 @@ if [[ -z "$version" ]]; then
     exit 0
   fi
 
-  suggested_tag="v$(next_version_from_cliff)"
-  suggested_version="${suggested_tag#v}"
+  if ! suggested_version=$(next_version_from_cliff); then
+    exit 1
+  fi
+
+  suggested_tag="v$suggested_version"
 
   if [[ -n "$current_version" && "$suggested_version" == "$current_version" ]]; then
     printf '没有可发布的新提交，当前版本仍是 %s。\n' "$current_tag" >&2
@@ -325,6 +346,7 @@ fi
 
 if ((want_changelog)); then
   require_command git-cliff || die '缺少 git-cliff，无法生成 changelog。'
+  token=$(github_token) || exit 1
   [[ -n "$branch" ]] ||
     die '当前处于 detached HEAD，无法提交并推送 changelog。'
   git remote get-url origin >/dev/null 2>&1 ||
@@ -346,7 +368,7 @@ if ((want_changelog)); then
 
   # Tag 已指向 HEAD，使用 --latest 生成刚创建 Tag 的变更，而不是 --unreleased。
   # git-cliff 2.14.2 的 --current 不能与 --prepend 组合使用。
-  git cliff \
+  GITHUB_TOKEN="$token" git cliff \
     --config "$CONFIG" \
     --latest \
     --prepend "$tmp" >/dev/null ||

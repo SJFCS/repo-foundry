@@ -16,7 +16,8 @@
 
 脚本会先显示当前版本；如果当前版本之后还有提交，则调用
 `git cliff --bumped-version --use-branch-tags` 根据 Conventional Commits
-推断下一个版本，预填在 `版本:` 输入行中：
+推断下一个版本，预填在 `版本:` 输入行中。调用 `git-cliff` 时会优先复用已有的
+`GITHUB_TOKEN`，否则通过 `gh auth token` 获取：
 
 ```text
 当前版本: 0.3.1
@@ -63,11 +64,12 @@ git cliff --config ./cliff.toml | bat -l md
 
 ```bash
 # 1. 计算版本号；
-NEXT_VERSION=$(git cliff --bumped-version)
+NEXT_VERSION=$(GITHUB_TOKEN="$(gh auth token)" git cliff --bumped-version)
 
 # 2. 生成 CHANGELOG/CHANGELOG-<版本>.md
 CHANGELOG_MD="$(pwd)/CHANGELOG/CHANGELOG-${NEXT_VERSION#v}.md"
 mkdir -p "$(dirname "$CHANGELOG_MD")"
+GITHUB_TOKEN="$(gh auth token)" \
 git cliff --unreleased --tag "$NEXT_VERSION" --output "$CHANGELOG_MD"
 
 # 3. 提交 changelog，并给这个提交打 tag
