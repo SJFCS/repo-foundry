@@ -14,3 +14,5 @@ grep -qxF "$BASH_PATH" /etc/shells ||
 export PATH="$(brew --prefix bash)/bin:$PATH"
 
 无解还是兼容3.2吧
+
+❯ GITHUB_TOKEN="$(gh auth token)"  ./tools/changelog-gen-all.sh 

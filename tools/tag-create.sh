@@ -217,4 +217,15 @@ git tag -a "$tag" -m "Release $tag"
 
 printf '\n已创建 Tag: %s\n' "$tag"
 printf '目标提交: %s\n' "$commit"
-printf '推送命令: git push origin %s\n' "$tag"
+
+read -r -p "推送命令: git push origin $tag ？[Y/n] " ans
+ans=${ans:-y}
+if [[ "$ans" =~ ^[Yy]$ ]]; then
+  git push origin "$tag"
+fi
+
+read -r -p "生成 changelog（git cliff --latest）？[Y/n] " ans
+ans=${ans:-y}
+if [[ "$ans" =~ ^[Yy]$ ]]; then
+  GITHUB_TOKEN="$(gh auth token)" git cliff --latest
+fi
