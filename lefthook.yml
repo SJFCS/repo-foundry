@@ -9,7 +9,6 @@ prepare-commit-msg:
           exit 0
         fi
         # 路径规则在 commitlint.config.js 第 1 区，按暂存文件自动填充或跳过问题。
-        # 强制使用某条规则：CZG_RULE=docs git commit
         # 关闭路径规则：CZG_NO_RULES=1 git commit
         czg  --hook {1} < /dev/tty
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat

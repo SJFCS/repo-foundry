@@ -30,14 +30,14 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # skip 可跳过 body、markBreaking、breaking、footerPrefix、footer、confirmCommit。
 # 例：暂存区只有 docs/、CHANGELOG/、*.md 时自动 docs，并跳过 scope/破坏性变更。
 # commit_scopes 等价于 koji 的 [[commit_scopes]]：
-# patterns 同时尝试 regex/glob；content 匹配暂存内容；match 可写自定义函数。
+# patterns 用 regex；files 用 glob；content 匹配暂存内容；match 可写自定义函数。
 # scope 可写 type；多个命中且 type 相同时自动填入 type 和合并后的 scope。
+# 多个同 type scope 都设置 defaultSubject 时，摘要会合并填充。
 # 多条规则分别命中部分暂存文件时，也会在 type 相同时合并并自动填入 scope。
 # 多条规则命中不同 type 时不做自动填充，回到手动选择。
 # scopeMode=candidates|first|join 控制多个命中时的行为。
 # 手动覆盖：
-#   CZG_RULE=docs git commit
-#   CZG_TYPE=docs CZG_SCOPE=api CZG_SKIP=markBreaking,body git commit
+#   CZG_TYPE=docs CZG_SCOPE=api git commit
 #   CZG_MARK_BREAKING=1 git commit
 #   CZG_NO_RULES=1 git commit
 #   CZG_NO_SCOPES=1 git commit
