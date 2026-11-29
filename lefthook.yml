@@ -5,6 +5,10 @@ prepare-commit-msg:
       # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
       interactive: true
       run: |
+        # 解决 bw 无法唤起指纹
+        FILE="$HOME/Library/Application Support/Bitwarden CLI/data.json"
+        jq '."global_config_byServer"."https://api.bitwarden.com"."featureStates"."biometrics-sdk-ipc" = true' "$FILE" > "$FILE.tmp" && mv "$FILE.tmp" "$FILE"
+        # 运行 czg
         export CZ_OPENAI_API_KEY=$(bw get item "deepseek-key" |jq -r '.fields[] | select(.name == "key") | .value')
         node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
       # 关闭路径规则：CZG_NO_RULES=1 git commit
