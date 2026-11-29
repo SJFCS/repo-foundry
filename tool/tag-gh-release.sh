@@ -207,7 +207,7 @@ mv "$tmp" "$notes_file"
 printf '已创建: %s\n' "$notes_rel" >&2
 
 git -C "$ROOT_DIR" add -- "$notes_rel"
-if ! git -C "$ROOT_DIR" commit -m "chore(version): $tag"; then
+if ! git -C "$ROOT_DIR" commit -m "chore(version): bump to $tag"; then
   printf 'changelog 已生成并暂存，但提交失败。\n' >&2
   exit 1
 fi

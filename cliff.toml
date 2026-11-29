@@ -2,7 +2,6 @@
 # https://git-cliff.org/docs/configuration
 # 沿袭 cocogitto 的风格并加以优化，结合 github 的风格获取用户和新贡献者，github专属可以配置关闭
 # ---------------------------------------------------------------------------
-
 [changelog]
 # A Tera template to be rendered as the changelog's footer.
 # See https://keats.github.io/tera/#getting-started
@@ -149,6 +148,13 @@ commit_parsers = [
     { message = "^chore\\(version\\):", skip = true },
     { message = "^chore", group = "Miscellaneous Chores" },
     { body = "(?i)security", group = "Security" },
+{ message = "^chore\\(packaging\\)", group = "📦 打包" },
+{ message = "^chore\\(ci\\)", group = "🤖 CI" },
+{ message = "^chore\\(logging\\)", group = "📝 日志" },
+{ message = "^chore\\(release\\)", skip = true },
+{ message = "^chore", group = "🔧 杂项" },    
+{ message = "initial commit", group = "🚀 初始化" },
+
 ]
 # Exclude commits that are not matched by any commit parser.
 # 是否过滤掉没有匹配任何 commit_parsers 规则的提交。

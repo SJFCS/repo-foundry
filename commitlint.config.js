@@ -60,7 +60,12 @@ const prompt = definePrompt({
     useAI: false,
     aiNumber: 1,
     themeColorCode: '',
-    scopes: ['scopes1', 'scopes2', 'scopes3', 'scopes4'],
+    scopes: ["api", "ui", "utils"],
+    scopeOverrides: {
+        chore: ["packaging", "ci", "logging", "deps", "version"],
+        test: ["e2eTest", "unitTest"],
+        // feat、fix 等未在此定义的 type，仍使用上面的通用 scopes
+    },
     enableMultipleScopes: true,
     scopeEnumSeparator: ',',
     allowCustomScopes: true,
@@ -84,7 +89,6 @@ const prompt = definePrompt({
     maxHeaderLength: Infinity,
     maxSubjectLength: Infinity,
     minSubjectLength: 0,
-    scopeOverrides: undefined,
     defaultBody: '',
     defaultIssues: selectedIssues,
     defaultScope: '',
