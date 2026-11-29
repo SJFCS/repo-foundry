@@ -30,26 +30,14 @@ const { defineConfig, definePrompt } = require('cz-git')
 //                 也可写在单条 rule 中覆盖。
 // skip: 额外跳过的问题：
 //       type, scope, body, markBreaking, breaking, footerPrefix, footer, confirmCommit
-//
-// commit_scopes：作用域检测，等价于 koji 的 [[commit_scopes]]
-// - patterns: 正则，匹配 "/暂存路径"
-// - files: glob 包含
-// - exclude: 正则排除
-// - content: { files, patterns } 对暂存内容做正则匹配
-// - match: ({ files, readFile }) => boolean 自定义判断
-// - type: 可选，scope 所属的提交类型
-// - defaultSubject: 可选，scope 命中时的摘要；多个同 type scope 都有值时合并
-// - 恰好一个 scope 命中时自动填入；多个命中且 type 相同时自动填入 type
-//   和合并后的 scope（跳过 scope 提问），type 不同时只作为未勾选的候选
-// - 多条规则的部分文件命中时也会合并 scope；type 相同时同样自动填 type
-//   和合并后的 scope，命中多个 type 时回到手动选择
+// 多条规则的部分文件命中时也会合并 scope；type 相同时同样自动填 type
+// 和合并后的 scope，命中多个 type 时回到手动选择。
 // scopeMode: candidates（默认，提示候选）| first（取第一个）| join（逗号合并）
 //
 // 除路径规则外，也可以手动覆盖：
 //   CZG_TYPE=docs CZG_SCOPE=api git commit
 //   CZG_SUBJECT="更新文档" git commit
 //   CZG_NO_RULES=1 git commit
-//   CZG_NO_SCOPES=1 git commit
 //   CZG_SCOPE_MODE=first git commit
 const pathRuleConfig = {
     scopeMode: 'candidates',
@@ -96,40 +84,13 @@ const pathRuleConfig = {
         {
             // 脚本和工具变更使用 chore(📦 packaging)。
             name: 'tooling',
-            files: ['tool/**', 'commitlint.config.js'],
+            files: ['tools/**', 'commitlint.config.js'],
             mode: 'all',
             type: 'chore',
             scope: '📦 packaging',
             defaultSubject: '更新工具脚本',
             markBreaking: false,
             skip: ['breaking'],
-        },
-    ],
-
-    // 仓库级 scope 检测。当前示例适用于 Rust 项目，可按需修改或删除。
-    commit_scopes: [
-        {
-            name: 'core',
-            type: 'feat',
-            description: 'Changes to the core library',
-            files: ['crates/core/**/*.rs'],
-        },
-        {
-            name: 'build',
-            type: 'chore',
-            patterns: ['^/build\\.rs$', '^/justfile$'],
-        },
-        {
-            name: 'test',
-            type: 'test',
-            description: 'Test-only changes',
-            files: ['tests/**'],
-            // koji 的 [commit_scopes.ast_grep] 可等价写成 content；
-            // 需要完整 AST 语义时用 match，例如调用 sg/ast-grep。
-            content: {
-                files: ['**/*.rs'],
-                patterns: ['#\\[test\\]'],
-            },
         },
     ],
 }
@@ -179,8 +140,6 @@ const defaultScopeOverrides = {
 
 const ISSUE_PREFIX_PATTERN = /(?:^|\n)\s*([^\s#]\S*)\s+(?=#\d)/
 const ISSUE_SEPARATOR_PATTERN = /(#\d+)(?:[,;]\s*|\s+)(?=#\d)/g
-const warnedPatterns = new Set()
-const warnedMatchers = new Set()
 
 /**
  * 去掉 czg 输出中的 ANSI 颜色转义，便于解析和比较。
@@ -208,15 +167,6 @@ function toList(value) {
         .filter(Boolean)
 }
 
-/**
- * 同一个配置错误只提醒一次，避免 czg 多次生成预览时刷屏。
- */
-function warnOnce(store, key, message) {
-    if (store.has(key)) return
-    store.add(key)
-    console.warn(message)
-}
-
 // ----------------------------------------------------------------------------
 // 3.1 读取暂存区文件
 // ----------------------------------------------------------------------------
@@ -237,35 +187,50 @@ function readStagedFiles() {
     }
 }
 
+// ----------------------------------------------------------------------------
+// 3.2 路径与 glob 匹配
+// ----------------------------------------------------------------------------
+
 /**
- * 读取暂存区中的文件内容。
- * 删除的文件无法从索引读取时回退到 HEAD；新建文件则使用暂存区版本。
+ * 优先使用 Node.js 原生 path.matchesGlob；旧版 Node 使用轻量 fallback。
  */
-function readStagedFile(file) {
-    for (const revision of [`:${file}`, `HEAD:${file}`]) {
-        try {
-            return execFileSync('git', ['show', revision], {
-                encoding: 'utf8',
-                stdio: ['ignore', 'pipe', 'ignore'],
-                maxBuffer: 10 * 1024 * 1024,
-            })
-        } catch {
-            // 删除的文件回退到 HEAD 内容。
+function globToRegExp(pattern) {
+    let source = '^'
+    for (let index = 0; index < pattern.length; index += 1) {
+        const char = pattern[index]
+        if (char === '*') {
+            if (pattern[index + 1] === '*') {
+                index += 1
+                if (pattern[index + 1] === '/') {
+                    index += 1
+                    source += '(?:.*/)?'
+                } else {
+                    source += '.*'
+                }
+            } else {
+                source += '[^/]*'
+            }
+        } else if (char === '?') {
+            source += '[^/]'
+        } else {
+            source += char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         }
     }
-    return ''
+    return new RegExp(`${source}$`)
 }
 
-// ----------------------------------------------------------------------------
-// 3.2 路径、glob 与内容匹配
-// ----------------------------------------------------------------------------
-
-/**
- * 使用 Node.js 原生 path.matchesGlob 做 glob 匹配。
- */
 function matchesPattern(file, pattern) {
     try {
-        return path.matchesGlob(file, pattern)
+        if (typeof path.matchesGlob === 'function') {
+            return path.matchesGlob(file, pattern)
+        }
+        const normalizedFile = file
+            .replace(/\\/g, '/')
+            .replace(/^\.?\//, '')
+        const normalizedPattern = pattern
+            .replace(/\\/g, '/')
+            .replace(/^\.?\//, '')
+        return globToRegExp(normalizedPattern).test(normalizedFile)
     } catch {
         return false
     }
@@ -277,96 +242,6 @@ function matchesGlobList(file, patterns) {
     return asArray(patterns).some((pattern) =>
         values.some((value) => matchesPattern(value, pattern))
     )
-}
-
-function matchesRegexList(file, patterns) {
-    return asArray(patterns).some((pattern) =>
-        testRegex(pattern, `/${file}`, 'scope.patterns')
-    )
-}
-
-/**
- * 对暂存内容执行正则，非法正则只警告一次。
- */
-function testRegex(pattern, value, label) {
-    try {
-        return new RegExp(pattern).test(value)
-    } catch {
-        warnOnce(
-            warnedPatterns,
-            `${label}:${pattern}`,
-            `[commit-prompt] ${label} 不是有效正则：${pattern}`
-        )
-        return false
-    }
-}
-
-/**
- * 匹配 scope.content。match 回调优先于 patterns/regex。
- */
-function matchesContent(content, files, readFile) {
-    const eligible = files.filter((file) =>
-        matchesGlobList(file, content.files || ['**/*'])
-    )
-
-    if (typeof content.match === 'function') {
-        try {
-            return Boolean(content.match({ files: eligible, readFile }))
-        } catch (error) {
-            warnOnce(
-                warnedMatchers,
-                `content:${content.match}`,
-                `[commit-prompt] content.match 执行失败：${error.message}`
-            )
-            return false
-        }
-    }
-
-    const patterns = asArray(content.patterns)
-    return eligible.some((file) => {
-        const text = readFile(file)
-        return patterns.some((pattern) =>
-            testRegex(pattern, text, 'content.patterns')
-        )
-    })
-}
-
-/**
- * scope 的排除规则优先于包含规则。
- */
-function isExcluded(scope, file) {
-    return matchesRegexList(file, scope.exclude)
-}
-
-/**
- * scope 命中条件是 OR：
- * patterns、files、content、match 任意一项通过即可。
- */
-function matchesScope(scope, files, readFile) {
-    const candidates = files.filter((file) => !isExcluded(scope, file))
-    if (candidates.length === 0) return false
-
-    if (candidates.some((file) => matchesRegexList(file, scope.patterns))) {
-        return true
-    }
-    if (candidates.some((file) => matchesGlobList(file, scope.files))) {
-        return true
-    }
-    if (scope.content && matchesContent(scope.content, candidates, readFile)) {
-        return true
-    }
-    if (typeof scope.match === 'function') {
-        try {
-            return Boolean(scope.match({ files: candidates, readFile }))
-        } catch (error) {
-            warnOnce(
-                warnedMatchers,
-                `scope:${scope.name}`,
-                `[commit-prompt] scope.match 执行失败（${scope.name}）：${error.message}`
-            )
-        }
-    }
-    return false
 }
 
 // ----------------------------------------------------------------------------
@@ -427,32 +302,6 @@ function detectRuleMatches(rules, files, env) {
 }
 
 /**
- * 按 commit_scopes 顺序检测 scope，并按 name 去重。
- */
-function detectScopeMatches(config, files, readFile, env) {
-    if (env.CZG_NO_SCOPES === '1') return []
-
-    const scopes = Array.isArray(config.commit_scopes)
-        ? config.commit_scopes
-        : []
-    const seen = new Set()
-    const matches = []
-
-    for (const scope of scopes) {
-        if (!scope || !scope.name || seen.has(scope.name)) continue
-        if (!matchesScope(scope, files, readFile)) continue
-        seen.add(scope.name)
-        matches.push({
-            name: scope.name,
-            description: scope.description || '',
-            type: String(scope.type || '').trim(),
-            defaultSubject: String(scope.defaultSubject || '').trim(),
-        })
-    }
-    return matches
-}
-
-/**
  * 只有所有命中项都带 type 且 type 一致时才返回该 type。
  */
 function sharedScopeType(matches) {
@@ -461,18 +310,6 @@ function sharedScopeType(matches) {
         return ''
     }
     return new Set(matchedTypes).size === 1 ? matchedTypes[0] : ''
-}
-
-/**
- * 为同一个文件路径缓存内容读取结果，避免重复执行 git show。
- */
-function createReadFile(options) {
-    const cache = new Map()
-    const reader = options.readFile || readStagedFile
-    return (file) => {
-        if (!cache.has(file)) cache.set(file, reader(file))
-        return cache.get(file)
-    }
 }
 
 // ----------------------------------------------------------------------------
@@ -606,22 +443,16 @@ function resolveDefaultSubject({
     rule,
     type,
     ruleMatches,
-    scopeMatches,
 }) {
     if (env.CZG_SUBJECT) return env.CZG_SUBJECT.trim()
 
-    const candidates = [
-        ...ruleMatches
-            .filter(({ scopes }) => scopes.length > 0)
-            .map(({ type: scopeType, defaultSubject }) => ({
-                type: scopeType,
-                defaultSubject,
-            })),
-        ...scopeMatches.map(({ type: scopeType, defaultSubject }) => ({
+    const candidates = ruleMatches
+        .filter(({ scopes }) => scopes.length > 0)
+        .map(({ type: scopeType, defaultSubject }) => ({
             type: scopeType,
             defaultSubject,
-        })),
-    ].filter(({ type: scopeType }) => type && scopeType === type)
+        }))
+        .filter(({ type: scopeType }) => type && scopeType === type)
 
     const subjects = [
         ...new Set(
@@ -646,10 +477,9 @@ function resolveDefaultSubject({
 /**
  * 解析 scope。
  *
- * 先尝试合并“部分命中的路径规则”携带的 scope；没有可用结果时，
- * 再使用 commit_scopes 做仓库级 scope 检测。
+ * 合并“部分命中的路径规则”携带的 scope；没有可用结果时保持正常交互。
  */
-function resolveScopes(state, { scopeMode, ruleMatches, scopeMatches }) {
+function resolveScopes(state, { scopeMode, ruleMatches }) {
     if (state.skip.has('scope')) return
 
     const ruleScopeMatches = ruleMatches.flatMap(
@@ -668,10 +498,7 @@ function resolveScopes(state, { scopeMode, ruleMatches, scopeMatches }) {
 
     if (useRuleScopes) {
         applyScopeSelection(state, selectScopes(ruleScopeMatches, scopeMode))
-        return
     }
-
-    applyScopeSelection(state, selectScopes(scopeMatches, scopeMode))
 }
 
 /**
@@ -693,15 +520,8 @@ function resolvePromptConfig(config = {}, options = {}) {
     const env = options.env || process.env
     const rules = Array.isArray(config.rules) ? config.rules : []
     const stagedFiles = options.stagedFiles ?? readStagedFiles()
-    const readFile = createReadFile(options)
     const rule = findRule(rules, stagedFiles, env) || {}
     const ruleMatches = detectRuleMatches(rules, stagedFiles, env)
-    const scopeMatches = detectScopeMatches(
-        config,
-        stagedFiles,
-        readFile,
-        env
-    )
     const state = createInitialPromptState({
         rule,
         config,
@@ -713,7 +533,6 @@ function resolvePromptConfig(config = {}, options = {}) {
             env.CZG_SCOPE_MODE || config.scopeMode || 'candidates'
         ).toLowerCase(),
         ruleMatches,
-        scopeMatches,
     })
     ensureTypeSelectionAvailable(state)
     state.defaultSubject = resolveDefaultSubject({
@@ -722,7 +541,6 @@ function resolvePromptConfig(config = {}, options = {}) {
         rule,
         type: state.type,
         ruleMatches,
-        scopeMatches,
     })
 
     return {
@@ -832,11 +650,13 @@ function formatMessage({
 }) {
     // subject 被跳过时，使用 AI 或规则预置的摘要。
     const resolvedSubject = subject || promptConfig.defaultSubject
-    const resolvedBody = body || promptConfig.body
+    const resolvedBody =
+        body ||
+        (promptConfig.skip.includes('body') ? promptConfig.body : '')
     if (!defaultMessage || !resolvedSubject) return defaultMessage
 
-    const resolvedType = promptConfig.type || stripAnsi(type).trim()
-    const resolvedScope = promptConfig.scope || stripAnsi(scope).trim()
+    const resolvedType = stripAnsi(type).trim() || promptConfig.type
+    const resolvedScope = stripAnsi(scope).trim() || promptConfig.scope
     const resolvedBreaking =
         typeof promptConfig.markBreaking === 'boolean'
             ? promptConfig.markBreaking
@@ -869,6 +689,8 @@ function buildAiQuestion({
     maxSubjectLength = 65,
     diff = '',
     bilingual = false,
+    typePriority = 'rule',
+    scopePriority = 'rule',
 } = {}) {
     const typeList = types.length ? types.join(', ') : '(none)'
     const scopeList = scopes.length ? scopes.join(', ') : '(none)'
@@ -881,17 +703,29 @@ function buildAiQuestion({
                         : value
                 )
                 .filter(Boolean)
-            return list.length ? `  - ${type}: ${list.join(', ')}` : ''
+            return `  - ${type}: ${list.length ? list.join(', ') : '(none)'}`
         })
-        .filter(Boolean)
         .join('\n')
     const languageInstruction = bilingual
         ? [
-              'Use Chinese + English for both subject and body.',
-              'Subject format: "中文标题 / English title".',
-              'Body format: "中文说明：..." followed by "\\n\\nEnglish: ...".',
+              'Use Chinese + English for both subject and body; never omit either language.',
+              'Subject format: "English title (中文标题)".',
+              'Body format: English explanation first, followed by "\\n\\n中文：<中文说明>".',
           ].join('\n')
         : 'Use Chinese for subject and body.'
+    const typeInstruction =
+        defaultType && typePriority !== 'ai'
+            ? `The type is fixed to "${defaultType}"; return it unchanged.`
+            : 'Choose the most suitable type from the available types.'
+    const scopeInstruction =
+        defaultScope && scopePriority !== 'ai'
+            ? `The scope is fixed to "${defaultScope}"; return it unchanged, or return an empty scope if it is invalid for the chosen type.`
+            : scopes.length
+              ? 'Choose exactly one available scope that best matches the diff; do not return an empty scope or invent a scope.'
+              : 'Return an empty scope because no scopes are available.'
+    const scopeExample = scopes.length
+        ? '<one available scope>'
+        : '<empty string>'
 
     return `Analyze the following Git diff and produce one commit message.
 Available types: ${typeList}
@@ -900,8 +734,10 @@ Current rule-selected type: ${defaultType || '(none)'}
 Current rule-selected scope: ${defaultScope || '(none)'}
 ${overrideLines ? `Type-specific scopes:\n${overrideLines}\n` : ''}
 Return only one JSON object, without Markdown fences:
-{"type":"<one available type>","scope":"<one available scope or empty string>","subject":"<concise imperative subject, no type/scope prefix, at most ${maxSubjectLength} characters>","body":"<detailed explanation; do not repeat the subject>"}
+{"type":"<one available type>","scope":"${scopeExample}","subject":"<concise imperative subject, no type/scope prefix, at most ${maxSubjectLength} characters>","body":"<detailed explanation; do not repeat the subject>"}
 
+${typeInstruction}
+${scopeInstruction}
 ${languageInstruction}
 
 Git diff:

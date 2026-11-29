@@ -73,6 +73,18 @@ function subjectLimit(prompt) {
     return !value || value === Infinity || value > 90 ? 65 : value
 }
 
+function normalizePriority(value) {
+    return String(value || 'rule').toLowerCase() === 'ai' ? 'ai' : 'rule'
+}
+
+function bilingualEnabled(value) {
+    return !['0', 'false', 'no'].includes(
+        String(value || '')
+            .trim()
+            .toLowerCase()
+    )
+}
+
 function allowedTypes(prompt) {
     return [
         ...new Set(
@@ -86,55 +98,43 @@ function allowedTypes(prompt) {
     ]
 }
 
-function allowedScopes(prompt) {
-    const values = new Set()
-    const add = (value) => {
-        if (Array.isArray(value)) {
-            value.forEach(add)
-            return
-        }
-        if (value && typeof value === 'object') {
-            add(value.value || value.name)
-            return
-        }
-        const text = String(value || '').trim()
-        if (text) values.add(text)
+function collectScopes(value, values = new Set()) {
+    if (Array.isArray(value)) {
+        value.forEach((item) => collectScopes(item, values))
+        return values
     }
-
-    for (const scope of prompt.scopes || []) add(scope)
-    for (const scopes of Object.values(prompt.scopeOverrides || {})) {
-        add(scopes)
+    if (value && typeof value === 'object') {
+        return collectScopes(value.value || value.name, values)
     }
-    add(prompt.defaultScope)
-    return [...values]
+    const text = String(value || '').trim()
+    if (text) values.add(text)
+    return values
 }
 
-function buildPrompt(prompt, diff) {
-    const types = allowedTypes(prompt)
-    const scopes = allowedScopes(prompt)
-    const scope = String(prompt.defaultScope || '').trim()
-    const bilingual = process.env.CZG_AI_BILINGUAL === '1'
-    const typeLine = types.length
-        ? `Choose "type" only from: ${types.join(', ')}. `
-        : ''
-    const scopeLine = scopes.length
-        ? `Use "scope" only from: ${scopes.join(', ')}. `
-        : ''
-    const currentScopeLine = scope
-        ? `The current rule-selected scope is "${scope}". `
-        : ''
-    const languageLine = bilingual
-        ? 'Use Chinese + English for both subject and body. Subject format: "中文标题 / English title". Body format: "中文说明：...\\n\\nEnglish: ...".'
-        : 'Use Chinese for subject and body.'
-    return `Analyze the following Git diff and choose the most suitable commit type, scope, subject, and body. ${typeLine}${scopeLine}${currentScopeLine}Return only one JSON object, without Markdown fences:
-{"type":"<chosen type>","scope":"<chosen scope or empty string>","subject":"<concise imperative subject, no type/scope prefix, at most ${subjectLimit(prompt)} characters>","body":"<detailed explanation; do not repeat the subject>"}
+function allowedScopes(prompt) {
+    const values = collectScopes(prompt.scopes)
+    for (const scopes of Object.values(prompt.scopeOverrides || {})) {
+        collectScopes(scopes, values)
+    }
+    return [...collectScopes(prompt.defaultScope, values)]
+}
 
-${languageLine}
+function scopesForType(prompt, type) {
+    const overrides = prompt.scopeOverrides || {}
+    if (type && Object.prototype.hasOwnProperty.call(overrides, type)) {
+        return [...collectScopes(overrides[type])]
+    }
+    return allowedScopes(prompt)
+}
 
-Git diff:
-\`\`\`diff
-${diff}
-\`\`\``
+function hasScopeOverride(prompt, type) {
+    return Boolean(
+        type &&
+            Object.prototype.hasOwnProperty.call(
+                prompt.scopeOverrides || {},
+                type
+            )
+    )
 }
 
 function cleanSubject(value) {
@@ -156,6 +156,15 @@ function cleanBody(value) {
         .trim()
         .replace(/\r\n?/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
+}
+
+function cleanScope(value) {
+    const raw = String(value || '')
+        .trim()
+        .replace(/^["'`]|["'`]$/g, '')
+        .trim()
+    const wrapped = raw.match(/^[a-z][a-z0-9_-]*\(([^()]*)\)$/i)
+    return (wrapped ? wrapped[1] : raw).trim()
 }
 
 function normalizeType(value, types) {
@@ -180,10 +189,10 @@ function normalizeType(value, types) {
     )
 }
 
-function normalizeScope(value, scopes, separator) {
+function normalizeScope(value, scopes, separator, allowCustom = false) {
     const raw = String(value || '').trim()
     if (!raw) return ''
-    if (scopes.length === 0) return raw
+    if (scopes.length === 0) return allowCustom ? raw : ''
 
     const parts = raw
         .split(separator)
@@ -197,10 +206,11 @@ function normalizeScope(value, scopes, separator) {
         const lower = part.toLowerCase()
         return scopes.find((scope) => scope.toLowerCase() === lower) || ''
     })
-    return normalized.every(Boolean) ? normalized.join(separator) : ''
+    if (normalized.every(Boolean)) return normalized.join(separator)
+    return allowCustom ? parts.join(separator) : ''
 }
 
-function parseAiResponse(content, types, scopes, separator) {
+function parseAiResponse(content, types) {
     let text = String(content || '').trim()
     const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
     if (fenced) text = fenced[1].trim()
@@ -223,7 +233,7 @@ function parseAiResponse(content, types, scopes, separator) {
     if (parsed && typeof parsed === 'object') {
         return {
             type: normalizeType(parsed.type, types),
-            scope: normalizeScope(parsed.scope, scopes, separator),
+            scope: cleanScope(parsed.scope),
             subject: cleanSubject(parsed.subject || parsed.message),
             body: cleanBody(parsed.body || parsed.details || parsed.description),
         }
@@ -242,27 +252,37 @@ function responseText(value) {
     return ''
 }
 
-async function generateCommit({ prompt, ai, diff }) {
-    const types = allowedTypes(prompt)
-    const scopes = allowedScopes(prompt)
+async function generateCommit({
+    prompt,
+    ai,
+    diff,
+    typePriority,
+    scopePriority,
+    fixedType = '',
+    scopeValues = null,
+}) {
+    const types = fixedType ? [fixedType] : allowedTypes(prompt)
+    const scopes = scopeValues || allowedScopes(prompt)
     const scopeSeparator = String(prompt.scopeEnumSeparator || ',')
-    const bilingual = process.env.CZG_AI_BILINGUAL === '1'
-    const question =
-        typeof prompt.aiQuestionCB === 'function'
-            ? await prompt.aiQuestionCB({
-                  type: prompt.defaultType || '',
-                  defaultType: prompt.defaultType || '',
-                  defaultScope: prompt.defaultScope || '',
-                  types,
-                  scopes,
-                  scopeOverrides: prompt.scopeOverrides || {},
-                  upperCaseSubject: prompt.upperCaseSubject,
-                  maxSubjectLength: subjectLimit(prompt),
-                  diff,
-                  bilingual,
-                  scopeEnumSeparator: scopeSeparator,
-              })
-            : buildPrompt(prompt, diff)
+    const bilingual = bilingualEnabled(process.env.CZG_AI_BILINGUAL)
+    if (typeof prompt.aiQuestionCB !== 'function') {
+        throw new Error('commitlint.config.js 未配置 prompt.aiQuestionCB')
+    }
+    const question = await prompt.aiQuestionCB({
+        type: fixedType || prompt.defaultType || '',
+        defaultType: fixedType || prompt.defaultType || '',
+        defaultScope: fixedType ? '' : prompt.defaultScope || '',
+        types,
+        scopes,
+        scopeOverrides: fixedType ? {} : prompt.scopeOverrides || {},
+        upperCaseSubject: prompt.upperCaseSubject,
+        maxSubjectLength: subjectLimit(prompt),
+        diff,
+        bilingual,
+        scopeEnumSeparator: scopeSeparator,
+        typePriority,
+        scopePriority,
+    })
     const endpoint = String(ai.endpoint).replace(/\/+$/, '')
     const response = await fetch(`${endpoint}/chat/completions`, {
         method: 'POST',
@@ -275,7 +295,7 @@ async function generateCommit({ prompt, ai, diff }) {
             messages: [{ role: 'user', content: question }],
             stream: false,
             top_p: 1,
-            temperature: 0.7,
+            temperature: 0.2,
             max_tokens: 4096,
             ...ai.extraBody,
         }),
@@ -293,7 +313,7 @@ async function generateCommit({ prompt, ai, diff }) {
         choice && choice.message
             ? responseText(choice.message.content)
             : responseText(choice && choice.text)
-    const result = parseAiResponse(content, types, scopes, scopeSeparator)
+    const result = parseAiResponse(content, types)
     if (!result.subject) throw new Error('AI 返回了空摘要')
     return result
 }
@@ -343,23 +363,25 @@ async function main() {
         return
     }
 
+    const typePriority = normalizePriority(process.env.CZG_AI_TYPE_PRIORITY)
+    const scopePriority = normalizePriority(process.env.CZG_AI_SCOPE_PRIORITY)
+
     let result
     try {
         console.error('[czg-ai] 正在生成 AI 摘要...')
-        result = await generateCommit({ prompt, ai, diff })
+        result = await generateCommit({
+            prompt,
+            ai,
+            diff,
+            typePriority,
+            scopePriority,
+        })
     } catch (error) {
         console.error(`[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`)
         runCzg(repoRoot, czgArgs, process.env)
         return
     }
 
-    const typePriority = String(
-        process.env.CZG_AI_TYPE_PRIORITY ||
-            (process.env.CZG_AI_INFER_TYPE === '1' ? 'ai' : 'rule')
-    ).toLowerCase()
-    const scopePriority = String(
-        process.env.CZG_AI_SCOPE_PRIORITY || 'rule'
-    ).toLowerCase()
     const ruleType = String(prompt.defaultType || '').trim()
     const ruleScope = Array.isArray(prompt.defaultScope)
         ? prompt.defaultScope.join(String(prompt.scopeEnumSeparator || ','))
@@ -369,11 +391,51 @@ async function main() {
         (typePriority === 'ai' ? result.type : '') ||
         ruleType ||
         result.type
+    const scopeSeparator = String(prompt.scopeEnumSeparator || ',')
+    const typeScopes = scopesForType(prompt, resolvedType)
+    const aiScope = normalizeScope(
+        result.scope,
+        typeScopes,
+        scopeSeparator,
+        !hasScopeOverride(prompt, resolvedType)
+    )
+    const ruleScopeForType = normalizeScope(
+        ruleScope,
+        typeScopes,
+        scopeSeparator
+    )
+    let resolvedAiScope = aiScope
+    if (
+        !resolvedAiScope &&
+        !ruleScopeForType &&
+        resolvedType &&
+        typeScopes.length > 0
+    ) {
+        try {
+            const scopeResult = await generateCommit({
+                prompt,
+                ai,
+                diff,
+                typePriority: 'rule',
+                scopePriority: 'ai',
+                fixedType: resolvedType,
+                scopeValues: typeScopes,
+            })
+            resolvedAiScope = normalizeScope(
+                scopeResult.scope,
+                typeScopes,
+                scopeSeparator,
+                !hasScopeOverride(prompt, resolvedType)
+            )
+        } catch {
+            // 保留手动选择作为最终回退。
+        }
+    }
     const resolvedScope =
         String(process.env.CZG_SCOPE || '').trim() ||
-        (scopePriority === 'ai' ? result.scope : '') ||
-        ruleScope ||
-        result.scope
+        (scopePriority === 'ai' ? resolvedAiScope : '') ||
+        ruleScopeForType ||
+        resolvedAiScope
     const env = {
         ...process.env,
         CZG_AI_FAST: process.env.CZG_AI_FAST || '1',
@@ -383,9 +445,12 @@ async function main() {
     if (resolvedScope) env.CZG_SCOPE = resolvedScope
     if (!process.env.CZG_BODY && result.body) env.CZG_BODY = result.body
 
-    const typeLabel = resolvedType ? ` type=${resolvedType}` : ''
-    const scopeLabel = resolvedScope ? ` scope=${resolvedScope}` : ''
-    console.error(`[czg-ai]${typeLabel}${scopeLabel} ${result.subject}`)
+    if (!resolvedScope && typeScopes.length > 0) {
+        console.error(
+            `[czg-ai] AI 已选择 type=${resolvedType}，但未返回有效 scope，请手动选择。`
+        )
+    }
+
     runCzg(repoRoot, czgArgs, env)
 }
 

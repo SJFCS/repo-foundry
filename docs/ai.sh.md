@@ -36,11 +36,12 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # `git commit` 经 lefthook 已自动调用该脚本。
 # AI 提示词在 commitlint.config.js 的 buildAiQuestion（prompt.aiQuestionCB）。
 # AI 返回 type/scope/subject/body；合法 type/scope 会传给 czg 自动选中。
+# scope 缺失或无效时会自动重试一次；type 专属 scope 仍严格校验。
 # type 默认规则优先，只有规则没有 type 时采用 AI；非法值自动回退：
 #   CZG_AI_TYPE_PRIORITY=ai git commit   # AI type 优先
 #   CZG_AI_SCOPE_PRIORITY=ai git commit  # AI scope 优先
-# 生成中英双语 subject/body：
-#   CZG_AI_BILINGUAL=1 git commit
+# 默认生成中英双语 subject/body；如需只生成中文：
+#   CZG_AI_BILINGUAL=0 git commit
 # 想手动重选 type：CZG_AI_MANUAL_TYPE=1 git commit
 # 想保留 body/footer 等完整问题：CZG_AI_FAST=0 git commit
 # 不热补丁 czg，确认菜单只保留原生 Y/n/e/h；
@@ -53,11 +54,8 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # CZG_SUBJECT="更新文档" 可临时覆盖预置描述。
 # skip 可跳过 body、markBreaking、breaking、footerPrefix、footer、confirmCommit。
 # 例：暂存区只有 docs/、CHANGELOG/、*.md 时自动 docs，并跳过 scope/破坏性变更。
-# commit_scopes 等价于 koji 的 [[commit_scopes]]：
-# patterns 用 regex；files 用 glob；content 匹配暂存内容；match 可写自定义函数。
-# scope 可写 type；多个命中且 type 相同时自动填入 type 和合并后的 scope。
-# 多个同 type scope 都设置 defaultSubject 时，摘要会合并填充。
 # 多条规则分别命中部分暂存文件时，也会在 type 相同时合并并自动填入 scope。
+# 多个同 type 规则都设置 defaultSubject 时，摘要会合并填充。
 # 多条规则命中不同 type 时不做自动填充，回到手动选择。
 # scopeMode=candidates|first|join 控制多个命中时的行为。
 # 手动覆盖：
@@ -65,7 +63,6 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 #   CZG_SUBJECT="更新文档" CZG_BODY="补充详细说明" git commit
 #   CZG_MARK_BREAKING=1 git commit
 #   CZG_NO_RULES=1 git commit
-#   CZG_NO_SCOPES=1 git commit
 #   CZG_SCOPE_MODE=first git commit
 # 查看当前暂存区命中哪条规则：
 #   node commitlint.config.js
