@@ -8,8 +8,7 @@ prepare-commit-msg:
         if [ "{2}" = "message" ]; then
           exit 0
         fi
-        bash tools/czg-ai.sh --hook {1} < /dev/tty
-
+        node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
       # 关闭路径规则：CZG_NO_RULES=1 git commit
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit
@@ -17,7 +16,7 @@ prepare-commit-msg:
 commit-msg:
   commands:
     commitlint:
-      run: commitlint --edit {1}
+      run: commitlint --edit "{1}"
 
 # todo 检查前面
 # 检查签署

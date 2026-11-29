@@ -503,7 +503,7 @@ function createInitialPromptState({ rule, config, env }) {
     if (scope) skip.add('scope')
     if (typeof markBreaking === 'boolean') skip.add('markBreaking')
 
-    // AI 摘要走 tools/czg-ai.js：普通模式下跳过其余交互，只保留确认步骤。
+    // AI 摘要走 tools/czg-ai-better.js：普通模式下跳过其余交互，只保留确认步骤。
     if (env.CZG_AI_FAST === '1') {
         for (const question of [
             'body',
@@ -959,7 +959,7 @@ const prompt = definePrompt({
     useEmoji,
     emojiAlign: 'center',
     // czg 内置 AI 模式会固定先问 type，并绕过 skipQuestions。
-    // AI 摘要由 tools/czg-ai.js 生成，再以普通模式启动 czg。
+    // AI 摘要由 tools/czg-ai-better.js 生成，再以普通模式启动 czg。
     useAI: false,
     aiNumber: 1,
     aiQuestionCB: buildAiQuestion,

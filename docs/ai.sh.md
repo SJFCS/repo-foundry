@@ -32,7 +32,7 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 
 # czg 内置 AI 模式会固定先问 type，并绕过 skipQuestions。
 # 这里改为先由包装脚本生成 AI 摘要，再用普通模式启动 czg：
-#   CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" tools/czg-ai.sh
+#   CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" node tools/czg-ai-better.js
 # `git commit` 经 lefthook 已自动调用该脚本。
 # AI 提示词在 commitlint.config.js 的 buildAiQuestion（prompt.aiQuestionCB）。
 # AI 返回 type/scope/subject/body；合法 type/scope 会传给 czg 自动选中。
