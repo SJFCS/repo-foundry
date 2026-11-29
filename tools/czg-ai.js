@@ -9,7 +9,6 @@ const path = require('node:path')
 const AI_DIFF_LIMIT = 7800
 const DEFAULT_ENDPOINT = 'https://api.openai.com/v1'
 const DEFAULT_MODEL = 'gpt-4o-mini'
-const PATCH_PATH = path.join(__dirname, 'czg-ai-patch.cjs')
 
 function readJson(file) {
     try {
@@ -211,15 +210,10 @@ async function main() {
     }
 
     console.error(`[czg-ai] ${subject}`)
-    const nodeOptions = [process.env.NODE_OPTIONS, `--require=${PATCH_PATH}`]
-        .filter(Boolean)
-        .join(' ')
     runCzg(repoRoot, czgArgs, {
         ...process.env,
-        CZG_AI_MODIFY: '1',
         CZG_AI_FAST: process.env.CZG_AI_FAST || '1',
         CZG_SUBJECT: subject,
-        NODE_OPTIONS: nodeOptions,
     })
 }
 

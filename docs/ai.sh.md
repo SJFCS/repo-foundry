@@ -36,8 +36,8 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # `git commit` 经 lefthook 已自动调用该脚本。
 # 想手动重选 type：CZG_AI_MANUAL_TYPE=1 git commit
 # 想保留 body/footer 等完整问题：CZG_AI_FAST=0 git commit
-# 确认菜单的 m 会用当前 AI 摘要作为灰色预置值进入交互修改：
-# Tab/右方向键补全后继续编辑，回车直接采用；不会再次请求 AI。
+# 不热补丁 czg，确认菜单只保留原生 Y/n/e/h；
+# 需要修改文案时用 e 打开编辑器。
 
 # 提交规则在 commitlint.config.js 第 1 区（函数在第 3 区）：
 # files 匹配暂存路径，mode=all|any，! 前缀表示排除；
