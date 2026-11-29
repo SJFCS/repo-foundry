@@ -1339,9 +1339,16 @@ create_tag_and_push() {
   git remote get-url origin >/dev/null 2>&1 ||
     die '未配置 origin remote，无法推送 Tag。'
 
-  git tag -a "$target_tag" -m "Release $target_tag" ||
+  run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
+    git tag -a "$target_tag" -m "Release $target_tag" ||
     die "Tag 创建失败: $target_tag"
 
+  if ((tui_enabled)); then
+    tui_tag_mark='○'
+    tui_tag_color="$C_WARN"
+    tui_tag_text='已创建，待推送'
+    tui_render
+  fi
   success "已创建 Tag: $target_tag"
   info "推送 Tag $target_tag..."
 
@@ -1353,6 +1360,15 @@ create_tag_and_push() {
 
   remote_tag_cache_tag="$target_tag"
   remote_tag_cache_state=0
+  if ((tui_enabled)); then
+    tui_tag_mark='✓'
+    tui_tag_color="$C_SUCCESS"
+    tui_tag_text='已创建并推送'
+    tui_release_mark='○'
+    tui_release_color="$C_WARN"
+    tui_release_text='待创建'
+    tui_render
+  fi
   success "已推送 Tag: $target_tag"
 }
 
@@ -1368,6 +1384,15 @@ push_tag() {
 
   remote_tag_cache_tag="$target_tag"
   remote_tag_cache_state=0
+  if ((tui_enabled)); then
+    tui_tag_mark='✓'
+    tui_tag_color="$C_SUCCESS"
+    tui_tag_text='已创建并推送'
+    tui_release_mark='○'
+    tui_release_color="$C_WARN"
+    tui_release_text='待创建'
+    tui_render
+  fi
   success "已推送 Tag: $target_tag"
 }
 
@@ -1407,6 +1432,12 @@ generate_changelog() {
   mkdir -p "$(dirname -- "$notes_file")"
   chmod 644 "$tmp"
   mv "$tmp" "$notes_file"
+  if ((tui_enabled)); then
+    tui_log_mark='○'
+    tui_log_color="$C_WARN"
+    tui_log_text='待提交'
+    tui_render
+  fi
   success "已创建: $notes_rel"
 }
 
@@ -1420,6 +1451,12 @@ push_branch() {
     exit 1
   fi
 
+  if ((tui_enabled)); then
+    tui_branch_mark='✓'
+    tui_branch_color="$C_SUCCESS"
+    tui_branch_text='已同步'
+    tui_render
+  fi
   success "已推送分支: $branch"
 }
 
@@ -1448,12 +1485,19 @@ commit_changelog() {
     exit 1
   fi
 
+  if ((tui_enabled)); then
+    tui_log_mark='✓'
+    tui_log_color="$C_SUCCESS"
+    tui_log_text='已提交'
+    tui_render
+  fi
   success "已提交 changelog: $notes_rel"
   push_branch
 }
 
 create_release() {
   local notes_rel notes_file
+  local release_display
   local -a release_args
 
   require_command gh || die '缺少 gh，无法发布 GitHub Release。'
@@ -1469,17 +1513,25 @@ create_release() {
 
   if [[ -f "$notes_file" ]]; then
     release_args+=(--notes-file "$notes_file")
+    release_display="gh release create $target_tag --verify-tag --title $target_tag --notes-file $notes_rel"
   else
     release_args+=(--generate-notes)
+    release_display="gh release create $target_tag --verify-tag --title $target_tag --generate-notes"
   fi
 
-  if ! run_logged "gh ${release_args[*]}" gh "${release_args[@]}"; then
+  if ! run_logged "$release_display" gh "${release_args[@]}"; then
     warn "创建 GitHub Release 失败；下次运行会继续询问。"
     exit 1
   fi
 
   release_cache_tag="$target_tag"
   release_cache_state=0
+  if ((tui_enabled)); then
+    tui_release_mark='✓'
+    tui_release_color="$C_SUCCESS"
+    tui_release_text='已发布'
+    tui_render
+  fi
   success "已发布 GitHub Release: $target_tag"
 }
 
