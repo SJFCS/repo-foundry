@@ -24,6 +24,10 @@ const { defineConfig, definePrompt } = require('cz-git')
 // mode:  all = 所有暂存文件都匹配；any = 任意一个文件匹配
 // type/scope: 自动填入答案，并跳过对应问题
 // markBreaking: true/false 自动回答破坏性变更；false 等价于 No
+// defaultSubject: subject 输入框的灰色预置值；回车直接采用，
+//                 Tab 或右方向键补全后可继续编辑。
+//                 可写在 pathRuleConfig 顶层作为通用预置，
+//                 也可写在单条 rule 中覆盖。
 // skip: 额外跳过的问题：
 //       type, scope, body, markBreaking, breaking, footerPrefix, footer, confirmCommit
 //
@@ -42,6 +46,7 @@ const { defineConfig, definePrompt } = require('cz-git')
 // 除路径规则外，也可以手动覆盖：
 //   CZG_RULE=docs git commit
 //   CZG_TYPE=docs CZG_SCOPE=api CZG_SKIP=markBreaking git commit
+//   CZG_SUBJECT="更新文档" git commit
 //   CZG_NO_RULES=1 git commit
 //   CZG_NO_SCOPES=1 git commit
 //   CZG_SCOPE_MODE=first git commit
@@ -53,8 +58,28 @@ const pathRuleConfig = {
             files: ['docs/**', 'CHANGELOG/**', '**/*.md'],
             mode: 'all',
             type: 'docs',
+            defaultSubject: '更新文档',
             markBreaking: false,
             skip: ['scope', 'breaking'],
+        },
+        {
+            // 依赖清单或 lockfile 变更，摘要默认“更新依赖”。
+            name: 'dependencies',
+            files: [
+                'package.json',
+                'package-lock.json',
+                'npm-shrinkwrap.json',
+                'pnpm-lock.yaml',
+                'yarn.lock',
+                'bun.lock',
+                'bun.lockb',
+            ],
+            mode: 'all',
+            type: 'chore',
+            scope: '📦 deps',
+            defaultSubject: '更新依赖',
+            markBreaking: false,
+            skip: ['breaking'],
         },
         {
             // CI 配置和提交规范配置使用 chore(🤖 ci)。
@@ -63,6 +88,7 @@ const pathRuleConfig = {
             mode: 'all',
             type: 'chore',
             scope: '🤖 ci',
+            defaultSubject: '更新 CI 配置',
             markBreaking: false,
             skip: ['breaking'],
         },
@@ -73,6 +99,7 @@ const pathRuleConfig = {
             mode: 'all',
             type: 'chore',
             scope: '📦 packaging',
+            defaultSubject: '更新工具脚本',
             markBreaking: false,
             skip: ['breaking'],
         },
@@ -446,6 +473,12 @@ function resolvePromptConfig(config = {}, options = {}) {
         env.CZG_TYPE || answers.type || (legacyDocsOnly ? 'docs' : '')
     ).trim()
     let scope = normalizeScope(env.CZG_SCOPE || answers.scope)
+    const defaultSubject = String(
+        env.CZG_SUBJECT ||
+            answers.defaultSubject ||
+            config.defaultSubject ||
+            ''
+    ).trim()
 
     let markBreaking = answers.markBreaking
     if (env.CZG_MARK_BREAKING === '1') markBreaking = true
@@ -537,6 +570,7 @@ function resolvePromptConfig(config = {}, options = {}) {
         rule: rule.name || '',
         type,
         scope,
+        defaultSubject,
         scopeCandidates,
         markBreaking,
         skip: [...skip],
@@ -711,7 +745,7 @@ const prompt = definePrompt({
     defaultIssues: selectedIssues,
     defaultType: promptConfig.type,
     defaultScope: promptConfig.scope,
-    defaultSubject: '',
+    defaultSubject: promptConfig.defaultSubject,
     formatMessageCB: formatMessage,
 })
 

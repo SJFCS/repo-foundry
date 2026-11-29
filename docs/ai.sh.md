@@ -22,9 +22,11 @@ czg \
 
 czg break - 启动重大变更模式，在头部添加 ! 标识
 
-# 提交规则在 commit-prompt.config.js：
+# 提交规则在 commitlint.config.js 第 1 区（函数在第 3 区）：
 # files 匹配暂存路径，mode=all|any，! 前缀表示排除；
 # type/scope 自动填入并跳过对应问题；markBreaking=false 自动选 No；
+# defaultSubject 设置描述预置值：回车采用，Tab/右方向键补全后可编辑；
+# CZG_SUBJECT="更新文档" 可临时覆盖预置描述。
 # skip 可跳过 body、markBreaking、breaking、footerPrefix、footer、confirmCommit。
 # 例：暂存区只有 docs/、CHANGELOG/、*.md 时自动 docs，并跳过 scope/破坏性变更。
 # commit_scopes 等价于 koji 的 [[commit_scopes]]：
@@ -41,7 +43,7 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 #   CZG_NO_SCOPES=1 git commit
 #   CZG_SCOPE_MODE=first git commit
 # 查看当前暂存区命中哪条规则：
-#   node -e "console.log(require('./tool/commit-prompt-rules.js').resolvePromptConfig(require('./commit-prompt.config.js')))"
+#   node commitlint.config.js
 
 brew install gibo
 brew install lefthook
