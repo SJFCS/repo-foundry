@@ -129,7 +129,7 @@ fi
 # ---------------------------------------------------------------------------
 
 if [[ -z "$current_version" ]]; then
-  suggested_version="0.0.1"
+  suggested_version="v0.0.1"
 else
   # 提取主版本、次版本、修订版本
   IFS=. read -r major minor patch <<< "$current_version"
