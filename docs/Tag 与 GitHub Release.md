@@ -14,28 +14,36 @@
 
 ```
 
-脚本会先使用本地 Tag 和提交显示当前版本，并立即推断候选版本。需要联网的状态检查
-随后执行；`git ls-remote` 和 `gh release view` 等待期间会显示转圈提示和具体请求内容：
+交互式终端默认打开纯 Bash 全屏界面。界面使用备用屏幕，不依赖 Python、Rust
+或 TUI 框架；`git`、`gh`、`git-cliff` 输出会收集到日志区，不会冲乱布局。
+本地版本推断、`git ls-remote` 和 `gh release view` 执行期间都会显示转圈动画、
+当前步骤和具体请求：
 
 ```text
-当前版本: v2.1.1
-本地推断版本: v2.2.0
-⠋ 检查远端 Tag v2.1.1（git ls-remote）...
-⠋ 查询 GitHub Release v2.1.1（gh release view）...
-创建版本 (vX.Y.Z): v2.2.0
+╭─ Release Console ─────────────────────────────────────────────╮
+│  SJFCS/repo_template · main · HEAD 3a98a78                    │
+│  Version v2.2.0                                               │
+│                                                               │
+│  ✓ Tag        已创建并推送                                    │
+│  ○ Changelog  待生成                                          │
+│  ○ Branch     1 个提交待推送                                  │
+│  ○ Release    待创建                                          │
+╰───────────────────────────────────────────────────────────────╯
+
+▶ 当前步骤：生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
+┌─ 执行日志 ────────────────────────────────────────────────────┐
+│  ▶ Changelog · 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md  │
+│  GitHub Release 尚未创建。                                    │
+│  $ git push origin v2.2.0                                     │
+│  ✓ 已推送 Tag: v2.2.0                                         │
+└───────────────────────────────────────────────────────────────┘
+[Enter] 执行   [a] 全部执行   [n] 暂停   [q] 退出
 ```
 
-确认版本后会显示发布概览和待办状态：
-
-```text
-Release v2.2.0
-  SJFCS/repo_template · main · HEAD 3a98a78
-  ○ Tag        待创建
-  ○ Changelog  待生成
-  ○ Branch     1 个提交待推送
-  ○ Release    待创建
-  Enter=默认 · a=全部执行 · Ctrl-C=暂停后继续
-```
+状态卡会随执行实时更新。脚本自身消息使用青色、绿色、黄色和红色；外部命令输出
+使用暗色，命令本身带有 `$` 前缀，便于区分日志来源。终端尺寸变化后下次重绘会
+重新读取行列数。保存 `n` 或按 `Ctrl-C` 会恢复终端并退出，下次运行继续检测缺失项；
+`q` 直接退出本次流程。
 
 交互模式会检查当前版本对应的三项状态：
 
@@ -80,13 +88,17 @@ tag 在运行脚本时指向当前 HEAD；changelog 随后单独提交并推送�
 `tools/tag-create.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
 需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
-脚本自身的提示、成功、警告和错误消息会分别使用青色、绿色、黄色和红色；
-`git`、`gh`、`git-cliff` 的命令输出保持原样。设置 `NO_COLOR` 或重定向 stderr
-时不会输出颜色。非交互环境只创建本地 Tag，不检查或补全后续步骤。
+设置 `NO_COLOR` 会禁用颜色。stdin 或 stderr 不是终端、或设置 `NO_TUI` 时，
+脚本自动回退到原有的行内输出；也可以用 `--no-tui` 明确指定。非交互环境只创建
+本地 Tag，不检查或补全后续步骤。
 
 ```bash
 # 查看交互按键说明
 ./tools/tag-create.sh --help
+
+# 强制全屏界面，或保留行内输出
+./tools/tag-create.sh --tui
+./tools/tag-create.sh --no-tui
 ```
 
 ## 提交作者与 GitHub 账号

@@ -633,6 +633,7 @@ run_with_spinner() {
     tui_render
 
     env NO_COLOR=1 CLICOLOR=0 PAGER=cat GH_PAGER=cat GIT_PAGER=cat \
+      GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
       "$@" >"$output_file" 2>>"$tui_log_file" &
     pid=$!
 
@@ -685,6 +686,7 @@ run_logged() {
   tui_render
 
   env NO_COLOR=1 CLICOLOR=0 PAGER=cat GH_PAGER=cat GIT_PAGER=cat \
+    GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
     "$@" >>"$tui_log_file" 2>&1 &
   pid=$!
 
@@ -767,7 +769,7 @@ if ((interactive)) && [[ -t 2 && "${TERM:-}" != "dumb" ]]; then
   case "$tui_requested" in
     1) tui_use=1 ;;
     -1) tui_use=0 ;;
-    *) [[ -z "${NO_TUI:-}" ]] && tui_use=1 ;;
+    *) [[ -z "${NO_TUI+x}" ]] && tui_use=1 ;;
   esac
 fi
 
