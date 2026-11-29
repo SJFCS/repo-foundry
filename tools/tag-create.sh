@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 2.0.0
+# 版本: 2.0.1
 # 日期: 2026-11-30
 # 维护: Songjinfeng <song.jinfeng@outlook.com>
 #
@@ -132,6 +132,33 @@ confirm() {
   esac
 }
 
+SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+
+run_with_spinner() {
+  local output_file="$1" message="$2" pid status=0 index=0
+  shift 2
+
+  if [[ ! -t 2 ]]; then
+    "$@" >"$output_file" 2>/dev/null
+    return
+  fi
+
+  "$@" >"$output_file" 2>/dev/null &
+  pid=$!
+
+  while kill -0 "$pid" 2>/dev/null; do
+    printf '\r%s%s %s%s' \
+      "$C_INFO" "${SPINNER_FRAMES[$((index % ${#SPINNER_FRAMES[@]}))]}" \
+      "$message" "$C_RESET" >&2
+    sleep 0.1
+    ((index += 1))
+  done
+
+  wait "$pid" || status=$?
+  printf '\r\033[K' >&2
+  return "$status"
+}
+
 # ---------------------------------------------------------------------------
 # 初始化
 # ---------------------------------------------------------------------------
@@ -259,15 +286,36 @@ tag_ref_for_version() {
 }
 
 # 返回 0=远端存在，1=远端缺失，2=无法确认
-remote_tag_status() {
-  local tag="$1" output
+remote_tag_cache_tag=""
+remote_tag_cache_state=""
 
-  git remote get-url origin >/dev/null 2>&1 || return 2
-  if ! output=$(git ls-remote --tags origin "refs/tags/$tag" 2>/dev/null); then
-    return 2
+remote_tag_status() {
+  local tag="$1" output state=2 output_file
+
+  if [[ "$remote_tag_cache_tag" == "$tag" ]]; then
+    return "$remote_tag_cache_state"
   fi
 
-  [[ -n "$output" ]]
+  if git remote get-url origin >/dev/null 2>&1; then
+    output_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-remote.XXXXXX")
+    tmp_files+=("$output_file")
+
+    if run_with_spinner "$output_file" \
+      "检查远端 Tag $tag（git ls-remote）..." \
+      env GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 \
+      -c http.lowSpeedTime=5 ls-remote --tags origin "refs/tags/$tag"; then
+      output=$(<"$output_file")
+      if [[ -n "$output" ]]; then
+        state=0
+      else
+        state=1
+      fi
+    fi
+  fi
+
+  remote_tag_cache_tag="$tag"
+  remote_tag_cache_state="$state"
+  return "$state"
 }
 
 # 返回 0=文件缺失，1=文件未提交/有改动，2=已在 HEAD 中
@@ -289,17 +337,29 @@ changelog_status() {
 }
 
 # 返回 0=Release 存在，1=Release 缺失，2=无法确认
+release_cache_tag=""
+release_cache_state=""
+
 release_status() {
-  local tag="$1"
+  local tag="$1" state=2
 
-  command -v gh >/dev/null 2>&1 || return 2
-  gh auth status >/dev/null 2>&1 || return 2
-
-  if gh release view "$tag" >/dev/null 2>&1; then
-    return 0
+  if [[ "$release_cache_tag" == "$tag" ]]; then
+    return "$release_cache_state"
   fi
 
-  return 1
+  if command -v gh >/dev/null 2>&1; then
+    if run_with_spinner /dev/null \
+      "查询 GitHub Release $tag（gh release view）..." \
+      env GH_PROMPT_DISABLED=1 gh release view "$tag"; then
+      state=0
+    else
+      state=1
+    fi
+  fi
+
+  release_cache_tag="$tag"
+  release_cache_state="$state"
+  return "$state"
 }
 
 branch_push_pending() {
@@ -375,6 +435,15 @@ if [[ -n "$version" ]]; then
 else
   info "当前版本: $current_tag"
 
+  suggested_version=""
+  if [[ -z "$current_ref" || "$commits_since_current" != "0" ]]; then
+    info '根据本地 Tag 和提交推断下一个版本...'
+    if ! suggested_version=$(next_version_from_cliff); then
+      exit 1
+    fi
+    info "本地推断版本: v$suggested_version"
+  fi
+
   if ((interactive)) && [[ -n "$current_ref" ]] &&
     ! release_complete "$current_version"; then
     version="$current_version"
@@ -383,10 +452,6 @@ else
     if [[ -n "$current_ref" && "$commits_since_current" == "0" ]]; then
       success "当前 HEAD 已与 $current_tag 一致，没有新提交，无需创建新版本。"
       exit 0
-    fi
-
-    if ! suggested_version=$(next_version_from_cliff); then
-      exit 1
     fi
 
     suggested_tag="v$suggested_version"
@@ -476,6 +541,8 @@ create_tag_and_push() {
     exit 1
   fi
 
+  remote_tag_cache_tag="$target_tag"
+  remote_tag_cache_state=0
   success "已推送 Tag: $target_tag"
 }
 
@@ -489,6 +556,8 @@ push_tag() {
     exit 1
   fi
 
+  remote_tag_cache_tag="$target_tag"
+  remote_tag_cache_state=0
   success "已推送 Tag: $target_tag"
 }
 
@@ -596,6 +665,8 @@ create_release() {
     exit 1
   fi
 
+  release_cache_tag="$target_tag"
+  release_cache_state=0
   success "已发布 GitHub Release: $target_tag"
 }
 

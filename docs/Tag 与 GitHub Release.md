@@ -14,7 +14,18 @@
 
 ```
 
-脚本会先显示当前版本，并在交互模式下检查该版本对应的三项状态：
+脚本会先使用本地 Tag 和提交显示当前版本，并立即推断候选版本。需要联网的状态检查
+随后执行；`git ls-remote` 和 `gh release view` 等待期间会显示转圈提示和具体请求内容：
+
+```text
+当前版本: v2.1.1
+本地推断版本: v2.2.0
+⠋ 检查远端 Tag v2.1.1（git ls-remote）...
+⠋ 查询 GitHub Release v2.1.1（gh release view）...
+创建版本 (vX.Y.Z): v2.2.0
+```
+
+交互模式会检查当前版本对应的三项状态：
 
 1. annotated Tag 是否存在并已推送；
 2. `CHANGELOG/CHANGELOG-<版本>.md` 是否已提交并推送；
@@ -24,15 +35,10 @@
 每发现一个缺失项就询问一次 `y/n`；回答 `y` 后立即执行并重新检查，直到三项都完成。
 回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项。
 
-如果当前版本已经完整且之后还有提交，脚本会调用
+候选版本由
 `git cliff --bumped-version --use-branch-tags` 根据 Conventional Commits
-推断下一个版本，预填在 `版本:` 输入行中。调用 `git-cliff` 时会优先复用已有的
-`GITHUB_TOKEN`，否则通过 `gh auth token` 获取：
-
-```text
-当前版本: v0.3.1
-创建版本 (vX.Y.Z): v0.4.0
-```
+计算。调用 `git-cliff` 时会优先复用已有的 `GITHUB_TOKEN`，否则通过
+`gh auth token` 获取。
 
 - 直接回车使用预填的推荐版本；
 - 也可以输入其他版本，例如 `v1.14.0`；
