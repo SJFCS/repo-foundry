@@ -40,7 +40,7 @@ if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
 fi
 
 # ---------------------------------------------------------------------------
-# 输出：仅脚本自身消息着色，git/gh/git-cliff 的命令输出保持原样
+# 输出：脚本自身消息着色；TUI 清洗外部控制码，行内模式保留原样
 # ---------------------------------------------------------------------------
 
 C_RESET=""
@@ -50,6 +50,7 @@ C_WARN=""
 C_ERROR=""
 C_PROMPT=""
 C_DIM=""
+C_BOLD=""
 
 tui_requested=0
 tui_enabled=0
@@ -74,10 +75,14 @@ tui_log_text="等待版本"
 tui_branch_mark="·"
 tui_branch_color=""
 tui_branch_text="等待版本"
+tui_commit_mark="·"
+tui_commit_color=""
+tui_commit_text="等待版本"
 tui_release_mark="·"
 tui_release_color=""
 tui_release_text="等待版本"
 tui_done=0
+tui_auto_running=0
 tui_prompt_default="N"
 tui_cols=80
 tui_lines=24
@@ -95,6 +100,7 @@ if [[ -t 2 && -z "${NO_COLOR+x}" ]]; then
   C_ERROR=$'\033[31m'
   C_PROMPT=$'\033[1;36m'
   C_DIM=$'\033[2m'
+  C_BOLD=$'\033[1m'
 fi
 
 repository_label() {
@@ -200,6 +206,69 @@ tui_fit() {
   printf '%*s' "$padding" ''
 }
 
+tui_sanitize_text() {
+  local text="$1" before="" rest="" csi_re='^\[[0-9;:?]*[ -/]*[@-~]'
+
+  text="${text//$'\r'/}"
+  text="${text//$'\t'/  }"
+  text="${text//$'\b'/}"
+  text="${text//$'\v'/ }"
+  text="${text//$'\f'/ }"
+
+  while [[ "$text" == *$'\033'* ]]; do
+    before="${text%%$'\033'*}"
+    rest="${text#*$'\033'}"
+
+    if [[ "$rest" == "["* ]]; then
+      if [[ "$rest" =~ $csi_re ]]; then
+        rest="${rest:${#BASH_REMATCH[0]}}"
+      else
+        rest="${rest:1}"
+      fi
+    elif [[ "$rest" == "]"* ]]; then
+      if [[ "$rest" == *$'\a'* ]]; then
+        rest="${rest#*$'\a'}"
+      elif [[ "$rest" == *$'\033\\'* ]]; then
+        rest="${rest#*$'\033\\'}"
+      else
+        rest=""
+      fi
+    elif [[ "$rest" == "("* || "$rest" == ")"* || "$rest" == "*"* || "$rest" == "+"* ]]; then
+      rest="${rest:2}"
+    elif [[ -n "$rest" ]]; then
+      rest="${rest:1}"
+    fi
+
+    text="$before$rest"
+  done
+
+  printf '%s' "$text"
+}
+
+tui_task_row() {
+  local inner_width="$1" number="$2" mark="$3" color="$4" label="$5"
+  local detail="$6" state="$7"
+  local prefix="  $number  " prefix_width label_cell state_width
+  local detail_width clipped clipped_width gap
+
+  prefix_width=$(tui_text_width "$prefix")
+  label_cell=$(tui_fit "$label" 10)
+  state_width=$(tui_text_width "$state")
+  detail_width=$((inner_width - prefix_width - 2 - 11 - state_width - 2))
+  ((detail_width >= 3)) || detail_width=3
+  clipped=$(tui_clip "$detail" "$detail_width")
+  clipped_width=$(tui_text_width "$clipped")
+  gap=$((inner_width - prefix_width - 2 - 11 - clipped_width - state_width - 1))
+  ((gap >= 1)) || gap=1
+
+  printf '%s%s%s' "$C_DIM" "$prefix" "$C_RESET"
+  printf '%s%s%s ' "$color" "$mark" "$C_RESET"
+  printf '%s%s%s ' "$C_DIM" "$label_cell" "$C_RESET"
+  printf '%s' "$clipped"
+  printf '%*s' "$gap" ''
+  printf '%s%s%s ' "$color" "$state" "$C_RESET"
+}
+
 tui_term_size() {
   local size rows cols
 
@@ -253,9 +322,11 @@ tui_read_key() {
 tui_render() {
   ((tui_enabled)) || return 0
 
-  local output="" margin="" content="" plain="" text="" color="" kind=""
-  local frame_width inner_width left_margin log_height log_count log_start index
-  local top_title log_title fill spinner prompt_label footer
+  local output="" margin="" content="" plain="" text="" color="" kind="" row=""
+  local frame_width inner_width cell_width left_margin log_height log_count log_start index
+  local top_title log_title fill spinner footer
+  local version_label display_tag task_tag_detail task_log_detail
+  local task_commit_detail task_push_detail task_release_detail
   local -a log_lines=()
 
   tui_term_size
@@ -263,6 +334,8 @@ tui_render() {
   ((frame_width > 104)) && frame_width=104
   ((frame_width >= 20)) || frame_width=20
   inner_width=$((frame_width - 2))
+  cell_width=$((inner_width - 1))
+  ((cell_width >= 1)) || cell_width=1
   left_margin=$(((tui_cols - frame_width) / 2))
   ((left_margin >= 0)) || left_margin=0
   printf -v margin '%*s' "$left_margin" ''
@@ -270,38 +343,64 @@ tui_render() {
   top_title="─ $tui_release_label "
   fill=$((inner_width - $(tui_text_width "$top_title")))
   ((fill >= 0)) || fill=0
-  output+="$margin$C_DIM╭$top_title$(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
+  output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
 
   plain="  $tui_repo_line"
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$content$C_DIM│$C_RESET"$'\n'
+  content=$(tui_fit "$plain" "$cell_width")
+  output+="$margin$C_DIM│$C_RESET$C_DIM$content $C_RESET$C_DIM│$C_RESET"$'\n'
 
   if [[ -n "${version:-}" ]]; then
-    plain="  Version v$version"
+    version_label="v$version"
   else
-    plain="  Version 待选择"
+    version_label='待选择'
   fi
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$content$C_DIM│$C_RESET"$'\n'
+  plain="  Version $version_label"
+  content=$(tui_fit "$plain" "$cell_width")
+  output+="$margin$C_DIM│$C_RESET$C_BOLD$content $C_RESET$C_DIM│$C_RESET"$'\n'
 
-  content=$(tui_fit '' "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$content$C_DIM│$C_RESET"$'\n'
+  content=$(tui_fit '' "$cell_width")
+  output+="$margin$C_DIM│$C_RESET$content $C_DIM│$C_RESET"$'\n'
 
-  plain="  $tui_tag_mark $(tui_fit 'Tag' 10) $tui_tag_text"
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$tui_tag_color$content$C_RESET$C_DIM│$C_RESET"$'\n'
+  display_tag="${target_tag:-}"
 
-  plain="  $tui_log_mark $(tui_fit 'Changelog' 10) $tui_log_text"
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$tui_log_color$content$C_RESET$C_DIM│$C_RESET"$'\n'
+  if [[ -n "$version_label" && "$version_label" != "待选择" ]]; then
+    [[ -n "$display_tag" ]] || display_tag="v${version:-?}"
+    task_tag_detail="$display_tag @ $commit"
+    task_log_detail="$(notes_path "$version")"
+    task_commit_detail="chore(version): bump to $display_tag"
+    task_release_detail="GitHub Release $display_tag"
+  else
+    task_tag_detail='annotated tag @ 当前 HEAD'
+    task_log_detail='CHANGELOG/CHANGELOG-<version>.md'
+    task_commit_detail='chore(version): bump to <tag>'
+    task_release_detail='GitHub Release <tag>'
+  fi
 
-  plain="  $tui_branch_mark $(tui_fit 'Branch' 10) $tui_branch_text"
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$tui_branch_color$content$C_RESET$C_DIM│$C_RESET"$'\n'
+  if [[ -n "$branch" ]]; then
+    task_push_detail="$branch → origin/$branch"
+  else
+    task_push_detail='detached HEAD'
+  fi
 
-  plain="  $tui_release_mark $(tui_fit 'Release' 10) $tui_release_text"
-  content=$(tui_fit "$plain" "$inner_width")
-  output+="$margin$C_DIM│$C_RESET$tui_release_color$content$C_RESET$C_DIM│$C_RESET"$'\n'
+  row=$(tui_task_row "$inner_width" 1 "$tui_tag_mark" "$tui_tag_color" \
+    'Tag' "$task_tag_detail" "$tui_tag_text")
+  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
+
+  row=$(tui_task_row "$inner_width" 2 "$tui_log_mark" "$tui_log_color" \
+    'Changelog' "$task_log_detail" "$tui_log_text")
+  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
+
+  row=$(tui_task_row "$inner_width" 3 "$tui_commit_mark" "$tui_commit_color" \
+    'Commit' "$task_commit_detail" "$tui_commit_text")
+  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
+
+  row=$(tui_task_row "$inner_width" 4 "$tui_branch_mark" "$tui_branch_color" \
+    'Push' "$task_push_detail" "$tui_branch_text")
+  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
+
+  row=$(tui_task_row "$inner_width" 5 "$tui_release_mark" "$tui_release_color" \
+    'Release' "$task_release_detail" "$tui_release_text")
+  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
   output+="$margin$C_DIM╰$(tui_repeat '─' "$inner_width")╯$C_RESET"$'\n\n'
 
@@ -310,10 +409,10 @@ tui_render() {
     plain="▶ 当前步骤：$tui_prompt"
     content=$(tui_clip "$plain" "$frame_width")
     output+="$margin$C_PROMPT$content$C_RESET"$'\n'
-  elif [[ -n "$tui_busy" ]]; then
+  elif [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
     plain="$spinner $tui_current_step"
     content=$(tui_clip "$plain" "$frame_width")
-    output+="$margin$C_INFO$content$C_RESET"$'\n'
+    output+="$margin$C_BOLD$content$C_RESET"$'\n'
   else
     plain="▶ 当前步骤：$tui_current_step"
     content=$(tui_clip "$plain" "$frame_width")
@@ -331,7 +430,7 @@ tui_render() {
     done <"$tui_log_file"
   fi
 
-  log_height=$((tui_lines - 14))
+  log_height=$((tui_lines - 15))
   ((log_height > 10)) && log_height=10
   ((log_height >= 2)) || log_height=2
   log_count=${#log_lines[@]}
@@ -340,8 +439,8 @@ tui_render() {
 
   if ((log_start > 0)); then
     plain="  … 以上省略 $log_start 行"
-    content=$(tui_fit "$plain" "$inner_width")
-    output+="$margin$C_DIM│$C_RESET$C_DIM$content$C_RESET$C_DIM│$C_RESET"$'\n'
+    content=$(tui_fit "$plain" "$cell_width")
+    output+="$margin$C_DIM│$C_RESET$C_DIM$content $C_RESET$C_DIM│$C_RESET"$'\n'
     log_start=$((log_start + 1))
     log_height=$((log_height - 1))
   fi
@@ -354,7 +453,8 @@ tui_render() {
       kind="${text:1:1}"
       text="${text:2}"
       case "$kind" in
-        i) color="$C_INFO" ;;
+        i) color="$C_BOLD" ;;
+        h) color="$C_PROMPT" ;;
         s) color="$C_SUCCESS" ;;
         w) color="$C_WARN" ;;
         e) color="$C_ERROR" ;;
@@ -365,16 +465,15 @@ tui_render() {
       esac
     fi
 
-    text="${text//$'\r'/}"
-    text="${text//$'\t'/  }"
+    text=$(tui_sanitize_text "$text")
     plain="  $text"
-    content=$(tui_fit "$plain" "$inner_width")
-    output+="$margin$C_DIM│$C_RESET$color$content$C_RESET$C_DIM│$C_RESET"$'\n'
+    content=$(tui_fit "$plain" "$cell_width")
+    output+="$margin$C_DIM│$C_RESET$color$content $C_RESET$C_DIM│$C_RESET"$'\n'
   done
 
   while ((log_height > 0)); do
-    content=$(tui_fit '' "$inner_width")
-    output+="$margin$C_DIM│$C_RESET$content$C_DIM│$C_RESET"$'\n'
+    content=$(tui_fit '' "$cell_width")
+    output+="$margin$C_DIM│$C_RESET$content $C_DIM│$C_RESET"$'\n'
     log_height=$((log_height - 1))
   done
 
@@ -384,16 +483,17 @@ tui_render() {
     footer='[Enter] 返回'
   elif [[ -n "$tui_prompt" ]]; then
     if [[ "$tui_prompt_default" == "Y" ]]; then
-      prompt_label='执行'
+      footer='[y/Enter] 执行   [a] 全部执行   [n] 暂停   [q] 退出'
     else
-      prompt_label='跳过'
+      footer='[y] 执行   [Enter] 跳过   [a] 全部执行   [n] 暂停   [q] 退出'
     fi
-    footer="[Enter] $prompt_label   [a] 全部执行   [n] 暂停   [q] 退出"
+  elif [[ "$tui_auto_running" == "1" ]]; then
+    footer='全部执行中，请稍候…   [Ctrl-C] 中断'
   else
     footer='[Ctrl-C] 中断'
   fi
   content=$(tui_clip "$footer" "$frame_width")
-  output+="$margin$C_PROMPT$content$C_RESET"
+  output+="$margin$C_DIM$content$C_RESET"
 
   printf '\033[H\033[2J%s' "$output" >&2
 }
@@ -453,8 +553,11 @@ tui_confirm() {
         ;;
       a|A)
         apply_all=1
+        tui_auto_running=1
         tui_prompt=""
-        success '已启用全部执行；后续步骤将自动确认。'
+        tui_current_step='全部执行中，正在准备下一步...'
+        tui_log i '已启用全部执行；将连续完成剩余步骤。'
+        tui_render
         return 0
         ;;
       n|N|q|Q)
@@ -496,6 +599,7 @@ tui_finish() {
   ((tui_enabled)) || return 0
 
   tui_done=1
+  tui_auto_running=0
   tui_busy=""
   tui_prompt=""
   tui_current_step="发布流程结束"
@@ -633,7 +737,8 @@ usage() {
   Enter  使用默认选项
   y      执行当前步骤
   n      暂停，未完成项会在下次运行时继续检测
-  a      执行当前及后续全部步骤
+  a      连续执行当前及后续全部步骤，直到全部成功
+  q      退出本次流程
   Ctrl-C 暂停，下次运行可继续补全
 
 环境变量:
@@ -1050,7 +1155,7 @@ status_line() {
 ui_step() {
   if ((tui_enabled)); then
     tui_current_step="$1 · $2"
-    tui_log i "▶ $1 · $2"
+    tui_log h "▶ $1 · $2"
     tui_render
     return
   fi
@@ -1082,33 +1187,42 @@ render_status_overview() {
   elif ((remote_state == 0)); then
     tui_tag_mark='✓'
     tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已创建并推送'
+    tui_tag_text='已推送'
   elif ((remote_state == 1)); then
     tui_tag_mark='○'
     tui_tag_color="$C_WARN"
-    tui_tag_text='已创建，待推送'
+    tui_tag_text='待推送'
   else
     tui_tag_mark='?'
     tui_tag_color="$C_WARN"
-    tui_tag_text='已创建，远端无法确认'
+    tui_tag_text='无法确认'
   fi
 
   if ((changelog_state == 2)); then
     tui_log_mark='✓'
     tui_log_color="$C_SUCCESS"
     tui_log_text='已提交'
+    tui_commit_mark='✓'
+    tui_commit_color="$C_SUCCESS"
+    tui_commit_text='已提交'
   elif ((changelog_state == 1)); then
     tui_log_mark='○'
     tui_log_color="$C_WARN"
     tui_log_text='待提交'
+    tui_commit_mark='○'
+    tui_commit_color="$C_WARN"
+    tui_commit_text='待提交'
   else
     tui_log_mark='○'
     tui_log_color="$C_WARN"
     tui_log_text='待生成'
+    tui_commit_mark='○'
+    tui_commit_color="$C_WARN"
+    tui_commit_text='待提交'
   fi
 
   if [[ -z "$branch" ]]; then
-    tui_branch_mark='!'
+    tui_branch_mark='·'
     tui_branch_color="$C_WARN"
     tui_branch_text='detached HEAD'
   elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
@@ -1120,12 +1234,12 @@ render_status_overview() {
     else
       tui_branch_mark='○'
       tui_branch_color="$C_WARN"
-      tui_branch_text="${ahead} 个提交待推送"
+      tui_branch_text='待推送'
     fi
   else
-    tui_branch_mark='·'
-    tui_branch_color="$C_DIM"
-    tui_branch_text='未配置上游'
+    tui_branch_mark='!'
+    tui_branch_color="$C_WARN"
+    tui_branch_text='未配置'
   fi
 
   if ((local_exists == 0)); then
@@ -1135,7 +1249,7 @@ render_status_overview() {
   elif ((remote_state != 0)); then
     tui_release_mark='·'
     tui_release_color="$C_DIM"
-    tui_release_text='等待 Tag 推送后检查'
+    tui_release_text='等待 Tag'
   else
     release_state=0
     release_status "$target_tag" || release_state=$?
@@ -1166,7 +1280,8 @@ render_status_overview() {
     "$C_DIM" "$(repository_label)" "${branch:-detached HEAD}" "HEAD $commit" "$C_RESET" >&2
   status_line "$tui_tag_mark" "$tui_tag_color" 'Tag' "$tui_tag_text"
   status_line "$tui_log_mark" "$tui_log_color" 'Changelog' "$tui_log_text"
-  status_line "$tui_branch_mark" "$tui_branch_color" 'Branch' "$tui_branch_text"
+  status_line "$tui_commit_mark" "$tui_commit_color" 'Commit' "$tui_commit_text"
+  status_line "$tui_branch_mark" "$tui_branch_color" 'Push' "$tui_branch_text"
   status_line "$tui_release_mark" "$tui_release_color" 'Release' "$tui_release_text"
 }
 
@@ -1210,6 +1325,7 @@ next_version_from_cliff() {
     fi
   fi
 
+  output=$(tui_sanitize_text "$output")
   bumped="${output##*$'\n'}"
   bumped="${bumped%$'\r'}"
   bumped="${bumped#v}"
@@ -1270,6 +1386,8 @@ else
 
     if ((interactive)); then
       if ((tui_enabled)); then
+        version="$suggested_version"
+        tui_current_step='确认发布版本'
         tui_read_line '创建版本 (vX.Y.Z)' "$suggested_tag" ||
           die '已取消。'
         version="$tui_input"
@@ -1352,7 +1470,7 @@ create_tag_and_push() {
   if ((tui_enabled)); then
     tui_tag_mark='○'
     tui_tag_color="$C_WARN"
-    tui_tag_text='已创建，待推送'
+    tui_tag_text='待推送'
     tui_render
   fi
   success "已创建 Tag: $target_tag"
@@ -1369,7 +1487,7 @@ create_tag_and_push() {
   if ((tui_enabled)); then
     tui_tag_mark='✓'
     tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已创建并推送'
+    tui_tag_text='已推送'
     tui_release_mark='○'
     tui_release_color="$C_WARN"
     tui_release_text='待创建'
@@ -1393,7 +1511,7 @@ push_tag() {
   if ((tui_enabled)); then
     tui_tag_mark='✓'
     tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已创建并推送'
+    tui_tag_text='已推送'
     tui_release_mark='○'
     tui_release_color="$C_WARN"
     tui_release_text='待创建'
@@ -1442,6 +1560,9 @@ generate_changelog() {
     tui_log_mark='○'
     tui_log_color="$C_WARN"
     tui_log_text='待提交'
+    tui_commit_mark='○'
+    tui_commit_color="$C_WARN"
+    tui_commit_text='待提交'
     tui_render
   fi
   success "已创建: $notes_rel"
@@ -1495,6 +1616,9 @@ commit_changelog() {
     tui_log_mark='✓'
     tui_log_color="$C_SUCCESS"
     tui_log_text='已提交'
+    tui_commit_mark='✓'
+    tui_commit_color="$C_SUCCESS"
+    tui_commit_text='已提交'
     tui_render
   fi
   success "已提交 changelog: $notes_rel"
@@ -1614,7 +1738,7 @@ while :; do
   fi
 
   if branch_push_pending; then
-    ui_step 'Branch' "推送 $branch 上未推送的提交"
+    ui_step 'Push' "推送 $branch 上未推送的提交"
     confirm "推送分支 $branch" Y ||
       decline_missing "分支 $branch 的推送"
 
@@ -1643,6 +1767,8 @@ while :; do
   break
 done
 
+tui_auto_running=0
+tui_current_step='发布完成'
 render_status_overview
 if ((tui_enabled)); then
   success "Release $target_tag 完成 · 用时 $((SECONDS - START_TIME))s"

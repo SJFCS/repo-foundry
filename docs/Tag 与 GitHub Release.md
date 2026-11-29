@@ -24,37 +24,41 @@
 │  SJFCS/repo_template · main · HEAD 3a98a78                    │
 │  Version v2.2.0                                               │
 │                                                               │
-│  ✓ Tag        已创建并推送                                    │
-│  ○ Changelog  待生成                                          │
-│  ○ Branch     1 个提交待推送                                  │
-│  ○ Release    待创建                                          │
+│  1  ✓ Tag        v2.2.0 @ 3a98a78                    已推送   │
+│  2  ○ Changelog  CHANGELOG/CHANGELOG-2.2.0.md        待生成   │
+│  3  ○ Commit     chore(version): bump to v2.2.0      待提交   │
+│  4  ○ Push       main → origin/main                  待推送   │
+│  5  ○ Release    GitHub Release v2.2.0               待创建   │
 ╰───────────────────────────────────────────────────────────────╯
 
-▶ 当前步骤：生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
+⠋ 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
 ┌─ 执行日志 ────────────────────────────────────────────────────┐
 │  ▶ Changelog · 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md  │
-│  GitHub Release 尚未创建。                                    │
-│  $ git push origin v2.2.0                                     │
-│  ✓ 已推送 Tag: v2.2.0                                         │
+│  INFO  git_cliff > Using configuration from: cliff.toml        │
+│  $ git cliff --config cliff.toml --latest --prepend ...       │
+│  ✓ 已创建: CHANGELOG/CHANGELOG-2.2.0.md                       │
 └───────────────────────────────────────────────────────────────┘
-[Enter] 执行   [a] 全部执行   [n] 暂停   [q] 退出
+[y] 执行   [Enter] 跳过   [a] 全部执行   [n] 暂停   [q] 退出
 ```
 
-状态卡会随执行实时更新。脚本自身消息使用青色、绿色、黄色和红色；外部命令输出
-使用暗色，命令本身带有 `$` 前缀，便于区分日志来源。终端尺寸变化后下次重绘会
-重新读取行列数。保存 `n` 或按 `Ctrl-C` 会恢复终端并退出，下次运行继续检测缺失项；
-`q` 直接退出本次流程。
+版本确认后，清单会显示具体 Tag、changelog 文件名、提交信息、推送目标和 Release
+名称；状态随执行实时更新。脚本自身消息使用粗体、绿色、黄色和红色；外部命令输出
+使用暗色，命令本身带有 `$` 前缀，便于区分日志来源。日志中的 ANSI 颜色和光标控制
+码会被清除，不会再污染边框。终端尺寸变化后下次重绘会重新读取行列数。
 
-交互模式会检查当前版本对应的三项状态：
+交互模式会检查并展示五个步骤：
 
 1. annotated Tag 是否存在并已推送；
-2. `CHANGELOG/CHANGELOG-<版本>.md` 是否已提交并推送；
-3. 对应的 GitHub Release 是否存在。
+2. `CHANGELOG/CHANGELOG-<版本>.md` 是否已生成；
+3. `chore(version): bump to <版本>` 是否已提交；
+4. 当前分支是否已推送到远端；
+5. 对应的 GitHub Release 是否存在。
 
 如果最新版本还有缺失项，脚本会优先补全当前版本，而不是继续推断下一个版本。
-每发现一个缺失项就询问一次；回答 `y` 后立即执行并重新检查，直到三项都完成。
-回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项；回答 `a` 会执行当前及
-后续全部步骤。
+每发现一个缺失项就询问一次；回答 `y` 后执行当前步骤并重新检查，适合逐项确认。
+回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项；回答 `a` 后会进入
+“全部执行中”状态，持续显示转圈和当前步骤，直到所有缺失项都成功完成。
+按 `Ctrl-C` 或 `n` 都会恢复终端并退出，下次运行继续检测缺失项；`q` 直接退出。
 
 候选版本由
 `git cliff --bumped-version --use-branch-tags` 根据 Conventional Commits
