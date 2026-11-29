@@ -15,8 +15,12 @@ git-cliff 只能通过 GitHub API 拿到远端已有 commit 的作者账号；�
 # BSD cat 没有 -l，`| cat -l md` 会把 md 当文件名，导致管道输出为空。
 GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
 
+export CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)"
+
+CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" cz
+
 czg \
---api-key="你的DeepSeek_API_Key" \
+--api-key="$BEANCOUNT_AI_API_KEY" \
 --api-endpoint="https://api.deepseek.com" \
 --api-model="deepseek-chat"
 
