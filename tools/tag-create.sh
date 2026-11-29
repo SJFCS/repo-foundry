@@ -96,6 +96,26 @@ if [[ -t 2 && -z "${NO_COLOR+x}" ]]; then
   C_DIM=$'\033[2m'
 fi
 
+repository_label() {
+  local url
+
+  url=$(git remote get-url origin 2>/dev/null || true)
+  if [[ -z "$url" ]]; then
+    basename "$ROOT_DIR"
+    return
+  fi
+
+  url="${url%.git}"
+  url="${url%/}"
+  case "$url" in
+    *://*) url="${url#*://}"; url="${url#*/}" ;;
+    *:*) url="${url#*:}" ;;
+    *) url=$(basename "$url") ;;
+  esac
+
+  printf '%s\n' "${url:-local}"
+}
+
 tui_repeat() {
   local char="$1" count="$2" output="" index
 
@@ -381,7 +401,7 @@ tui_init() {
   tui_enabled=1
   tui_log_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-tui.XXXXXX")
   tmp_files+=("$tui_log_file")
-  tui_repo_line="${branch:-detached HEAD} · HEAD $commit"
+  tui_repo_line="$(repository_label) · ${branch:-detached HEAD} · HEAD $commit"
 
   tui_saved_stty=$(stty -g <&2 2>/dev/null || true)
   tui_tty_initialized=1
@@ -1017,26 +1037,6 @@ release_complete() {
 
   release_status "$tag" || return 1
   return 0
-}
-
-repository_label() {
-  local url
-
-  url=$(git remote get-url origin 2>/dev/null || true)
-  if [[ -z "$url" ]]; then
-    basename "$ROOT_DIR"
-    return
-  fi
-
-  url="${url%.git}"
-  url="${url%/}"
-  case "$url" in
-    *://*) url="${url#*://}"; url="${url#*/}" ;;
-    *:*) url="${url#*:}" ;;
-    *) url=$(basename "$url") ;;
-  esac
-
-  printf '%s\n' "${url:-local}"
 }
 
 status_line() {
