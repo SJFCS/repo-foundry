@@ -9,6 +9,25 @@ czg \
 
 czg break - 启动重大变更模式，在头部添加 ! 标识
 
+# 提交规则在 commit-prompt.config.js：
+# files 匹配暂存路径，mode=all|any，! 前缀表示排除；
+# type/scope 自动填入并跳过对应问题；markBreaking=false 自动选 No；
+# skip 可跳过 body、markBreaking、breaking、footerPrefix、footer、confirmCommit。
+# 例：暂存区只有 docs/、CHANGELOG/、*.md 时自动 docs，并跳过 scope/破坏性变更。
+# commit_scopes 等价于 koji 的 [[commit_scopes]]：
+# patterns 同时尝试 regex/glob；content 匹配暂存内容；match 可写自定义函数。
+# 恰好一个 scope 命中时自动填入；多个命中时只把命中的 scope 作为候选。
+# scopeMode=candidates|first|join 控制多个命中时的行为。
+# 手动覆盖：
+#   CZG_RULE=docs git commit
+#   CZG_TYPE=docs CZG_SCOPE=api CZG_SKIP=markBreaking,body git commit
+#   CZG_MARK_BREAKING=1 git commit
+#   CZG_NO_RULES=1 git commit
+#   CZG_NO_SCOPES=1 git commit
+#   CZG_SCOPE_MODE=first git commit
+# 查看当前暂存区命中哪条规则：
+#   node -e "console.log(require('./tool/commit-prompt-rules.js').resolvePromptConfig(require('./commit-prompt.config.js')))"
+
 brew install gibo
 brew install lefthook
 brew install git-cliff

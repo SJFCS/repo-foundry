@@ -8,14 +8,9 @@ prepare-commit-msg:
         if [ "{2}" = "message" ]; then
           exit 0
         fi
-        # 只改文档（docs/、CHANGELOG/、*.md）时自动使用 docs 类型，
-        # 并跳过 type、scope 和破坏性变更选择。
-        # 手动执行：CZG_DOCS_ONLY=1 git commit
-        # 只跳过 scope：CZG_SKIP_SCOPE=1 git commit
-        staged="$(git diff --cached --name-only)"
-        if [ -n "$staged" ] && ! printf '%s\n' "$staged" | grep -qvE '^(docs/|CHANGELOG/|.*\.md$)'; then
-          export CZG_DOCS_ONLY=1
-        fi
+        # 路径规则在 commit-prompt.config.js，按暂存文件自动填充或跳过问题。
+        # 强制使用某条规则：CZG_RULE=docs git commit
+        # 关闭路径规则：CZG_NO_RULES=1 git commit
         czg  --hook {1} < /dev/tty
       # 使用了 git commit -m 时直接跳过 czg
       # 配置 git config --local core.editor cat 跳过编辑器,只针对当前这一个 Git 仓库生效
