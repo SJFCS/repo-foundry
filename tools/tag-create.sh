@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 1.3.0
+# 版本: 1.3.1
 # 日期: 2026-11-30
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
@@ -10,6 +10,7 @@
 #
 # 说明:
 #   未传版本时，使用 git-cliff 根据 Conventional Commits 推断下一个版本并预填（带 v 前缀）。
+#   当前 HEAD 已与最新版本一致，或推断结果与当前版本相同时，直接退出，不创建 Tag。
 #   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
 #   仅允许在工作区干净时创建 Tag。
 #   交互式确认按阶段执行，确认一项执行一项：
@@ -116,14 +117,14 @@ commit=$(git rev-parse --short HEAD)
 # 获取当前版本
 # ---------------------------------------------------------------------------
 
-latest_version() {
+latest_release_ref() {
   local tag version
 
   while IFS= read -r tag; do
     version="${tag#v}"
 
     if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-      printf '%s\n' "$version"
+      printf '%s\n' "$tag"
       return 0
     fi
   done < <(
@@ -133,13 +134,19 @@ latest_version() {
   return 1
 }
 
-current_version=$(latest_version) || current_version=""
+current_ref=$(latest_release_ref) || current_ref=""
+current_version="${current_ref#v}"
 
 # 显示统一使用 v 前缀
-if [[ -n "$current_version" ]]; then
+if [[ -n "$current_ref" ]]; then
   current_tag="v$current_version"
 else
   current_tag="无"
+fi
+
+commits_since_current=0
+if [[ -n "$current_ref" ]]; then
+  commits_since_current=$(git rev-list --count "$current_ref..HEAD")
 fi
 
 # ---------------------------------------------------------------------------
@@ -147,16 +154,23 @@ fi
 # ---------------------------------------------------------------------------
 
 next_version_from_cliff() {
-  local config="$ROOT_DIR/cliff.toml" output bumped
+  local config="$ROOT_DIR/cliff.toml" output bumped err_file
 
   require_command git-cliff || die '缺少 git-cliff，无法推断下一个版本。'
   [[ -f "$config" ]] || die "找不到 cliff.toml 配置: $config"
 
-  output=$(git cliff \
+  err_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-cliff.XXXXXX")
+
+  if ! output=$(git cliff \
     --config "$config" \
     --bumped-version \
-    --use-branch-tags) ||
+    --use-branch-tags 2>"$err_file"); then
+    cat "$err_file" >&2
+    rm -f "$err_file"
     die 'git-cliff 推断下一个版本失败。'
+  fi
+
+  rm -f "$err_file"
 
   bumped="${output##*$'\n'}"
   bumped="${bumped%$'\r'}"
@@ -177,7 +191,19 @@ version="${1:-}"
 
 if [[ -z "$version" ]]; then
   printf '当前版本: %s\n' "$current_tag" >&2
+
+  if [[ -n "$current_ref" && "$commits_since_current" == "0" ]]; then
+    printf '当前 HEAD 已与 %s 一致，没有新提交，无需创建新版本。\n' "$current_tag" >&2
+    exit 0
+  fi
+
   suggested_tag="v$(next_version_from_cliff)"
+  suggested_version="${suggested_tag#v}"
+
+  if [[ -n "$current_version" && "$suggested_version" == "$current_version" ]]; then
+    printf '没有可发布的新提交，当前版本仍是 %s。\n' "$current_tag" >&2
+    exit 0
+  fi
 
   if [[ -t 0 ]]; then
     if ((BASH_VERSINFO[0] >= 4)); then
@@ -207,6 +233,10 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
 fi
 
 tag="v$version"
+
+if [[ -n "$current_version" && "$version" == "$current_version" ]]; then
+  die "版本与当前版本一致: $tag；没有新的可发布版本。"
+fi
 
 # Git 引用格式检查
 git check-ref-format "refs/tags/$tag" >/dev/null ||
