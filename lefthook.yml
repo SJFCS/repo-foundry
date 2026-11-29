@@ -13,7 +13,8 @@ prepare-commit-msg:
         jq '."global_config_byServer"."https://api.bitwarden.com"."featureStates"."biometrics-sdk-ipc" = true' "$FILE" > "$FILE.tmp" && mv "$FILE.tmp" "$FILE"
         # 运行 czg
         export CZ_OPENAI_API_KEY=$(bw get item "deepseek-key" |jq -r '.fields[] | select(.name == "key") | .value')
-        node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
+        # node "tools/czg-ai-better.js" --hook "{1}" < /dev/tty
+        czg --hook "{1}" < /dev/tty
       # 关闭路径规则：CZG_NO_RULES=1 git commit
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit
