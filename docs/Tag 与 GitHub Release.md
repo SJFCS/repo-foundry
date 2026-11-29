@@ -14,29 +14,43 @@
 
 ```
 
-脚本会先显示当前版本；如果当前版本之后还有提交，则调用
+脚本会先显示当前版本，并在交互模式下检查该版本对应的三项状态：
+
+1. annotated Tag 是否存在并已推送；
+2. `CHANGELOG/CHANGELOG-<版本>.md` 是否已提交并推送；
+3. 对应的 GitHub Release 是否存在。
+
+如果最新版本还有缺失项，脚本会优先补全当前版本，而不是继续推断下一个版本。
+每发现一个缺失项就询问一次 `y/n`；回答 `y` 后立即执行并重新检查，直到三项都完成。
+回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项。
+
+如果当前版本已经完整且之后还有提交，脚本会调用
 `git cliff --bumped-version --use-branch-tags` 根据 Conventional Commits
 推断下一个版本，预填在 `版本:` 输入行中。调用 `git-cliff` 时会优先复用已有的
 `GITHUB_TOKEN`，否则通过 `gh auth token` 获取：
 
 ```text
-当前版本: 0.3.1
-版本: 0.4.0
+当前版本: v0.3.1
+创建版本 (vX.Y.Z): v0.4.0
 ```
 
 - 直接回车使用预填的推荐版本；
 - 也可以输入其他版本，例如 `v1.14.0`；
 - 支持 `vX.Y.Z` 和 `X.Y.Z`，也支持预发布版本和构建元数据。
 - 版本号必须是三段式语义化版本；例如 `1.14` 需要写成 `1.14.0`。
-- 如果当前版本已指向 `HEAD`，或 `git-cliff` 推断结果与当前版本相同，脚本会直接
-  提示没有新的可发布提交并退出，不进入版本输入和后续确认。
-- 显式传入与当前版本相同的版本会报错，避免对已存在的版本重复发布。
+- 如果当前版本已完整指向 `HEAD`，或 `git-cliff` 推断结果与当前版本相同，脚本会
+  直接提示没有新的可发布提交并退出。
+- 显式传入已有版本时，脚本会检查并补全该版本缺失的 Tag、changelog 或 Release。
 
-交互式确认按阶段执行，回答一项就立即执行对应阶段，执行完成后再询问下一项：
+首次创建新版本时，确认顺序为：
 
 1. 确认创建并推送 annotated tag，默认 `N`；
 2. 询问是否生成 `CHANGELOG/CHANGELOG-<版本>.md`，提交并推送，默认 `Y`；
 3. 询问是否创建 GitHub Release，默认 `Y`。
+
+某一步失败或按 `Ctrl-C` 中断后，直接再次运行脚本即可。脚本会根据实际状态跳过
+已经完成的步骤，只询问仍缺失的 Tag、changelog 或 Release。若只中断在 changelog
+生成之后、提交之前，脚本也允许恢复这个唯一的未提交 changelog 文件。
 
 changelog 的提交直接使用 `git commit -m "chore(version): bump to <版本>"`；
 lefthook 在 `prepare-commit-msg` 收到 `message` 来源时直接跳过 czg。
@@ -46,7 +60,9 @@ tag 在运行脚本时指向当前 HEAD；changelog 随后单独提交并推送�
 `tools/tag-create.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
 需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
-如果同名文件已经存在，脚本会先询问是否覆盖，默认覆盖。
+脚本自身的提示、成功、警告和错误消息会分别使用青色、绿色、黄色和红色；
+`git`、`gh`、`git-cliff` 的命令输出保持原样。设置 `NO_COLOR` 或重定向 stderr
+时不会输出颜色。非交互环境只创建本地 Tag，不检查或补全后续步骤。
 
 ## 提交作者与 GitHub 账号
 
