@@ -16,7 +16,9 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # 例：暂存区只有 docs/、CHANGELOG/、*.md 时自动 docs，并跳过 scope/破坏性变更。
 # commit_scopes 等价于 koji 的 [[commit_scopes]]：
 # patterns 同时尝试 regex/glob；content 匹配暂存内容；match 可写自定义函数。
-# 恰好一个 scope 命中时自动填入；多个命中时只把命中的 scope 作为候选。
+# scope 可写 type；多个命中且 type 相同时自动填入 type 和合并后的 scope。
+# 多条规则分别命中部分暂存文件时，也会在 type 相同时合并并自动填入 scope。
+# 多条规则命中不同 type 时不做自动填充，回到手动选择。
 # scopeMode=candidates|first|join 控制多个命中时的行为。
 # 手动覆盖：
 #   CZG_RULE=docs git commit

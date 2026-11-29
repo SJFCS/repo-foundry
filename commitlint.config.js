@@ -181,11 +181,7 @@ const prompt = definePrompt({
     defaultBody: '',
     defaultIssues: selectedIssues,
     defaultType: promptConfig.type,
-    defaultScope:
-        promptConfig.scope ||
-        (promptConfig.scopeDefaults?.length
-            ? promptConfig.scopeDefaults
-            : ''),
+    defaultScope: promptConfig.scope,
     defaultSubject: '',
     formatMessageCB: formatMessage,
 })

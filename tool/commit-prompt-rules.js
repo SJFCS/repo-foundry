@@ -188,6 +188,10 @@ function matchesRule(rule, files) {
     return mode === 'any' ? files.some(matched) : files.every(matched)
 }
 
+function matchesRuleAny(rule, files) {
+    return matchesRule({ ...rule, mode: 'any' }, files)
+}
+
 function findRule(rules, files, forcedName, env) {
     if (forcedName) {
         const rule = rules.find((item) => item.name === forcedName)
@@ -199,6 +203,20 @@ function findRule(rules, files, forcedName, env) {
     if (env.CZG_NO_RULES === '1') return undefined
     if (files.length === 0) return undefined
     return rules.find((rule) => matchesRule(rule, files))
+}
+
+function detectRuleMatches(rules, files, env) {
+    if (env.CZG_NO_RULES === '1' || files.length === 0) return []
+
+    return rules
+        .filter((rule) => rule && matchesRuleAny(rule, files))
+        .map((rule) => ({
+            type: String(rule.type || '').trim(),
+            description: rule.description || '',
+            scopes: asArray(rule.scope)
+                .map((value) => String(value || '').trim())
+                .filter(Boolean),
+        }))
 }
 
 function detectScopeMatches(config, files, readFile, env) {
@@ -219,9 +237,16 @@ function detectScopeMatches(config, files, readFile, env) {
         matches.push({
             name: scope.name,
             description: scope.description || '',
+            type: String(scope.type || '').trim(),
         })
     }
     return matches
+}
+
+function sharedScopeType(matches) {
+    const types = matches.map(({ type }) => type)
+    if (types.length === 0 || types.some((type) => !type)) return ''
+    return new Set(types).size === 1 ? types[0] : ''
 }
 
 function createReadFile(options) {
@@ -276,30 +301,66 @@ function resolvePromptConfig(config = {}, options = {}) {
     }
 
     let scopeCandidates = []
-    let scopeDefaults = []
     if (!skip.has('scope')) {
-        const matches = detectScopeMatches(
-            config,
-            stagedFiles,
-            readFile,
-            env
-        )
         const scopeMode = String(
             env.CZG_SCOPE_MODE || config.scopeMode || 'candidates'
         ).toLowerCase()
-        if (matches.length === 1) {
-            scope = matches[0].name
-            skip.add('scope')
-        } else if (matches.length > 1) {
+        const ruleMatches = detectRuleMatches(rules, stagedFiles, env)
+        const ruleTypes = new Set(
+            ruleMatches.map(({ type }) => type).filter(Boolean)
+        )
+        const ruleScopeMatches = ruleMatches.flatMap(
+            ({ scopes, description, type }) =>
+                scopes.map((name) => ({ name, description, type }))
+        )
+        const ruleScopeType =
+            ruleTypes.size === 1 ? [...ruleTypes][0] : ''
+        const useRuleScopes =
+            Boolean(ruleScopeType) &&
+            ruleScopeMatches.length > 1 &&
+            ruleScopeMatches.every(({ type }) => type === ruleScopeType) &&
+            (!type || type === ruleScopeType)
+
+        if (useRuleScopes) {
+            if (!type) {
+                type = ruleScopeType
+                skip.add('type')
+            }
             if (scopeMode === 'first') {
-                scope = matches[0].name
-                skip.add('scope')
-            } else if (scopeMode === 'join') {
-                scope = matches.map(({ name }) => name).join(',')
+                scope = ruleScopeMatches[0].name
                 skip.add('scope')
             } else {
-                scopeCandidates = matches
-                scopeDefaults = matches.map(({ name }) => name)
+                scope = ruleScopeMatches.map(({ name }) => name).join(',')
+                skip.add('scope')
+            }
+        } else {
+            const matches = detectScopeMatches(
+                config,
+                stagedFiles,
+                readFile,
+                env
+            )
+            const scopeType = sharedScopeType(matches)
+            if (!type && scopeType) {
+                type = scopeType
+                skip.add('type')
+            }
+            if (matches.length === 1) {
+                scope = matches[0].name
+                skip.add('scope')
+            } else if (matches.length > 1) {
+                if (scopeMode === 'first') {
+                    scope = matches[0].name
+                    skip.add('scope')
+                } else if (scopeMode === 'join') {
+                    scope = matches.map(({ name }) => name).join(',')
+                    skip.add('scope')
+                } else if (scopeType) {
+                    scope = matches.map(({ name }) => name).join(',')
+                    skip.add('scope')
+                } else {
+                    scopeCandidates = matches
+                }
             }
         }
     }
@@ -312,7 +373,6 @@ function resolvePromptConfig(config = {}, options = {}) {
         type,
         scope,
         scopeCandidates,
-        scopeDefaults,
         markBreaking,
         skip: [...skip],
     }

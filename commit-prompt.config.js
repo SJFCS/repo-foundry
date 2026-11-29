@@ -13,7 +13,11 @@
 // - files: glob 包含；exclude/excludeFiles 排除
 // - content: { files, patterns } 对暂存内容做正则匹配
 // - match: ({ files, readFile }) => boolean 自定义判断
-// - 恰好一个 scope 命中时自动填入；多个命中时作为候选并默认全部勾选
+// - type: 可选，scope 所属的提交类型
+// - 恰好一个 scope 命中时自动填入；多个命中且 type 相同时自动填入 type
+//   和合并后的 scope（跳过 scope 提问），type 不同时只作为未勾选的候选
+// - 多条规则的部分文件命中时也会合并 scope；type 相同时同样自动填 type
+//   和合并后的 scope，命中多个 type 时回到手动选择
 // scopeMode: candidates（默认，提示候选）| first（取第一个）| join（逗号合并）
 //
 // 除路径规则外，也可以手动覆盖：
@@ -27,7 +31,7 @@ module.exports = {
     rules: [
         {
             name: 'docs',
-            files: ['docs/**', 'CHANGELOG/**', '**/*.md'],
+            files: ['docs/**', 'CHANGELOG/**', '**/*.md', "ai.sh.md"],
             mode: 'all',
             type: 'docs',
             markBreaking: false,
@@ -46,7 +50,7 @@ module.exports = {
         // 示例：tool/ 变更自动使用 chore(📦 packaging)
         {
             name: 'tooling',
-            files: ['tool/**', "commit-prompt.config.js"],
+            files: ['tool/**', "commit-prompt.config.js", "commit-prompt-rules.js"],
             mode: 'all',
             type: 'chore',
             scope: '📦 packaging',
@@ -58,15 +62,18 @@ module.exports = {
     commit_scopes: [
         {
             name: 'core',
+            type: 'feat',
             description: 'Changes to the core library',
             patterns: ['/crates/core/**/*.rs'],
         },
         {
             name: 'build',
+            type: 'chore',
             patterns: ['^/build\\.rs$', '^/justfile$'],
         },
         {
             name: 'test',
+            type: 'test',
             description: 'Test-only changes',
             patterns: ['/tests/**'],
             // koji 的 [commit_scopes.ast_grep] 可等价写成 content；
