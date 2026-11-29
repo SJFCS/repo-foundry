@@ -13,7 +13,7 @@
 // - files: glob 包含；exclude/excludeFiles 排除
 // - content: { files, patterns } 对暂存内容做正则匹配
 // - match: ({ files, readFile }) => boolean 自定义判断
-// - 恰好一个 scope 命中时自动填入；多个命中时只把它们作为候选
+// - 恰好一个 scope 命中时自动填入；多个命中时作为候选并默认全部勾选
 // scopeMode: candidates（默认，提示候选）| first（取第一个）| join（逗号合并）
 //
 // 除路径规则外，也可以手动覆盖：
@@ -34,25 +34,25 @@ module.exports = {
             skip: ['scope', 'breaking'],
         },
         // 示例：CI 变更自动使用 chore(🤖 ci)
-        // {
-        //     name: 'ci',
-        //     files: ['.github/**', 'lefthook.yml'],
-        //     mode: 'all',
-        //     type: 'chore',
-        //     scope: '🤖 ci',
-        //     markBreaking: false,
-        //     skip: ['breaking'],
-        // },
+        {
+            name: 'ci',
+            files: ['.github/**', 'lefthook.yml', "commitlint.config.js"],
+            mode: 'all',
+            type: 'chore',
+            scope: '🤖 ci',
+            markBreaking: false,
+            skip: ['breaking'],
+        },
         // 示例：tool/ 变更自动使用 chore(📦 packaging)
-        // {
-        //     name: 'tooling',
-        //     files: ['tool/**'],
-        //     mode: 'all',
-        //     type: 'chore',
-        //     scope: '📦 packaging',
-        //     markBreaking: false,
-        //     skip: ['breaking'],
-        // },
+        {
+            name: 'tooling',
+            files: ['tool/**', "commit-prompt.config.js"],
+            mode: 'all',
+            type: 'chore',
+            scope: '📦 packaging',
+            markBreaking: false,
+            skip: ['breaking'],
+        },
     ],
 
     commit_scopes: [

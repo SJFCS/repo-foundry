@@ -12,9 +12,9 @@ prepare-commit-msg:
         # 强制使用某条规则：CZG_RULE=docs git commit
         # 关闭路径规则：CZG_NO_RULES=1 git commit
         czg  --hook {1} < /dev/tty
-      # 使用了 git commit -m 时直接跳过 czg
-      # 配置 git config --local core.editor cat 跳过编辑器,只针对当前这一个 Git 仓库生效
+      # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit
+      # 使用了 git commit -m 时直接跳过 czg
 commit-msg:
   commands:
     commitlint:

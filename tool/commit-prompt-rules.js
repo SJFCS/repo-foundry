@@ -276,6 +276,7 @@ function resolvePromptConfig(config = {}, options = {}) {
     }
 
     let scopeCandidates = []
+    let scopeDefaults = []
     if (!skip.has('scope')) {
         const matches = detectScopeMatches(
             config,
@@ -298,6 +299,7 @@ function resolvePromptConfig(config = {}, options = {}) {
                 skip.add('scope')
             } else {
                 scopeCandidates = matches
+                scopeDefaults = matches.map(({ name }) => name)
             }
         }
     }
@@ -310,6 +312,7 @@ function resolvePromptConfig(config = {}, options = {}) {
         type,
         scope,
         scopeCandidates,
+        scopeDefaults,
         markBreaking,
         skip: [...skip],
     }

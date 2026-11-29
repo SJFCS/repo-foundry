@@ -69,6 +69,24 @@ const issuePrefixes = [
 const issuePrefixHint = issuePrefixes.map(({ value }) => value).join(' / ')
 const emojiByType = new Map(types.map(({ value, emoji }) => [value, emoji]))
 
+function subjectMessage(answers = {}) {
+    const type = promptConfig.type || answers.type
+    const scope = promptConfig.scope || answers.scope
+    const typeLabel = stripAnsi(type).trim()
+    const scopeLabel = (
+        Array.isArray(scope)
+            ? scope.map((value) => stripAnsi(value).trim())
+            : [stripAnsi(scope)]
+    )
+        .filter(Boolean)
+        .join(scopeEnumSeparator)
+
+    if (!typeLabel) return '简要描述本次变更（使用祈使句）：\n'
+
+    const header = `${typeLabel}${scopeLabel ? `(${scopeLabel})` : ''}`
+    return `${header}: 简要描述本次变更（使用祈使句）：\n`
+}
+
 function formatMessage({ defaultMessage, footer, type, scope, markBreaking }) {
     if (!defaultMessage) return defaultMessage
 
@@ -110,7 +128,7 @@ const prompt = definePrompt({
         type: '选择本次提交的变更类型：',
         scope: '选择本次变更的组件/范围（可选）：',
         customScope: '输入本次变更的组件/范围：',
-        subject: '简要描述本次变更（使用祈使句）：\n',
+        subject: subjectMessage,
         body: '补充详细的变更说明（可选），使用 "|" 换行：\n',
         markBreaking: '是否包含破坏性变更？（在 Commit Header 中添加 !，默认 N）',
         breaking: '请列出破坏性变更（可选），使用 "|" 换行：\n',
@@ -163,7 +181,11 @@ const prompt = definePrompt({
     defaultBody: '',
     defaultIssues: selectedIssues,
     defaultType: promptConfig.type,
-    defaultScope: promptConfig.scope,
+    defaultScope:
+        promptConfig.scope ||
+        (promptConfig.scopeDefaults?.length
+            ? promptConfig.scopeDefaults
+            : ''),
     defaultSubject: '',
     formatMessageCB: formatMessage,
 })
