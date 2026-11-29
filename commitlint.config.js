@@ -490,6 +490,7 @@ function createInitialPromptState({ rule, config, env }) {
     const scope = Array.isArray(rawScope)
         ? rawScope.join(',')
         : String(rawScope || '').trim()
+    const body = String(env.CZG_BODY || config.defaultBody || '').trim()
     const defaultSubject = String(
         env.CZG_SUBJECT || rule.defaultSubject || config.defaultSubject || ''
     ).trim()
@@ -524,6 +525,7 @@ function createInitialPromptState({ rule, config, env }) {
     return {
         type,
         scope,
+        body,
         defaultSubject,
         markBreaking,
         skip,
@@ -727,6 +729,7 @@ function resolvePromptConfig(config = {}, options = {}) {
         rule: rule.name || '',
         type: state.type,
         scope: state.scope,
+        body: state.body,
         defaultSubject: state.defaultSubject,
         scopeCandidates: state.scopeCandidates,
         markBreaking: state.markBreaking,
@@ -829,6 +832,7 @@ function formatMessage({
 }) {
     // subject 被跳过时，使用 AI 或规则预置的摘要。
     const resolvedSubject = subject || promptConfig.defaultSubject
+    const resolvedBody = body || promptConfig.body
     if (!defaultMessage || !resolvedSubject) return defaultMessage
 
     const resolvedType = promptConfig.type || stripAnsi(type).trim()
@@ -846,10 +850,64 @@ function formatMessage({
     return composeCommitMessage({
         header,
         subject: resolvedSubject,
-        body,
+        body: resolvedBody,
         breaking,
         footer: normalizeIssueFooter(footer),
     })
+}
+
+/**
+ * AI 提示词配置。
+ * 在 commitlint.config.js 中修改，避免把提示词散落在包装脚本里。
+ */
+function buildAiQuestion({
+    types = [],
+    scopes = [],
+    scopeOverrides = {},
+    defaultType = '',
+    defaultScope = '',
+    maxSubjectLength = 65,
+    diff = '',
+    bilingual = false,
+} = {}) {
+    const typeList = types.length ? types.join(', ') : '(none)'
+    const scopeList = scopes.length ? scopes.join(', ') : '(none)'
+    const overrideLines = Object.entries(scopeOverrides)
+        .map(([type, values]) => {
+            const list = (Array.isArray(values) ? values : [values])
+                .map((value) =>
+                    value && typeof value === 'object'
+                        ? value.value || value.name
+                        : value
+                )
+                .filter(Boolean)
+            return list.length ? `  - ${type}: ${list.join(', ')}` : ''
+        })
+        .filter(Boolean)
+        .join('\n')
+    const languageInstruction = bilingual
+        ? [
+              'Use Chinese + English for both subject and body.',
+              'Subject format: "中文标题 / English title".',
+              'Body format: "中文说明：..." followed by "\\n\\nEnglish: ...".',
+          ].join('\n')
+        : 'Use Chinese for subject and body.'
+
+    return `Analyze the following Git diff and produce one commit message.
+Available types: ${typeList}
+Available scopes: ${scopeList}
+Current rule-selected type: ${defaultType || '(none)'}
+Current rule-selected scope: ${defaultScope || '(none)'}
+${overrideLines ? `Type-specific scopes:\n${overrideLines}\n` : ''}
+Return only one JSON object, without Markdown fences:
+{"type":"<one available type>","scope":"<one available scope or empty string>","subject":"<concise imperative subject, no type/scope prefix, at most ${maxSubjectLength} characters>","body":"<detailed explanation; do not repeat the subject>"}
+
+${languageInstruction}
+
+Git diff:
+\`\`\`diff
+${diff}
+\`\`\``
 }
 
 /**
@@ -904,6 +962,7 @@ const prompt = definePrompt({
     // AI 摘要由 tools/czg-ai.js 生成，再以普通模式启动 czg。
     useAI: false,
     aiNumber: 1,
+    aiQuestionCB: buildAiQuestion,
     themeColorCode: '',
     scopes: scopePromptOptions.scopes,
     scopeOverrides: scopePromptOptions.scopeOverrides,
@@ -938,7 +997,7 @@ const prompt = definePrompt({
     maxHeaderLength: Infinity,
     maxSubjectLength: Infinity,
     minSubjectLength: 0,
-    defaultBody: '',
+    defaultBody: promptConfig.body,
     defaultIssues: selectedIssues,
     defaultType: promptConfig.type,
     defaultScope: promptConfig.scope,

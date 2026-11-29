@@ -34,6 +34,13 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # 这里改为先由包装脚本生成 AI 摘要，再用普通模式启动 czg：
 #   CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" tools/czg-ai.sh
 # `git commit` 经 lefthook 已自动调用该脚本。
+# AI 提示词在 commitlint.config.js 的 buildAiQuestion（prompt.aiQuestionCB）。
+# AI 返回 type/scope/subject/body；合法 type/scope 会传给 czg 自动选中。
+# type 默认规则优先，只有规则没有 type 时采用 AI；非法值自动回退：
+#   CZG_AI_TYPE_PRIORITY=ai git commit   # AI type 优先
+#   CZG_AI_SCOPE_PRIORITY=ai git commit  # AI scope 优先
+# 生成中英双语 subject/body：
+#   CZG_AI_BILINGUAL=1 git commit
 # 想手动重选 type：CZG_AI_MANUAL_TYPE=1 git commit
 # 想保留 body/footer 等完整问题：CZG_AI_FAST=0 git commit
 # 不热补丁 czg，确认菜单只保留原生 Y/n/e/h；
@@ -55,6 +62,7 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # scopeMode=candidates|first|join 控制多个命中时的行为。
 # 手动覆盖：
 #   CZG_TYPE=docs CZG_SCOPE=api git commit
+#   CZG_SUBJECT="更新文档" CZG_BODY="补充详细说明" git commit
 #   CZG_MARK_BREAKING=1 git commit
 #   CZG_NO_RULES=1 git commit
 #   CZG_NO_SCOPES=1 git commit
