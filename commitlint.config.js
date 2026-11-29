@@ -86,7 +86,7 @@ const pathRuleConfig = {
             name: 'feat',
             files: ['commitlint.config.js'],
             mode: 'all',
-            type: 'feat',
+            type: 'fix',
         },
         {
             // 脚本和工具变更使用 chore(📦 packaging)。
@@ -792,7 +792,7 @@ const prompt = definePrompt({
         markBreaking: '是否包含破坏性变更？（在 Commit Header 中添加 !，默认 N）',
         breaking: '请列出破坏性变更（可选），使用 "|" 换行：\n',
         footerPrefixesSelect: `选择关联的 ISSUE 前缀（可选，比如：${issuePrefixHint}）：`,
-        customFooterPrefix: '输入 ISSUE 前缀：',
+        customFooterPrefix: '输入 ISSUE 前缀（如 closes 、 refs ）：',
         footer: '关联的 ISSUE（可选，格式如 closes #31支持多个, refs #34；留空跳过）：\n',
         generatingByAI: '正在通过 AI 生成提交描述...',
         generatedSelectByAI: '选择 AI 生成的提交描述：',
