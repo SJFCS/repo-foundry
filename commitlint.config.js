@@ -46,7 +46,8 @@ const prompt = definePrompt({
         customScope: '输入本次变更的组件/范围：',
         subject: '简要描述本次变更（使用祈使句）：\n',
         body: '补充详细的变更说明（可选），使用 "|" 换行：\n',
-        breaking: '列出破坏性变更（可选），使用 "|" 换行：\n',
+        markBreaking: '是否包含破坏性变更？（在 Commit Header 中添加 !，默认 N）',
+        breaking: '请列出破坏性变更（可选），使用 "|" 换行：\n',
         footerPrefixesSelect: `选择关联的 ISSUE 前缀（可选，比如：${issuePrefixHint}）：`,
         customFooterPrefix: '输入 ISSUE 前缀：',
         footer: '关联的 ISSUE 编号，可填写多个，例如：#31, #34：\n',
@@ -62,7 +63,7 @@ const prompt = definePrompt({
     themeColorCode: '',
     scopes: ["api", "ui", "utils"],
     scopeOverrides: {
-        chore: ["packaging", "ci", "logging", "deps", "version"],
+        chore: ["📦 packaging", "🤖 ci", "📝 logging", "📦 deps", "🔖 version"],
         test: ["e2eTest", "unitTest"],
         // feat、fix 等未在此定义的 type，仍使用上面的通用 scopes
     },
@@ -74,8 +75,11 @@ const prompt = definePrompt({
     customScopesAlias: '自定义',
     emptyScopesAlias: '跳过',
     upperCaseSubject: null,
-    markBreakingChangeMode: false,
-    allowBreakingChanges: ['feat', 'fix'],
+    markBreakingChangeMode: true,
+    // 不再根据 commit type 强制显示描述问题
+    allowBreakingChanges: [],
+    // allowBreakingChanges: ['feat', 'fix'],
+    // allowMarkBreaking: ['feat', 'fix'], // https://github.com/Zhengqbbb/cz-git/issues/269
     breaklineNumber: 100,
     breaklineChar: '|',
     skipQuestions: selectedIssues ? ['footerPrefix'] : [],

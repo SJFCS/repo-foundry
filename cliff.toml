@@ -137,24 +137,17 @@ link_parsers = [
 # Optionally sets the commit's scope and can decide to exclude commits from further processing.
 # 保持和 commitlint.config.js 统一
 commit_parsers = [
-    { message = "^feat", group = "Features" },
-    { message = "^fix", group = "Bug Fixes" },
-    { message = "^doc", group = "Documentation" },
-    { message = "^perf", group = "Performance" },
-    { message = "^refactor", group = "Refactoring" },
-    { message = "^style", group = "Style" },
-    { message = "^revert", group = "Revert" },
-    { message = "^test", group = "Tests" },
+    { message = "^feat", group = "✨ Features" },
+    { message = "^fix", group = "🐛 Bug Fixes" },
+    { message = "^doc", group = "📝 Documentation" },
+    { message = "^perf", group = "⚡️ Performance" },
+    { message = "^refactor", group = "💡 Refactoring" },
+    { message = "^style", group = "💄 Style" },
+    { message = "^revert", group = "⏪ Revert" },
+    { message = "^test", group = "✅ Tests" },
     { message = "^chore\\(version\\):", skip = true },
-    { message = "^chore", group = "Miscellaneous Chores" },
-    { body = "(?i)security", group = "Security" },
-{ message = "^chore\\(packaging\\)", group = "📦 打包" },
-{ message = "^chore\\(ci\\)", group = "🤖 CI" },
-{ message = "^chore\\(logging\\)", group = "📝 日志" },
-{ message = "^chore\\(release\\)", skip = true },
-{ message = "^chore", group = "🔧 杂项" },    
-{ message = "initial commit", group = "🚀 初始化" },
-
+    { message = "^chore", group = "🔧 Miscellaneous Chores" },
+    { body = "(?i)security", group = "🚨 Security" },
 ]
 # Exclude commits that are not matched by any commit parser.
 # 是否过滤掉没有匹配任何 commit_parsers 规则的提交。
