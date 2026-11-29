@@ -8,9 +8,9 @@ prepare-commit-msg:
         if [ "{2}" = "message" ]; then
           exit 0
         fi
-        # 路径规则在 commitlint.config.js 第 1 区，按暂存文件自动填充或跳过问题。
-        # 关闭路径规则：CZG_NO_RULES=1 git commit
-        czg  --hook {1} < /dev/tty
+        bash tools/czg-ai.sh --hook {1} < /dev/tty
+
+      # 关闭路径规则：CZG_NO_RULES=1 git commit
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit
       # 使用了 git commit -m 时直接跳过 czg

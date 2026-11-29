@@ -879,7 +879,7 @@ const prompt = definePrompt({
     types,
     useEmoji,
     emojiAlign: 'center',
-    useAI: false,
+    useAI: true,
     aiNumber: 1,
     themeColorCode: '',
     scopes: scopePromptOptions.scopes,
