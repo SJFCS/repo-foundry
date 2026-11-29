@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 1.1.0
+# 版本: 1.2.0
 # 日期: 2026-11-30
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
@@ -13,9 +13,12 @@
 #   没有任何 Tag 时推荐 v0.0.1。
 #   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
 #   仅允许在工作区干净时创建 Tag。
-#   创建 annotated tag 前，可选：
-#     - 生成并提交 CHANGELOG/CHANGELOG-<版本>.md
-#     - 创建 GitHub Release 页面（会推送当前分支和 tag）
+#   交互式确认按阶段执行，确认一项执行一项：
+#     1. 确认创建 Tag（默认 N）
+#     2. 是否生成并提交 CHANGELOG/CHANGELOG-<版本>.md（默认 Y，确认后立即执行）
+#     3. 创建 annotated tag
+#     4. 是否发布 GitHub Release（默认 Y，确认后立即执行）
+#   changelog 提交直接使用 git commit -m；lefthook 检测到 message 来源时会跳过 czg。
 #   Tag 在 changelog 提交之后创建，确保 tag 指向包含 changelog 的提交。
 #   非交互环境（stdin 不是终端）下只创建 Tag，不提交 changelog、不推送、不发布。
 #
@@ -59,9 +62,13 @@ require_command() {
 }
 
 confirm() {
-  local prompt="$1" answer=""
+  local prompt="$1" default="${2:-N}" answer=""
 
-  printf '%s [y/N] ' "$prompt" >&2
+  if [[ "$default" == "Y" ]]; then
+    printf '%s [Y/n] ' "$prompt" >&2
+  else
+    printf '%s [y/N] ' "$prompt" >&2
+  fi
 
   if ! IFS= read -r answer; then
     printf '\n' >&2
@@ -70,6 +77,7 @@ confirm() {
 
   case "$answer" in
     y|Y) return 0 ;;
+    "") [[ "$default" == "Y" ]] && return 0 || return 1 ;;
     *) return 1 ;;
   esac
 }
@@ -208,7 +216,7 @@ if git show-ref --verify --quiet "refs/tags/$version"; then
 fi
 
 # ---------------------------------------------------------------------------
-# 交互式选项
+# 交互式确认（每个问题确认后立即执行对应阶段）
 # ---------------------------------------------------------------------------
 
 interactive=0
@@ -229,33 +237,17 @@ if ((interactive)); then
     echo '已取消。'
     exit 0
   }
+fi
 
-  if confirm "生成 changelog（CHANGELOG/CHANGELOG-$version.md）并提交"; then
+# ---------------------------------------------------------------------------
+# 阶段一：生成并提交 changelog（必须在打 tag 之前）
+# ---------------------------------------------------------------------------
+
+if ((interactive)); then
+  if confirm "生成 changelog（CHANGELOG/CHANGELOG-$version.md）并提交" Y; then
     want_changelog=1
   fi
-
-  if confirm '是否发布 GitHub Release 页面（会推送当前分支和 tag）'; then
-    want_release=1
-  fi
 fi
-
-# ---------------------------------------------------------------------------
-# 发布前检查（在任何写操作之前完成）
-# ---------------------------------------------------------------------------
-
-if ((want_release)); then
-  require_command gh || die '缺少 gh，无法发布 GitHub Release。'
-  [[ -n "$branch" ]] ||
-    die '当前处于 detached HEAD，无法确定要发布的分支。'
-  gh auth status >/dev/null 2>&1 ||
-    die 'gh 尚未登录，请先执行 gh auth login。'
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法发布 GitHub Release。'
-fi
-
-# ---------------------------------------------------------------------------
-# 生成并提交 changelog（必须在打 tag 之前）
-# ---------------------------------------------------------------------------
 
 notes_rel=""
 notes_file=""
@@ -270,7 +262,7 @@ if ((want_changelog)); then
   notes_file="$ROOT_DIR/$notes_rel"
 
   if [[ -e "$notes_file" ]]; then
-    confirm "changelog 文件已存在: ${notes_rel}，是否覆盖" ||
+    confirm "changelog 文件已存在: ${notes_rel}，是否覆盖" Y ||
       die '未覆盖 changelog 文件，已取消。'
   fi
 
@@ -308,7 +300,7 @@ if ((want_changelog)); then
 fi
 
 # ---------------------------------------------------------------------------
-# 创建 Annotated Tag（指向包含 changelog 的最新提交）
+# 阶段二：创建 Annotated Tag（指向包含 changelog 的最新提交）
 # ---------------------------------------------------------------------------
 
 if ! git tag -a "$tag" -m "Release $tag"; then
@@ -325,10 +317,24 @@ if ((!interactive)); then
 fi
 
 # ---------------------------------------------------------------------------
-# 推送与 GitHub Release
+# 阶段三：推送与 GitHub Release
 # ---------------------------------------------------------------------------
 
+if ((interactive)); then
+  if confirm '发布 GitHub Release 页面（会推送当前分支和 tag）' Y; then
+    want_release=1
+  fi
+fi
+
 if ((want_release)); then
+  require_command gh || die '缺少 gh，无法发布 GitHub Release。'
+  [[ -n "$branch" ]] ||
+    die '当前处于 detached HEAD，无法确定要发布的分支。'
+  gh auth status >/dev/null 2>&1 ||
+    die 'gh 尚未登录，请先执行 gh auth login。'
+  git remote get-url origin >/dev/null 2>&1 ||
+    die '未配置 origin remote，无法发布 GitHub Release。'
+
   printf '推送分支 %s 和 tag %s...\n' "$branch" "$tag" >&2
   if ! git push --atomic origin "$branch" "$tag"; then
     printf '推送失败：分支和 tag 未确认推送。\n' >&2

@@ -26,13 +26,20 @@
 - 支持 `vX.Y.Z` 和 `X.Y.Z`，也支持预发布版本和构建元数据。
 - 版本号必须是三段式语义化版本；例如 `1.14` 需要写成 `1.14.0`。
 
-确认创建 tag 后，脚本询问是否生成 `CHANGELOG/CHANGELOG-<版本>.md` 并提交，例如
-`CHANGELOG/CHANGELOG-1.14.0.md`，以及是否发布 GitHub Release（发布会推送当前分支和 tag）。
+交互式确认按阶段执行，回答一项就立即执行对应阶段，执行完成后再询问下一项：
+
+1. 确认创建 tag，默认 `N`；
+2. 询问是否生成并提交 `CHANGELOG/CHANGELOG-<版本>.md`，默认 `Y`；
+3. 创建 annotated tag；
+4. 询问是否发布 GitHub Release，默认 `Y`（发布会推送当前分支和 tag）。
+
+changelog 的提交直接使用 `git commit -m "chore(version): bump to <版本>"`；
+lefthook 在 `prepare-commit-msg` 收到 `message` 来源时直接跳过 czg。
 tag 在 changelog 提交之后创建，因此指向包含 changelog 的提交。
 `tools/tag-create.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
 需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
-如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
+如果同名文件已经存在，脚本会先询问是否覆盖，默认覆盖。
 
 ## 提交作者与 GitHub 账号
 
