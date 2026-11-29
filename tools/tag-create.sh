@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 1.0.0
-# 日期: 2026-11-29
+# 版本: 1.0.1
+# 日期: 2026-11-30
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
 #   ./tools/tag-create.sh [tag 版本]
 #
 # 说明:
-#   未传版本时，自动推断下一个 Patch 版本并预填。
+#   未传版本时，自动推断下一个 Patch 版本并预填（带 v 前缀）。
 #   没有任何 Tag 时推荐 v0.0.1。
 #   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
 #   仅允许在工作区干净时创建 Tag。
 #   创建 annotated tag，默认不提交、不推送。
+#   非交互环境（stdin 不是终端）下只创建 Tag，不推送、不生成 changelog。
 #
 # 示例:
 #   ./tools/tag-create.sh
@@ -125,11 +126,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 推断下一个版本
+# 推断下一个版本（带 v 前缀，与显示风格一致）
 # ---------------------------------------------------------------------------
 
 if [[ -z "$current_version" ]]; then
-  suggested_version="v0.0.1"
+  suggested_tag="v0.0.1"
 else
   # 提取主版本、次版本、修订版本
   IFS=. read -r major minor patch <<< "$current_version"
@@ -137,7 +138,7 @@ else
   # 去除预发布版本及构建元数据
   patch="${patch%%[-+]*}"
 
-  suggested_version="${major}.${minor}.$((patch + 1))"
+  suggested_tag="v${major}.${minor}.$((patch + 1))"
 fi
 
 # ---------------------------------------------------------------------------
@@ -151,16 +152,16 @@ if [[ -z "$version" ]]; then
 
   if [[ -t 0 ]]; then
     if ((BASH_VERSINFO[0] >= 4)); then
-      IFS= read -r -e -i "$suggested_version" \
-        -p '创建版本: ' version || die '已取消。'
+      IFS= read -r -e -i "$suggested_tag" \
+        -p '创建版本 (vX.Y.Z): ' version || die '已取消。'
     else
-      printf '创建版本 [%s]: ' "$suggested_version" >&2
+      printf '创建版本 (vX.Y.Z) [%s]: ' "$suggested_tag" >&2
       IFS= read -r version || die '已取消。'
     fi
 
-    version="${version:-$suggested_version}"
+    version="${version:-$suggested_tag}"
   else
-    version="$suggested_version"
+    version="$suggested_tag"
     printf '自动推断版本: %s\n' "$version" >&2
   fi
 fi
@@ -218,14 +219,23 @@ git tag -a "$tag" -m "Release $tag"
 printf '\n已创建 Tag: %s\n' "$tag"
 printf '目标提交: %s\n' "$commit"
 
-read -r -p "推送命令: git push origin $tag ？[Y/n] " ans
-ans=${ans:-y}
-if [[ "$ans" =~ ^[Yy]$ ]]; then
-  git push origin "$tag"
-fi
+# ---------------------------------------------------------------------------
+# 交互式后续操作（仅终端下执行）
+# ---------------------------------------------------------------------------
 
-read -r -p "生成 changelog（git cliff --latest）？[Y/n] " ans
-ans=${ans:-y}
-if [[ "$ans" =~ ^[Yy]$ ]]; then
-  GITHUB_TOKEN="$(gh auth token)" git cliff --latest
+if [[ -t 0 ]]; then
+  read -r -p "推送命令: git push origin $tag ？[Y/n] " ans || ans=""
+  ans=${ans:-y}
+  if [[ "$ans" =~ ^[Yy]$ ]]; then
+    git push origin "$tag"
+  fi
+
+  read -r -p "生成 changelog（git cliff --latest）？[Y/n] " ans || ans=""
+  ans=${ans:-y}
+  if [[ "$ans" =~ ^[Yy]$ ]]; then
+    GITHUB_TOKEN="$(gh auth token)" git cliff --latest
+  fi
+else
+  printf '\n非交互环境，跳过推送与 changelog 生成。\n'
+  printf '如需推送: git push origin %s\n' "$tag"
 fi
