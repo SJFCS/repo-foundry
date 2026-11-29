@@ -85,7 +85,7 @@ const pathRuleConfig = {
         {
             // CI 配置和提交规范配置使用 chore(🤖 ci)。
             name: 'ci',
-            files: ['.github/**', 'lefthook.yml', 'commitlint.config.js'],
+            files: ['.github/**', 'lefthook.yml'],
             mode: 'all',
             type: 'chore',
             scope: '🤖 ci',
@@ -96,7 +96,7 @@ const pathRuleConfig = {
         {
             // 脚本和工具变更使用 chore(📦 packaging)。
             name: 'tooling',
-            files: ['tool/**'],
+            files: ['tool/**', 'commitlint.config.js'],
             mode: 'all',
             type: 'chore',
             scope: '📦 packaging',
@@ -502,6 +502,25 @@ function createInitialPromptState({ rule, config, env }) {
     if (scope) skip.add('scope')
     if (typeof markBreaking === 'boolean') skip.add('markBreaking')
 
+    // AI 摘要走 tools/czg-ai.js：普通模式下跳过其余交互，只保留确认步骤。
+    if (env.CZG_AI_FAST === '1') {
+        for (const question of [
+            'body',
+            'markBreaking',
+            'breaking',
+            'footerPrefix',
+            'footer',
+        ]) {
+            skip.add(question)
+        }
+        if (defaultSubject) skip.add('subject')
+    }
+
+    // 需要手动重选 type 时，不要跳过 type 提问。
+    if (env.CZG_AI_MANUAL_TYPE === '1') {
+        skip.delete('type')
+    }
+
     return {
         type,
         scope,
@@ -808,7 +827,9 @@ function formatMessage({
     body,
     breaking,
 }) {
-    if (!defaultMessage || subject === undefined) return defaultMessage
+    // subject 被跳过时，使用 AI 或规则预置的摘要。
+    const resolvedSubject = subject || promptConfig.defaultSubject
+    if (!defaultMessage || !resolvedSubject) return defaultMessage
 
     const resolvedType = promptConfig.type || stripAnsi(type).trim()
     const resolvedScope = promptConfig.scope || stripAnsi(scope).trim()
@@ -824,7 +845,7 @@ function formatMessage({
         }: ${emoji ? `${emoji} ` : ''}`
     return composeCommitMessage({
         header,
-        subject,
+        subject: resolvedSubject,
         body,
         breaking,
         footer: normalizeIssueFooter(footer),
@@ -879,7 +900,9 @@ const prompt = definePrompt({
     types,
     useEmoji,
     emojiAlign: 'center',
-    useAI: true,
+    // czg 内置 AI 模式会固定先问 type，并绕过 skipQuestions。
+    // AI 摘要由 tools/czg-ai.js 生成，再以普通模式启动 czg。
+    useAI: false,
     aiNumber: 1,
     themeColorCode: '',
     scopes: scopePromptOptions.scopes,
