@@ -55,10 +55,14 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 # 以及 closed #1, #2、裸 #1, #2、closed:#3 这些写法链接到 GitHub issues；
 # 历史提交里的 closed #3、fixes #3 也继续兼容。
 # 仓库地址同样复用 $REPO。
-# czg 自带的 footerPrefixesSelect 一次只能选一种前缀。需要混用时，用
-# issue-github-czg.sh 在单屏列表里用 TAB 多选 “类型 + ISSUE” 行，例如 closes #1, refs #2。
+# 手动运行 czg 时只显示一个 ISSUE 输入框，可直接输入完整引用，例如
+# closes #1, refs #2；留空即跳过。这样不需要在前缀列表和编号输入之间来回切换。
+# 需要从 GitHub 多选时，用 issue-github-czg.sh 在单屏列表里按 TAB 选择
+# “类型 + ISSUE” 行。
 # 关闭 ISSUE 统一用 closes，refs 只引用但不关闭。若只要统一前缀，
 # 可设置 CZ_ISSUE_PREFIX=closes|refs，列表会只显示该类型。
+# 设置 CZG_ISSUES 后，czg 会跳过 Issue 前缀和编号输入框，直接使用该变量。
+# issue-github-czg.sh 会通过 CZG_ISSUES 把选好的引用直接拼进最终消息。
 # czg 的 formatMessageCB 会为手写的逗号分隔列表补齐同一种前缀。
 # 手写时用空格分隔也可以，例如 closes #1 #2 会规范为 closes #1, closes #2。
 

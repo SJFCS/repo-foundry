@@ -1,22 +1,32 @@
 const { defineConfig, definePrompt } = require('cz-git')
 
-const selectedIssues = process.env.CZG_ISSUES || ''
+const selectedIssues = (process.env.CZG_ISSUES || '').trim()
+const skipScope = process.env.CZG_SKIP_SCOPE === '1'
 
 function repeatIssuePrefix({ defaultMessage, footer }) {
-    if (!footer || !defaultMessage) return defaultMessage
+    if (!defaultMessage) return defaultMessage
 
-    const plain = footer.replace(/\x1b\[[0-9;]*m/g, '')
+    const issueFooter =
+        footer || (selectedIssues ? `\n\n${selectedIssues.trim()}` : '')
+    if (!issueFooter) return defaultMessage
+
+    const plain = issueFooter.replace(/\x1b\[[0-9;]*m/g, '')
     const match = plain.match(/(?:^|\n)\s*([^\s#]\S*)\s+(?=#\d)/)
-    if (!match) return defaultMessage
+    if (!match) {
+        return footer ? defaultMessage : `${defaultMessage}${issueFooter}`
+    }
 
     const prefix = match[1]
-    const updatedFooter = footer.replace(
+    const updatedFooter = issueFooter.replace(
         /(#\d+)(?:[,;]\s*|\s+)(?=#\d)/g,
         `$1, ${prefix} `
     )
-    return updatedFooter === footer
-        ? defaultMessage
-        : defaultMessage.replace(footer, updatedFooter)
+    if (footer) {
+        return updatedFooter === footer
+            ? defaultMessage
+            : defaultMessage.replace(footer, updatedFooter)
+    }
+    return `${defaultMessage}${updatedFooter}`
 }
 
 // https://github.com/ericrisco/rsc-harness/blob/2b316aab8a3d179e4e12db8cbd6f35c2e8f2c73b/skills/git-workflow/references/gitmoji.md
@@ -50,7 +60,7 @@ const prompt = definePrompt({
         breaking: '请列出破坏性变更（可选），使用 "|" 换行：\n',
         footerPrefixesSelect: `选择关联的 ISSUE 前缀（可选，比如：${issuePrefixHint}）：`,
         customFooterPrefix: '输入 ISSUE 前缀：',
-        footer: '关联的 ISSUE 编号，可填写多个，例如：#31, #34：\n',
+        footer: '关联的 ISSUE（可选，格式如 closes #31支持多个, refs #34；留空跳过）：\n',
         generatingByAI: '正在通过 AI 生成提交描述...',
         generatedSelectByAI: '选择 AI 生成的提交描述：',
         confirmCommit: '确认使用以上提交信息吗？',
@@ -65,6 +75,7 @@ const prompt = definePrompt({
     scopeOverrides: {
         chore: ["📦 packaging", "🤖 ci", "📝 logging", "📦 deps", "🔖 version"],
         test: ["e2eTest", "unitTest"],
+        docs: [],
         // feat、fix 等未在此定义的 type，仍使用上面的通用 scopes
     },
     enableMultipleScopes: true,
@@ -82,7 +93,10 @@ const prompt = definePrompt({
     // allowMarkBreaking: ['feat', 'fix'], // https://github.com/Zhengqbbb/cz-git/issues/269
     breaklineNumber: 100,
     breaklineChar: '|',
-    skipQuestions: selectedIssues ? ['footerPrefix'] : [],
+    skipQuestions: [
+        ...(skipScope ? ['scope'] : []),
+        ...(selectedIssues ? ['footerPrefix', 'footer'] : []),
+    ],
     issuePrefixes,
     customIssuePrefixAlign: 'top',
     emptyIssuePrefixAlias: '跳过',
