@@ -3,6 +3,7 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 ---
+
 ## [0.1.0] - 2026-11-27
 
 ### ⚡️ Performance
@@ -53,3 +54,4 @@ All notable changes to this project will be documented in this file. See [conven
 
 
 
+<!-- markdownlint-disable-file MD033 -->

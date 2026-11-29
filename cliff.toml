@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file. See [conven
 body = """
 {%- set_global repo = get_env(name="CHANGELOG_REPO", default=self::repo_url()) -%}
 ---
+
 {% if version %}\
     {% if previous.version %}\
         ## [{{ version | trim_start_matches(pat="v") }}]({{ repo }}/compare/{{ previous.version }}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
@@ -77,42 +78,22 @@ body = """
 {%- endif -%}
 
 {% if version %}
-    {% if previous.version %}
-      **Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
+{% if previous.version -%}
+## Links
 
-      **Historical Changelogs**: {{ repo }}/tree/{{ version }}/CHANGELOG
-    {% endif %}
-{% else -%}
-  {% raw %}\n{% endraw %}
-{% endif %}
+    **Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
+
+    **Historical Changelogs**: {{ repo }}/tree/{{ version }}/CHANGELOG
+{%- endif %}
+{%- endif %}
+
+<!-- markdownlint-disable-file MD033 -->
 """
-
-# ISSUE
-# 模板可选字段（环境变量，由 git-cliff 在渲染时读取）：
-#   CHANGELOG_REPO          覆盖仓库地址；默认读取 git remote，未配置时生成会报错
-#   CHANGELOG_SHOW_AUTHORS  是否显示提交作者，默认 true；false/0/no/off 关闭
-#   CHANGELOG_NEW_CONTRIBUTORS  预渲染的新贡献者 Markdown 列表，由
-#                               tool/changelog-contributors.sh 注入
-#
-# 注意：CHANGELOG_NEW_CONTRIBUTORS 是 git-cliff 唯一用于 footer 新贡献者的输入。
-# git-cliff 不会因为本配置存在就去执行 tool/changelog-contributors.sh。
-#
-# GitHub 用户名来自 commit.remote.username。模板引用该字段后，git-cliff 会查询
-# GitHub API，并把本地提交 SHA 对应的 author.login 填入模板。查不到账号时回退
-# commit.author.name，姓名也为空时才使用邮箱。仓库 URL 则优先取
-# CHANGELOG_REPO，其次取 git-cliff 自动识别的 remote.github.owner/repo。
-# 每条提交后的账号由 commit_author 读取 commit.remote.username 得到。
-
 # A Tera template to be rendered as the changelog's footer.
 # git-cliff 在这里只做一件事：读取环境变量 CHANGELOG_NEW_CONTRIBUTORS。
 # 变量为空时整段（包括 New Contributors 标题）都不会输出。
 # See https://keats.github.io/tera/#getting-started
 footer = """
-{% if version %}
-{% if previous.version %}
-**Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
-{% endif %}
-{% endif %}
 """
 # Remove leading and trailing whitespaces from the changelog's body.
 trim = true
