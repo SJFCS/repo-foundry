@@ -1,4 +1,17 @@
 # 查看 Markdown：macOS 用 bat -l md，或直接交给 cat；不要写 cat -l md。
+
+## aaa
+cliff.toml:49 的 commit_author 逻辑是：
+
+1. 有 commit.remote.username → 输出 [@SJFCS](...)
+2. 查不到 → 回退 commit.author.name，也就是 SongJinfeng
+
+git-cliff 只能通过 GitHub API 拿到远端已有 commit 的作者账号；本地未推送的 commit 没有 remote 信息，所以回退成姓名。
+
+处理方式：先 git push，再重新生成 changelog。如果 push 后仍然没有，再检查该 author 邮箱是否绑定 GitHub 账号，或 GitHub API token / 限流。
+  Worked for 21s • 15:54
+
+
 # BSD cat 没有 -l，`| cat -l md` 会把 md 当文件名，导致管道输出为空。
 GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
 
