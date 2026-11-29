@@ -83,8 +83,15 @@ const pathRuleConfig = {
         },
         {
             // 脚本和工具变更使用 chore(📦 packaging)。
+            name: 'feat',
+            files: ['commitlint.config.js'],
+            mode: 'all',
+            type: 'feat',
+        },
+        {
+            // 脚本和工具变更使用 chore(📦 packaging)。
             name: 'tooling',
-            files: ['tools/**', 'commitlint.config.js'],
+            files: ['tools/**'],
             mode: 'all',
             type: 'chore',
             scope: '📦 packaging',
@@ -708,10 +715,10 @@ function buildAiQuestion({
         .join('\n')
     const languageInstruction = bilingual
         ? [
-              'Use Chinese + English for both subject and body; never omit either language.',
-              'Subject format: "English title (中文标题)".',
-              'Body format: English explanation first, followed by "\\n\\n中文：<中文说明>".',
-          ].join('\n')
+            'Use Chinese + English for both subject and body; never omit either language.',
+            'Subject format: "English title (中文标题)".',
+            'Body format: English explanation first, followed by "\\n\\n中文：<中文说明>".',
+        ].join('\n')
         : 'Use Chinese for subject and body.'
     const typeInstruction =
         defaultType && typePriority !== 'ai'
@@ -721,8 +728,8 @@ function buildAiQuestion({
         defaultScope && scopePriority !== 'ai'
             ? `The scope is fixed to "${defaultScope}"; return it unchanged, or return an empty scope if it is invalid for the chosen type.`
             : scopes.length
-              ? 'Choose exactly one available scope that best matches the diff; do not return an empty scope or invent a scope.'
-              : 'Return an empty scope because no scopes are available.'
+                ? 'Choose exactly one available scope that best matches the diff; do not return an empty scope or invent a scope.'
+                : 'Return an empty scope because no scopes are available.'
     const scopeExample = scopes.length
         ? '<one available scope>'
         : '<empty string>'
