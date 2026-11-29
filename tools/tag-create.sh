@@ -150,7 +150,10 @@ tui_clip() {
     esac
 
     if ((width + char_width > max)); then
-      if ((width + 1 <= max)); then
+      if ((width < max)); then
+        output+='…'
+      else
+        output="${output%?}"
         output+='…'
       fi
       break
