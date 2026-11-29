@@ -8,11 +8,13 @@ prepare-commit-msg:
         if [ "{2}" = "message" ]; then
           exit 0
         fi
-        # 只改文档（docs/、CHANGELOG/、*.md）时自动跳过 scope 选择。
-        # 其他场景可手动执行：CZG_SKIP_SCOPE=1 git commit
+        # 只改文档（docs/、CHANGELOG/、*.md）时自动使用 docs 类型，
+        # 并跳过 type、scope 和破坏性变更选择。
+        # 手动执行：CZG_DOCS_ONLY=1 git commit
+        # 只跳过 scope：CZG_SKIP_SCOPE=1 git commit
         staged="$(git diff --cached --name-only)"
         if [ -n "$staged" ] && ! printf '%s\n' "$staged" | grep -qvE '^(docs/|CHANGELOG/|.*\.md$)'; then
-          export CZG_SKIP_SCOPE=1
+          export CZG_DOCS_ONLY=1
         fi
         czg  --hook {1} < /dev/tty
       # 使用了 git commit -m 时直接跳过 czg
