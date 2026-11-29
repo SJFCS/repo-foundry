@@ -24,7 +24,18 @@ czg \
 --api-endpoint="https://api.deepseek.com" \
 --api-model="deepseek-chat"
 
+czg \
+--api-endpoint="https://api.deepseek.com" \
+--api-model="deepseek-chat"
+
 czg break - 启动重大变更模式，在头部添加 ! 标识
+
+# czg 内置 AI 模式会固定先问 type，并绕过 skipQuestions。
+# 这里改为先由包装脚本生成 AI 摘要，再用普通模式启动 czg：
+#   tools/czg-ai.sh
+# `git commit` 经 lefthook 已自动调用该脚本。
+# 想手动重选 type：CZG_AI_MANUAL_TYPE=1 git commit
+# 想保留 body/footer 等完整问题：CZG_AI_FAST=0 git commit
 
 # 提交规则在 commitlint.config.js 第 1 区（函数在第 3 区）：
 # files 匹配暂存路径，mode=all|any，! 前缀表示排除；
