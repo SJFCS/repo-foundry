@@ -14,7 +14,8 @@
 
 ```
 
-脚本会先显示当前版本，并把推荐的下一个版本预填在 `版本:` 输入行中：
+脚本会先显示当前版本，并调用 `git cliff --bumped-version --use-branch-tags`
+根据 Conventional Commits 推断下一个版本，预填在 `版本:` 输入行中：
 
 ```text
 当前版本: 0.3.1
@@ -28,14 +29,15 @@
 
 交互式确认按阶段执行，回答一项就立即执行对应阶段，执行完成后再询问下一项：
 
-1. 确认创建 tag，默认 `N`；
-2. 询问是否生成并提交 `CHANGELOG/CHANGELOG-<版本>.md`，默认 `Y`；
-3. 创建 annotated tag；
-4. 询问是否发布 GitHub Release，默认 `Y`（发布会推送当前分支和 tag）。
+1. 确认创建并推送 annotated tag，默认 `N`；
+2. 询问是否生成 `CHANGELOG/CHANGELOG-<版本>.md`，提交并推送，默认 `Y`；
+3. 询问是否创建 GitHub Release，默认 `Y`。
 
 changelog 的提交直接使用 `git commit -m "chore(version): bump to <版本>"`；
 lefthook 在 `prepare-commit-msg` 收到 `message` 来源时直接跳过 czg。
-tag 在 changelog 提交之后创建，因此指向包含 changelog 的提交。
+tag 在运行脚本时指向当前 HEAD；changelog 随后单独提交并推送。生成 changelog
+时使用 `git cliff --latest` 读取刚创建的 tag，因此先打 tag 不会丢失本版内容。
+该 changelog 提交不在 tag 指向的提交内，但会用于 GitHub Release notes。
 `tools/tag-create.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
 需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
@@ -192,8 +194,9 @@ git push origin v0.2.0
 - 完全没有 tag 时，git-cliff 2.14.2 会固定返回 `0.1.0`，并打印
   `No releases found, using 0.1.0 as the next version`。
 
-因此“总是 +0.1”通常是因为仓库还没有任何 tag。`tools/tag-create.sh` 在没有 tag 时
-把推荐版本改为 `0.0.1`；如果只想发修订版本，也可以在提示中直接输入 `0.2.1`。
+因此“总是 +0.1”通常是因为仓库还没有任何 tag。`tools/tag-create.sh` 直接采用
+`git cliff --bumped-version --use-branch-tags` 的结果；没有 tag 时推荐 `0.1.0`。
+如果只想发修订版本，也可以在提示中直接输入 `0.2.1`。
 
 ### 为什么 `git cliff` 后文档内是 `[unreleased]`
 
