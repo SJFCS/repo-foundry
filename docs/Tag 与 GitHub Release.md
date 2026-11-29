@@ -25,6 +25,18 @@
 创建版本 (vX.Y.Z): v2.2.0
 ```
 
+确认版本后会显示发布概览和待办状态：
+
+```text
+Release v2.2.0
+  SJFCS/repo_template · main · HEAD 3a98a78
+  ○ Tag        待创建
+  ○ Changelog  待生成
+  ○ Branch     1 个提交待推送
+  ○ Release    待创建
+  Enter=默认 · a=全部执行 · Ctrl-C=暂停后继续
+```
+
 交互模式会检查当前版本对应的三项状态：
 
 1. annotated Tag 是否存在并已推送；
@@ -32,8 +44,9 @@
 3. 对应的 GitHub Release 是否存在。
 
 如果最新版本还有缺失项，脚本会优先补全当前版本，而不是继续推断下一个版本。
-每发现一个缺失项就询问一次 `y/n`；回答 `y` 后立即执行并重新检查，直到三项都完成。
-回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项。
+每发现一个缺失项就询问一次；回答 `y` 后立即执行并重新检查，直到三项都完成。
+回答 `n` 会停止本次补全，下次运行仍会重新检测该缺失项；回答 `a` 会执行当前及
+后续全部步骤。
 
 候选版本由
 `git cliff --bumped-version --use-branch-tags` 根据 Conventional Commits
@@ -57,6 +70,7 @@
 某一步失败或按 `Ctrl-C` 中断后，直接再次运行脚本即可。脚本会根据实际状态跳过
 已经完成的步骤，只询问仍缺失的 Tag、changelog 或 Release。若只中断在 changelog
 生成之后、提交之前，脚本也允许恢复这个唯一的未提交 changelog 文件。
+全部完成后会再次显示状态清单，并输出本次执行耗时。
 
 changelog 的提交直接使用 `git commit -m "chore(version): bump to <版本>"`；
 lefthook 在 `prepare-commit-msg` 收到 `message` 来源时直接跳过 czg。
@@ -69,6 +83,11 @@ tag 在运行脚本时指向当前 HEAD；changelog 随后单独提交并推送�
 脚本自身的提示、成功、警告和错误消息会分别使用青色、绿色、黄色和红色；
 `git`、`gh`、`git-cliff` 的命令输出保持原样。设置 `NO_COLOR` 或重定向 stderr
 时不会输出颜色。非交互环境只创建本地 Tag，不检查或补全后续步骤。
+
+```bash
+# 查看交互按键说明
+./tools/tag-create.sh --help
+```
 
 ## 提交作者与 GitHub 账号
 

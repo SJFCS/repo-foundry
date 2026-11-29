@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 2.0.1
+# 版本: 2.1.0
 # 日期: 2026-11-30
 # 维护: Songjinfeng <song.jinfeng@outlook.com>
 #
@@ -48,6 +48,7 @@ C_SUCCESS=""
 C_WARN=""
 C_ERROR=""
 C_PROMPT=""
+C_DIM=""
 
 if [[ -t 2 && -z "${NO_COLOR+x}" ]]; then
   C_RESET=$'\033[0m'
@@ -56,6 +57,7 @@ if [[ -t 2 && -z "${NO_COLOR+x}" ]]; then
   C_WARN=$'\033[33m'
   C_ERROR=$'\033[31m'
   C_PROMPT=$'\033[1;36m'
+  C_DIM=$'\033[2m'
 fi
 
 info() {
@@ -112,10 +114,15 @@ github_token() {
 confirm() {
   local prompt="$1" default="${2:-N}" answer="" label
 
+  if ((apply_all)); then
+    info "自动执行: $prompt"
+    return 0
+  fi
+
   if [[ "$default" == "Y" ]]; then
-    label='[Y/n]'
+    label='[Y/n/a]'
   else
-    label='[y/N]'
+    label='[y/N/a]'
   fi
 
   printf '%s%s %s%s ' "$C_PROMPT" "$prompt" "$label" "$C_RESET" >&2
@@ -127,12 +134,36 @@ confirm() {
 
   case "$answer" in
     y|Y) return 0 ;;
+    a|A)
+      apply_all=1
+      success '已启用全部执行；后续步骤将自动确认。'
+      return 0
+      ;;
     "") [[ "$default" == "Y" ]] && return 0 || return 1 ;;
     *) return 1 ;;
   esac
 }
 
 SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+
+usage() {
+  cat <<'EOF'
+用法:
+  ./tools/tag-create.sh [tag 版本]
+  ./tools/tag-create.sh --help
+
+交互模式:
+  Enter  使用默认选项
+  y      执行当前步骤
+  n      暂停，未完成项会在下次运行时继续检测
+  a      执行当前及后续全部步骤
+  Ctrl-C 暂停，下次运行可继续补全
+
+环境变量:
+  NO_COLOR        设置后禁用颜色
+  GITHUB_TOKEN    优先使用该 Token；未设置时从 gh auth token 读取
+EOF
+}
 
 run_with_spinner() {
   local output_file="$1" message="$2" pid status=0 index=0
@@ -163,8 +194,15 @@ run_with_spinner() {
 # 初始化
 # ---------------------------------------------------------------------------
 
+apply_all=0
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  usage
+  exit 0
+fi
+
 if (($# > 1)); then
-  die '用法: ./tools/tag-create.sh [版本]'
+  die '用法: ./tools/tag-create.sh [版本]；使用 --help 查看交互说明'
 fi
 
 require_command git
@@ -182,6 +220,7 @@ if [[ -t 0 ]]; then
   interactive=1
 fi
 
+START_TIME=$SECONDS
 branch=$(git symbolic-ref --quiet --short HEAD || true)
 commit=$(git rev-parse --short HEAD)
 
@@ -385,6 +424,144 @@ release_complete() {
 
   release_status "$tag" || return 1
   return 0
+}
+
+repository_label() {
+  local url
+
+  url=$(git remote get-url origin 2>/dev/null || true)
+  if [[ -z "$url" ]]; then
+    basename "$ROOT_DIR"
+    return
+  fi
+
+  url="${url%.git}"
+  url="${url%/}"
+  case "$url" in
+    *://*) url="${url#*://}"; url="${url#*/}" ;;
+    *:*) url="${url#*:}" ;;
+    *) url=$(basename "$url") ;;
+  esac
+
+  printf '%s\n' "${url:-local}"
+}
+
+status_line() {
+  local mark="$1" color="$2" label="$3" detail="$4"
+
+  printf '  %s%s%s %-10s %s\n' \
+    "$color" "$mark" "$C_RESET" "$label" "$detail" >&2
+}
+
+ui_step() {
+  printf '\n%s▶ %s%s  %s\n' \
+    "$C_PROMPT" "$1" "$C_RESET" "$2" >&2
+}
+
+render_status_overview() {
+  local ref local_exists=0 remote_state=1 changelog_state=0 release_state=2
+  local ahead="" tag_mark tag_color tag_text
+  local log_mark log_color log_text branch_mark branch_color branch_text
+  local release_mark release_color release_text
+
+  if ref=$(tag_ref_for_version "$version"); then
+    target_tag="$ref"
+    local_exists=1
+    remote_state=0
+    remote_tag_status "$target_tag" || remote_state=$?
+  else
+    target_tag="v$version"
+    remote_state=1
+  fi
+
+  changelog_status "$version" || changelog_state=$?
+
+  if ((local_exists == 0)); then
+    tag_mark='○'
+    tag_color="$C_WARN"
+    tag_text='待创建'
+  elif ((remote_state == 0)); then
+    tag_mark='✓'
+    tag_color="$C_SUCCESS"
+    tag_text='已创建并推送'
+  elif ((remote_state == 1)); then
+    tag_mark='○'
+    tag_color="$C_WARN"
+    tag_text='已创建，待推送'
+  else
+    tag_mark='?'
+    tag_color="$C_WARN"
+    tag_text='已创建，远端无法确认'
+  fi
+
+  if ((changelog_state == 2)); then
+    log_mark='✓'
+    log_color="$C_SUCCESS"
+    log_text='已提交'
+  elif ((changelog_state == 1)); then
+    log_mark='○'
+    log_color="$C_WARN"
+    log_text='待提交'
+  else
+    log_mark='○'
+    log_color="$C_WARN"
+    log_text='待生成'
+  fi
+
+  if [[ -z "$branch" ]]; then
+    branch_mark='!'
+    branch_color="$C_WARN"
+    branch_text='detached HEAD'
+  elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || true)
+    if [[ "${ahead:-0}" == "0" ]]; then
+      branch_mark='✓'
+      branch_color="$C_SUCCESS"
+      branch_text='已同步'
+    else
+      branch_mark='○'
+      branch_color="$C_WARN"
+      branch_text="${ahead} 个提交待推送"
+    fi
+  else
+    branch_mark='·'
+    branch_color="$C_DIM"
+    branch_text='未配置上游'
+  fi
+
+  if ((local_exists == 0)); then
+    release_mark='○'
+    release_color="$C_WARN"
+    release_text='待创建'
+  elif ((remote_state != 0)); then
+    release_mark='·'
+    release_color="$C_DIM"
+    release_text='等待 Tag 推送后检查'
+  else
+    release_state=0
+    release_status "$target_tag" || release_state=$?
+    if ((release_state == 0)); then
+      release_mark='✓'
+      release_color="$C_SUCCESS"
+      release_text='已发布'
+    elif ((release_state == 1)); then
+      release_mark='○'
+      release_color="$C_WARN"
+      release_text='待创建'
+    else
+      release_mark='?'
+      release_color="$C_WARN"
+      release_text='无法确认'
+    fi
+  fi
+
+  printf '\n%sRelease %s%s\n' "$C_PROMPT" "$target_tag" "$C_RESET" >&2
+  printf '%s  %s · %s · %s%s\n' \
+    "$C_DIM" "$(repository_label)" "${branch:-detached HEAD}" "HEAD $commit" "$C_RESET" >&2
+  status_line "$tag_mark" "$tag_color" 'Tag' "$tag_text"
+  status_line "$log_mark" "$log_color" 'Changelog' "$log_text"
+  status_line "$branch_mark" "$branch_color" 'Branch' "$branch_text"
+  status_line "$release_mark" "$release_color" 'Release' "$release_text"
 }
 
 # ---------------------------------------------------------------------------
@@ -670,7 +847,9 @@ create_release() {
   success "已发布 GitHub Release: $target_tag"
 }
 
-info "检查版本 $target_tag 的 Tag、changelog 和 GitHub Release..."
+render_status_overview
+printf '%s  Enter=默认 · a=全部执行 · Ctrl-C=暂停后继续%s\n' \
+  "$C_DIM" "$C_RESET" >&2
 
 remote_tag_verified=0
 attempts=0
@@ -681,7 +860,8 @@ while :; do
     die '补全步骤重复执行仍未完成，请检查 Tag、changelog 和 Release 状态。'
 
   if ! existing_ref=$(tag_ref_for_version "$version"); then
-    info "缺失: Tag $target_tag"
+    ui_step 'Tag' "创建并推送 annotated Tag $target_tag"
+    info "目标提交: $commit"
     confirm "创建并推送 Tag $target_tag" N ||
       decline_missing "Tag $target_tag"
 
@@ -699,10 +879,11 @@ while :; do
     remote_tag_status "$target_tag" || remote_status=$?
 
     if ((remote_status != 0)); then
+      ui_step 'Tag' "推送已有 Tag $target_tag"
       if ((remote_status == 2)); then
         warn '无法确认远端 Tag 状态。'
       else
-        info "缺失: 远端 Tag $target_tag"
+        info '本地 Tag 已创建，远端尚未推送。'
       fi
 
       confirm "推送 Tag $target_tag" Y ||
@@ -718,7 +899,7 @@ while :; do
   changelog_status "$version" || changelog_state=$?
 
   if ((changelog_state == 0)); then
-    info "缺失: $(notes_path "$version")"
+    ui_step 'Changelog' "生成、提交并推送 $(notes_path "$version")"
     confirm "生成 changelog（$(notes_path "$version")），提交并推送" Y ||
       decline_missing "$(notes_path "$version")"
 
@@ -728,7 +909,7 @@ while :; do
   fi
 
   if ((changelog_state == 1)); then
-    info "缺失: $(notes_path "$version") 尚未提交"
+    ui_step 'Changelog' "提交并推送已有 $(notes_path "$version")"
     confirm "提交并推送已有 changelog（$(notes_path "$version")）" Y ||
       decline_missing "$(notes_path "$version") 的提交"
 
@@ -737,7 +918,7 @@ while :; do
   fi
 
   if branch_push_pending; then
-    info "缺失: 分支 $branch 上有未推送提交"
+    ui_step 'Branch' "推送 $branch 上未推送的提交"
     confirm "推送分支 $branch" Y ||
       decline_missing "分支 $branch 的推送"
 
@@ -749,10 +930,11 @@ while :; do
   release_status "$target_tag" || release_state=$?
 
   if ((release_state != 0)); then
+    ui_step 'Release' "创建 GitHub Release $target_tag"
     if ((release_state == 2)); then
       warn '无法确认 GitHub Release 状态。'
     else
-      info "缺失: GitHub Release $target_tag"
+      info 'GitHub Release 尚未创建。'
     fi
 
     confirm "创建 GitHub Release $target_tag" Y ||
@@ -765,4 +947,7 @@ while :; do
   break
 done
 
-success "版本 $target_tag 已完整：Tag、changelog、GitHub Release 均存在。"
+render_status_overview
+printf '\n' >&2
+success "Release $target_tag 完成 · 用时 $((SECONDS - START_TIME))s"
+info 'Tag、changelog 和 GitHub Release 均已就绪。'
