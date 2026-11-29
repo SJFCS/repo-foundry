@@ -340,10 +340,19 @@ tui_render() {
   ((left_margin >= 0)) || left_margin=0
   printf -v margin '%*s' "$left_margin" ''
 
-  top_title="─ $tui_release_label "
+  spinner="${SPINNER_FRAMES[$((tui_spin_index % ${#SPINNER_FRAMES[@]}))]}"
+  if [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
+    top_title="─ $spinner $tui_release_label "
+  else
+    top_title="─ $tui_release_label "
+  fi
   fill=$((inner_width - $(tui_text_width "$top_title")))
   ((fill >= 0)) || fill=0
-  output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
+  if [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
+    output+="$margin$C_DIM╭─ $C_RESET$C_PROMPT$spinner$C_RESET $C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
+  else
+    output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
+  fi
 
   plain="  $tui_repo_line"
   content=$(tui_fit "$plain" "$cell_width")
@@ -404,7 +413,6 @@ tui_render() {
 
   output+="$margin$C_DIM╰$(tui_repeat '─' "$inner_width")╯$C_RESET"$'\n\n'
 
-  spinner="${SPINNER_FRAMES[$((tui_spin_index % ${#SPINNER_FRAMES[@]}))]}"
   if [[ -n "$tui_prompt" ]]; then
     plain="▶ 当前步骤：$tui_prompt"
     content=$(tui_clip "$plain" "$frame_width")
