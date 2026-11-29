@@ -83,7 +83,9 @@ function subjectMessage(answers = {}) {
 
     if (!typeLabel) return '简要描述本次变更（使用祈使句）：\n'
 
-    const header = `${typeLabel}${scopeLabel ? `(${scopeLabel})` : ''}`
+    const emoji = useEmoji ? emojiByType.get(typeLabel) || '' : ''
+    const typeWithEmoji = emoji ? `${emoji} ${typeLabel}` : typeLabel
+    const header = `${typeWithEmoji}${scopeLabel ? `(${scopeLabel})` : ''}`
     return `${header}: 简要描述本次变更（使用祈使句）：\n`
 }
 

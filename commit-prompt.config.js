@@ -31,7 +31,7 @@ module.exports = {
     rules: [
         {
             name: 'docs',
-            files: ['docs/**', 'CHANGELOG/**', '**/*.md', "ai.sh.md"],
+            files: ['docs/**', 'CHANGELOG/**', '**/*.md'],
             mode: 'all',
             type: 'docs',
             markBreaking: false,
