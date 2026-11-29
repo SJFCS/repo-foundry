@@ -5,8 +5,8 @@
 在仓库根目录执行：
 
 ```bash
-# 默认范围：最新 tag..HEAD
-./tool/tag-gh-release.sh
+# 创建 tag，按需生成 changelog 并发布 GitHub Release
+./tools/tag-create.sh
 
 # 指定范围，或查看全部历史
 ./tool/changelog-contributors.sh --range v0.3.1..HEAD
@@ -23,12 +23,13 @@
 
 - 直接回车使用预填的推荐版本；
 - 也可以输入其他版本，例如 `v1.14.0`；
-- 支持 `vX.Y.Z` 和 `X.Y.Z`，保存时会去掉 `v` 前缀。
+- 支持 `vX.Y.Z` 和 `X.Y.Z`，也支持预发布版本和构建元数据。
 - 版本号必须是三段式语义化版本；例如 `1.14` 需要写成 `1.14.0`。
 
-随后脚本生成 `CHANGELOG/CHANGELOG-<版本>.md`，例如
-`CHANGELOG/CHANGELOG-1.14.0.md`，并询问是否创建 tag、是否发布 GitHub Release。
-`tool/tag-gh-release.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
+确认创建 tag 后，脚本询问是否生成 `CHANGELOG/CHANGELOG-<版本>.md` 并提交，例如
+`CHANGELOG/CHANGELOG-1.14.0.md`，以及是否发布 GitHub Release（发布会推送当前分支和 tag）。
+tag 在 changelog 提交之后创建，因此指向包含 changelog 的提交。
+`tools/tag-create.sh` 不查询 GitHub 贡献者，也不会修改 `contributors.list`；
 需要 New Contributors 时使用独立脚本 `tool/changelog-contributors.sh`。
 
 如果同名文件已经存在，脚本会先询问是否覆盖；默认不覆盖。
@@ -184,7 +185,7 @@ git push origin v0.2.0
 - 完全没有 tag 时，git-cliff 2.14.2 会固定返回 `0.1.0`，并打印
   `No releases found, using 0.1.0 as the next version`。
 
-因此“总是 +0.1”通常是因为仓库还没有任何 tag。`tool/tag-gh-release.sh` 在没有 tag 时
+因此“总是 +0.1”通常是因为仓库还没有任何 tag。`tools/tag-create.sh` 在没有 tag 时
 把推荐版本改为 `0.0.1`；如果只想发修订版本，也可以在提示中直接输入 `0.2.1`。
 
 ### 为什么 `git cliff` 后文档内是 `[unreleased]`

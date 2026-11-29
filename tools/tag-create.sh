@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-create.sh
-# 版本: 1.0.1
+# 版本: 1.1.0
 # 日期: 2026-11-30
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
@@ -13,8 +13,11 @@
 #   没有任何 Tag 时推荐 v0.0.1。
 #   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
 #   仅允许在工作区干净时创建 Tag。
-#   创建 annotated tag，默认不提交、不推送。
-#   非交互环境（stdin 不是终端）下只创建 Tag，不推送、不生成 changelog。
+#   创建 annotated tag 前，可选：
+#     - 生成并提交 CHANGELOG/CHANGELOG-<版本>.md
+#     - 创建 GitHub Release 页面（会推送当前分支和 tag）
+#   Tag 在 changelog 提交之后创建，确保 tag 指向包含 changelog 的提交。
+#   非交互环境（stdin 不是终端）下只创建 Tag，不提交 changelog、不推送、不发布。
 #
 # 示例:
 #   ./tools/tag-create.sh
@@ -22,6 +25,8 @@
 #
 # 依赖:
 #   git
+#   git-cliff（仅在生成 changelog 时需要）
+#   gh（仅在发布 GitHub Release 时需要）
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
@@ -92,6 +97,12 @@ if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
   die '工作区不干净，请先提交或暂存现有改动。'
 fi
 
+git rev-parse --verify --quiet HEAD >/dev/null ||
+  die '仓库还没有任何提交，无法创建 Tag。'
+
+# 当前分支（仅发布 GitHub Release 时需要，detached HEAD 仍可只打 tag）
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+
 # 当前 HEAD
 commit=$(git rev-parse --short HEAD)
 
@@ -138,7 +149,7 @@ else
   # 去除预发布版本及构建元数据
   patch="${patch%%[-+]*}"
 
-  suggested_tag="v${major}.${minor}.$((patch + 1))"
+  suggested_tag="v${major}.${minor}.$((10#$patch + 1))"
 fi
 
 # ---------------------------------------------------------------------------
@@ -197,45 +208,154 @@ if git show-ref --verify --quiet "refs/tags/$version"; then
 fi
 
 # ---------------------------------------------------------------------------
-# 确认创建
+# 交互式选项
 # ---------------------------------------------------------------------------
 
-echo
-printf '版本变更: %s -> %s\n' "$current_tag" "$tag"
-printf '目标提交: %s\n' "$commit"
-echo
+interactive=0
+if [[ -t 0 ]]; then
+  interactive=1
+fi
 
-confirm "确认创建 Tag $tag" || {
-  echo '已取消。'
-  exit 0
-}
+want_changelog=0
+want_release=0
+
+if ((interactive)); then
+  echo
+  printf '版本变更: %s -> %s\n' "$current_tag" "$tag"
+  printf '目标提交: %s\n' "$commit"
+  echo
+
+  confirm "确认创建 Tag $tag" || {
+    echo '已取消。'
+    exit 0
+  }
+
+  if confirm "生成 changelog（CHANGELOG/CHANGELOG-$version.md）并提交"; then
+    want_changelog=1
+  fi
+
+  if confirm '是否发布 GitHub Release 页面（会推送当前分支和 tag）'; then
+    want_release=1
+  fi
+fi
 
 # ---------------------------------------------------------------------------
-# 创建 Annotated Tag
+# 发布前检查（在任何写操作之前完成）
 # ---------------------------------------------------------------------------
 
-git tag -a "$tag" -m "Release $tag"
+if ((want_release)); then
+  require_command gh || die '缺少 gh，无法发布 GitHub Release。'
+  [[ -n "$branch" ]] ||
+    die '当前处于 detached HEAD，无法确定要发布的分支。'
+  gh auth status >/dev/null 2>&1 ||
+    die 'gh 尚未登录，请先执行 gh auth login。'
+  git remote get-url origin >/dev/null 2>&1 ||
+    die '未配置 origin remote，无法发布 GitHub Release。'
+fi
 
+# ---------------------------------------------------------------------------
+# 生成并提交 changelog（必须在打 tag 之前）
+# ---------------------------------------------------------------------------
+
+notes_rel=""
+notes_file=""
+
+if ((want_changelog)); then
+  require_command git-cliff || die '缺少 git-cliff，无法生成 changelog。'
+
+  CONFIG="$ROOT_DIR/cliff.toml"
+  [[ -f "$CONFIG" ]] || die "找不到 cliff.toml 配置: $CONFIG"
+
+  notes_rel="CHANGELOG/CHANGELOG-$version.md"
+  notes_file="$ROOT_DIR/$notes_rel"
+
+  if [[ -e "$notes_file" ]]; then
+    confirm "changelog 文件已存在: ${notes_rel}，是否覆盖" ||
+      die '未覆盖 changelog 文件，已取消。'
+  fi
+
+  tmp=$(mktemp "${TMPDIR:-/tmp}/release-changelog.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+
+  git cliff \
+    --config "$CONFIG" \
+    --unreleased \
+    --tag "$tag" \
+    --prepend "$tmp" >/dev/null ||
+    die '生成 changelog 失败。'
+
+  if ! grep -q '^### ' "$tmp"; then
+    die '没有可发布的变更，未创建 changelog。'
+  fi
+
+  mkdir -p "$(dirname -- "$notes_file")"
+  chmod 644 "$tmp"
+  mv "$tmp" "$notes_file"
+  trap - EXIT
+
+  printf '已创建: %s\n' "$notes_rel" >&2
+
+  git add -- "$notes_rel"
+  if git diff --cached --quiet -- "$notes_rel"; then
+    printf 'changelog 内容无变化，跳过提交。\n' >&2
+  elif ! git commit -m "chore(version): bump to $tag"; then
+    printf 'changelog 已生成并暂存，但提交失败。\n' >&2
+    printf '修复后执行: git commit -m "chore(version): bump to %s"\n' "$tag" >&2
+    exit 1
+  else
+    printf '已提交 changelog: %s\n' "$notes_rel" >&2
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# 创建 Annotated Tag（指向包含 changelog 的最新提交）
+# ---------------------------------------------------------------------------
+
+if ! git tag -a "$tag" -m "Release $tag"; then
+  printf 'Tag 创建失败: %s\n' "$tag" >&2
+  exit 1
+fi
+
+commit=$(git rev-parse --short HEAD)
 printf '\n已创建 Tag: %s\n' "$tag"
 printf '目标提交: %s\n' "$commit"
 
+if ((!interactive)); then
+  printf '\n非交互环境，跳过 changelog、推送与 GitHub Release。\n'
+fi
+
 # ---------------------------------------------------------------------------
-# 交互式后续操作（仅终端下执行）
+# 推送与 GitHub Release
 # ---------------------------------------------------------------------------
 
-if [[ -t 0 ]]; then
-  read -r -p "推送命令: git push origin $tag ？[Y/n] " ans || ans=""
-  ans=${ans:-y}
-  if [[ "$ans" =~ ^[Yy]$ ]]; then
-    git push origin "$tag"
+if ((want_release)); then
+  printf '推送分支 %s 和 tag %s...\n' "$branch" "$tag" >&2
+  if ! git push --atomic origin "$branch" "$tag"; then
+    printf '推送失败：分支和 tag 未确认推送。\n' >&2
+    printf '可重试: git push --atomic origin %s %s\n' "$branch" "$tag" >&2
+    exit 1
   fi
 
-  read -r -p "生成 changelog（git cliff --latest）？[Y/n] " ans || ans=""
-  ans=${ans:-y}
-  if [[ "$ans" =~ ^[Yy]$ ]]; then
-    GITHUB_TOKEN="$(gh auth token)" git cliff --latest
+  release_args=(release create "$tag" --verify-tag --title "$tag")
+
+  if [[ -n "$notes_rel" && -f "$notes_file" ]]; then
+    release_args+=(--notes-file "$notes_file")
+  else
+    release_args+=(--generate-notes)
+  fi
+
+  if ! gh "${release_args[@]}"; then
+    printf '分支和 tag 已推送，但创建 GitHub Release 失败。\n' >&2
+    printf '可重试: gh %s\n' "${release_args[*]}" >&2
+    exit 1
+  fi
+
+  printf '已发布 GitHub Release: %s\n' "$tag" >&2
+elif [[ -n "$branch" ]]; then
+  printf 'tag 尚未推送；需要时执行: git push origin %s %s\n' "$branch" "$tag" >&2
+  if ((want_changelog)); then
+    printf 'changelog 提交仅在本地；需要时执行: git push origin %s\n' "$branch" >&2
   fi
 else
-  printf '\n非交互环境，跳过推送与 changelog 生成。\n'
-  printf '如需推送: git push origin %s\n' "$tag"
+  printf 'tag 尚未推送；需要时执行: git push origin %s\n' "$tag" >&2
 fi

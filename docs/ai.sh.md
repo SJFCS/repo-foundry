@@ -105,7 +105,7 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 # 注意：[customize] 只由仓库脚本读取，git-cliff 本身不识别这个段。直接运行
 # git cliff 时，仓库地址来自 CHANGELOG_REPO 或 remote.github.owner/repo。
 # New Contributors 由独立脚本 tool/changelog-contributors.sh 生成；
-# tool/tag-gh-release.sh 不查询也不写回名单，changelog-split.sh 不查询名单。
+# tools/tag-create.sh 不查询也不写回名单，changelog-split.sh 不查询名单。
 # git-cliff 不会自动执行该脚本，所以直接运行 git cliff 不会有 New Contributors。
 # 要同时得到正文作者和新贡献者，先把 Token 放进当前 shell，再注入脚本结果：
 #   export GITHUB_TOKEN="$(gh auth token)"
