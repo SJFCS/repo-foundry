@@ -6,9 +6,10 @@
 # 维护: Songjinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./tools/tag-create.sh [tag 版本]
+#   ./tools/tag-create.sh [--tui|--no-tui] [tag 版本]
 #
 # 说明:
+#   交互式终端默认使用纯 Bash 全屏界面；--no-tui 可回退到行内输出。
 #   未传版本时，使用 git-cliff 根据 Conventional Commits 推断下一个版本并预填。
 #   交互模式会循环检查 Tag、changelog、GitHub Release：
 #     发现一个缺失项，就询问一次是否补上；执行后重新检查，直到没有缺失项。
