@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
+
+---
+
+## [2.1.0](https://github.com/SJFCS/repo_template/compare/v2.0.0..v2.1.0) - 2026-11-29
+
+### ✨ Features
+
+- [`de0e9d4`](https://github.com/SJFCS/repo_template/commit/de0e9d4605e7ff6d499acf3f6d611662accdd2bb)  - ✨ a - [@SJFCS](https://github.com/SJFCS)
+
+## Links
+
+**Full Changelog**: https://github.com/SJFCS/repo_template/compare/v2.0.0...v2.1.0
+
+**Historical Changelogs**: https://github.com/SJFCS/repo_template/tree/v2.1.0/CHANGELOG
+
+<!-- markdownlint-disable-file MD033 -->
