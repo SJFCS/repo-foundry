@@ -28,7 +28,7 @@
 │  1  ⠋ Tag        v2.2.0 @ 97dc5f0                  待推送   │
 │  2  ○ Changelog  CHANGELOG/CHANGELOG-2.2.0.md      待生成   │
 │  3  ○ Commit     chore(version): bump to v2.2.0    待提交   │
-│  4  ✓ Push       main → origin/main               已同步   │
+│  4  ✓ Push       main → origin/main                已同步   │
 │  5  ○ Release    GitHub Release v2.2.0             待创建   │
 ╰─────────────────────────────────────────────────────────────╯
 
