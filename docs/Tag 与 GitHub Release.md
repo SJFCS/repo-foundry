@@ -78,7 +78,7 @@
 
 首次创建新版本时，确认顺序为：
 
-1. 确认创建并推送 annotated tag，默认 `N`；
+1. 确认创建并推送 annotated tag，默认 `Y`（回车或 `y` 执行）；
 2. 询问是否生成 `CHANGELOG/CHANGELOG-<版本>.md`，提交并推送，默认 `Y`；
 3. 询问是否创建 GitHub Release，默认 `Y`。
 

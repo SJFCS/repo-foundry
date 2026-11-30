@@ -1802,7 +1802,7 @@ while :; do
   if ! existing_ref=$(tag_ref_for_version "$version"); then
     ui_step 'Tag' "创建并推送 annotated Tag $target_tag"
     info "目标提交: $commit"
-    confirm "创建并推送 Tag $target_tag" N ||
+    confirm "创建并推送 Tag $target_tag" Y ||
       decline_missing "Tag $target_tag"
 
     create_tag_and_push
