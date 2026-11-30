@@ -17,28 +17,31 @@
 交互式终端默认打开纯 Bash 全屏界面。界面使用备用屏幕，不依赖 Python、Rust
 或 TUI 框架；`git`、`gh`、`git-cliff` 输出会收集到日志区，不会冲乱布局。
 本地版本推断、`git ls-remote` 和 `gh release view` 执行期间都会显示转圈动画、
-当前步骤和具体请求：
+当前步骤和具体请求。转圈位于当前任务行最左侧的圆圈位置，标题保持静态；该步骤
+完成后，转圈会恢复为 `✓`、`○` 或 `·` 状态标记：
 
 ```text
-╭─ ⠋ Release Console ───────────────────────────────────────────╮
-│  SJFCS/repo_template · main · HEAD 3a98a78                    │
-│  Version v2.2.0                                               │
-│                                                               │
-│  1  ✓ Tag        v2.2.0 @ 3a98a78                    已推送   │
-│  2  ○ Changelog  CHANGELOG/CHANGELOG-2.2.0.md        待生成   │
-│  3  ○ Commit     chore(version): bump to v2.2.0      待提交   │
-│  4  ○ Push       main → origin/main                  待推送   │
-│  5  ○ Release    GitHub Release v2.2.0               待创建   │
-╰───────────────────────────────────────────────────────────────╯
+╭─ Release Console ───────────────────────────────────────────╮
+│  remote · main · HEAD 97dc5f0                               │
+│  Version v2.2.0                                             │
+│                                                             │
+│  1  ⠋ Tag        v2.2.0 @ 97dc5f0                  待推送   │
+│  2  ○ Changelog  CHANGELOG/CHANGELOG-2.2.0.md      待生成   │
+│  3  ○ Commit     chore(version): bump to v2.2.0    待提交   │
+│  4  ✓ Push       main → origin/main               已同步   │
+│  5  ○ Release    GitHub Release v2.2.0             待创建   │
+╰─────────────────────────────────────────────────────────────╯
 
-▶ 当前步骤：生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md
-┌─ 执行日志 ────────────────────────────────────────────────────┐
-│  ▶ Changelog · 生成、提交并推送 CHANGELOG/CHANGELOG-2.2.0.md  │
-│  INFO  git_cliff > Using configuration from: cliff.toml        │
-│  $ git cliff --config cliff.toml --latest --prepend ...       │
-│  ✓ 已创建: CHANGELOG/CHANGELOG-2.2.0.md                       │
-└───────────────────────────────────────────────────────────────┘
-[y] 执行   [Enter] 跳过   [a] 全部执行   [n] 暂停   [q] 退出
+▶ 当前步骤：git push origin v2.2.0
+┌─ 执行日志 ──────────────────────────────────────────────────┐
+│  ▶ Tag · 创建并推送 annotated Tag v2.2.0                    │
+│  目标提交: 97dc5f0                                          │
+│  $ git tag -a v2.2.0 -m "Release v2.2.0"                    │
+│  ✓ 已创建 Tag: v2.2.0                                       │
+│  推送 Tag v2.2.0...                                         │
+│  $ git push origin v2.2.0                                   │
+└─────────────────────────────────────────────────────────────┘
+[Ctrl-C] 中断
 ```
 
 版本确认后，清单会显示具体 Tag、changelog 文件名、提交信息、推送目标和 Release

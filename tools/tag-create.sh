@@ -61,7 +61,7 @@ tui_last_success=""
 tui_exit_message=""
 tui_exit_kind="i"
 tui_prompt=""
-tui_busy=""
+tui_active_task=""
 tui_current_step="准备发布"
 tui_spin_index=0
 tui_release_label="Release Console"
@@ -247,13 +247,13 @@ tui_sanitize_text() {
 
 tui_task_row() {
   local inner_width="$1" number="$2" mark="$3" color="$4" label="$5"
-  local detail="$6" state="$7"
-  local prefix="  $number  " prefix_width label_cell state_width
+  local detail="$6" state="$7" state_color="${8:-$color}"
+  local prefix="  $number  " prefix_width label_cell state_cell state_width=8
   local detail_width clipped clipped_width gap
 
   prefix_width=$(tui_text_width "$prefix")
   label_cell=$(tui_fit "$label" 10)
-  state_width=$(tui_text_width "$state")
+  state_cell=$(tui_fit "$state" "$state_width")
   detail_width=$((inner_width - prefix_width - 2 - 11 - state_width - 2))
   ((detail_width >= 3)) || detail_width=3
   clipped=$(tui_clip "$detail" "$detail_width")
@@ -266,7 +266,7 @@ tui_task_row() {
   printf '%s%s%s ' "$C_DIM" "$label_cell" "$C_RESET"
   printf '%s' "$clipped"
   printf '%*s' "$gap" ''
-  printf '%s%s%s ' "$color" "$state" "$C_RESET"
+  printf '%s%s%s ' "$state_color" "$state_cell" "$C_RESET"
 }
 
 tui_term_size() {
@@ -284,6 +284,12 @@ tui_term_size() {
 
   ((tui_cols >= 20)) || tui_cols=80
   ((tui_lines >= 10)) || tui_lines=24
+}
+
+tui_activate_task() {
+  ((tui_enabled)) || return 0
+  tui_active_task="$1"
+  tui_render
 }
 
 tui_log() {
@@ -327,6 +333,10 @@ tui_render() {
   local top_title log_title fill spinner footer
   local version_label display_tag task_tag_detail task_log_detail
   local task_commit_detail task_push_detail task_release_detail
+  local tag_mark tag_color changelog_mark changelog_color
+  local commit_mark commit_color push_mark push_color release_mark release_color
+  local tag_state_color changelog_state_color commit_state_color
+  local push_state_color release_state_color
   local -a log_lines=()
 
   tui_term_size
@@ -341,18 +351,10 @@ tui_render() {
   printf -v margin '%*s' "$left_margin" ''
 
   spinner="${SPINNER_FRAMES[$((tui_spin_index % ${#SPINNER_FRAMES[@]}))]}"
-  if [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
-    top_title="─ $spinner $tui_release_label "
-  else
-    top_title="─ $tui_release_label "
-  fi
+  top_title="─ $tui_release_label "
   fill=$((inner_width - $(tui_text_width "$top_title")))
   ((fill >= 0)) || fill=0
-  if [[ -n "$tui_busy" || "$tui_auto_running" == "1" ]]; then
-    output+="$margin$C_DIM╭─ $C_RESET$C_PROMPT$spinner$C_RESET $C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
-  else
-    output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
-  fi
+  output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
 
   plain="  $tui_repo_line"
   content=$(tui_fit "$plain" "$cell_width")
@@ -391,24 +393,48 @@ tui_render() {
     task_push_detail='detached HEAD'
   fi
 
-  row=$(tui_task_row "$inner_width" 1 "$tui_tag_mark" "$tui_tag_color" \
-    'Tag' "$task_tag_detail" "$tui_tag_text")
+  tag_mark="$tui_tag_mark"
+  tag_color="$tui_tag_color"
+  tag_state_color="$tui_tag_color"
+  changelog_mark="$tui_log_mark"
+  changelog_color="$tui_log_color"
+  changelog_state_color="$tui_log_color"
+  commit_mark="$tui_commit_mark"
+  commit_color="$tui_commit_color"
+  commit_state_color="$tui_commit_color"
+  push_mark="$tui_branch_mark"
+  push_color="$tui_branch_color"
+  push_state_color="$tui_branch_color"
+  release_mark="$tui_release_mark"
+  release_color="$tui_release_color"
+  release_state_color="$tui_release_color"
+
+  case "$tui_active_task" in
+    tag) tag_mark="$spinner"; tag_color="$C_PROMPT" ;;
+    changelog) changelog_mark="$spinner"; changelog_color="$C_PROMPT" ;;
+    commit) commit_mark="$spinner"; commit_color="$C_PROMPT" ;;
+    push) push_mark="$spinner"; push_color="$C_PROMPT" ;;
+    release) release_mark="$spinner"; release_color="$C_PROMPT" ;;
+  esac
+
+  row=$(tui_task_row "$inner_width" 1 "$tag_mark" "$tag_color" \
+    'Tag' "$task_tag_detail" "$tui_tag_text" "$tag_state_color")
   output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
-  row=$(tui_task_row "$inner_width" 2 "$tui_log_mark" "$tui_log_color" \
-    'Changelog' "$task_log_detail" "$tui_log_text")
+  row=$(tui_task_row "$inner_width" 2 "$changelog_mark" "$changelog_color" \
+    'Changelog' "$task_log_detail" "$tui_log_text" "$changelog_state_color")
   output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
-  row=$(tui_task_row "$inner_width" 3 "$tui_commit_mark" "$tui_commit_color" \
-    'Commit' "$task_commit_detail" "$tui_commit_text")
+  row=$(tui_task_row "$inner_width" 3 "$commit_mark" "$commit_color" \
+    'Commit' "$task_commit_detail" "$tui_commit_text" "$commit_state_color")
   output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
-  row=$(tui_task_row "$inner_width" 4 "$tui_branch_mark" "$tui_branch_color" \
-    'Push' "$task_push_detail" "$tui_branch_text")
+  row=$(tui_task_row "$inner_width" 4 "$push_mark" "$push_color" \
+    'Push' "$task_push_detail" "$tui_branch_text" "$push_state_color")
   output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
-  row=$(tui_task_row "$inner_width" 5 "$tui_release_mark" "$tui_release_color" \
-    'Release' "$task_release_detail" "$tui_release_text")
+  row=$(tui_task_row "$inner_width" 5 "$release_mark" "$release_color" \
+    'Release' "$task_release_detail" "$tui_release_text" "$release_state_color")
   output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
 
   output+="$margin$C_DIM╰$(tui_repeat '─' "$inner_width")╯$C_RESET"$'\n\n'
@@ -604,7 +630,6 @@ tui_finish() {
 
   tui_done=1
   tui_auto_running=0
-  tui_busy=""
   tui_prompt=""
   tui_current_step="发布流程结束"
   tui_render
@@ -758,7 +783,6 @@ run_with_spinner() {
 
   if ((tui_enabled)); then
     tui_log c "$message"
-    tui_busy="$message"
     tui_current_step="$message"
     tui_render
 
@@ -774,7 +798,6 @@ run_with_spinner() {
     done
 
     wait "$pid" || status=$?
-    tui_busy=""
     tui_spin_index=0
     tui_render
     return "$status"
@@ -811,7 +834,6 @@ run_logged() {
   fi
 
   tui_log c "$message"
-  tui_busy="$message"
   tui_current_step="$message"
   tui_render
 
@@ -827,7 +849,6 @@ run_logged() {
   done
 
   wait "$pid" || status=$?
-  tui_busy=""
   tui_spin_index=0
   tui_render
   return "$status"
@@ -1062,6 +1083,7 @@ remote_tag_status() {
     output_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-remote.XXXXXX")
     tmp_files+=("$output_file")
 
+    tui_activate_task tag
     if run_with_spinner "$output_file" \
       "检查远端 Tag $tag（git ls-remote）..." \
       env GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 \
@@ -1072,6 +1094,9 @@ remote_tag_status() {
       else
         state=1
       fi
+    fi
+    if ((tui_enabled)); then
+      tui_active_task=""
     fi
   fi
 
@@ -1110,12 +1135,16 @@ release_status() {
   fi
 
   if command -v gh >/dev/null 2>&1; then
+    tui_activate_task release
     if run_with_spinner /dev/null \
       "查询 GitHub Release $tag（gh release view）..." \
       env GH_PROMPT_DISABLED=1 gh release view "$tag"; then
       state=0
     else
       state=1
+    fi
+    if ((tui_enabled)); then
+      tui_active_task=""
     fi
   fi
 
@@ -1166,6 +1195,75 @@ ui_step() {
 
   printf '\n%s▶ %s%s  %s\n' \
     "$C_PROMPT" "$1" "$C_RESET" "$2" >&2
+}
+
+refresh_local_status() {
+  local check_version="$1" ref="" changelog_state=0 ahead=""
+
+  if ref=$(tag_ref_for_version "$check_version"); then
+    target_tag="$ref"
+    tui_tag_mark='○'
+    tui_tag_color="$C_WARN"
+    tui_tag_text='待检查'
+    tui_release_mark='·'
+    tui_release_color="$C_DIM"
+    tui_release_text='待检查'
+  else
+    target_tag="v$check_version"
+    tui_tag_mark='○'
+    tui_tag_color="$C_WARN"
+    tui_tag_text='待创建'
+    tui_release_mark='○'
+    tui_release_color="$C_WARN"
+    tui_release_text='待创建'
+  fi
+
+  changelog_status "$check_version" || changelog_state=$?
+  if ((changelog_state == 2)); then
+    tui_log_mark='✓'
+    tui_log_color="$C_SUCCESS"
+    tui_log_text='已提交'
+    tui_commit_mark='✓'
+    tui_commit_color="$C_SUCCESS"
+    tui_commit_text='已提交'
+  elif ((changelog_state == 1)); then
+    tui_log_mark='○'
+    tui_log_color="$C_WARN"
+    tui_log_text='待提交'
+    tui_commit_mark='○'
+    tui_commit_color="$C_WARN"
+    tui_commit_text='待提交'
+  else
+    tui_log_mark='○'
+    tui_log_color="$C_WARN"
+    tui_log_text='待生成'
+    tui_commit_mark='○'
+    tui_commit_color="$C_WARN"
+    tui_commit_text='待提交'
+  fi
+
+  if [[ -z "$branch" ]]; then
+    tui_branch_mark='·'
+    tui_branch_color="$C_WARN"
+    tui_branch_text='detached'
+  elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || true)
+    if [[ "${ahead:-0}" == "0" ]]; then
+      tui_branch_mark='✓'
+      tui_branch_color="$C_SUCCESS"
+      tui_branch_text='已同步'
+    else
+      tui_branch_mark='○'
+      tui_branch_color="$C_WARN"
+      tui_branch_text='待推送'
+    fi
+  else
+    tui_branch_mark='!'
+    tui_branch_color="$C_WARN"
+    tui_branch_text='未配置'
+  fi
+
+  tui_repo_line="$(repository_label) · ${branch:-detached HEAD} · HEAD $commit"
 }
 
 render_status_overview() {
@@ -1228,7 +1326,7 @@ render_status_overview() {
   if [[ -z "$branch" ]]; then
     tui_branch_mark='·'
     tui_branch_color="$C_WARN"
-    tui_branch_text='detached HEAD'
+    tui_branch_text='detached'
   elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
     ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || true)
     if [[ "${ahead:-0}" == "0" ]]; then
@@ -1392,6 +1490,7 @@ else
       if ((tui_enabled)); then
         version="$suggested_version"
         tui_current_step='确认发布版本'
+        refresh_local_status "$version"
         tui_read_line '创建版本 (vX.Y.Z)' "$suggested_tag" ||
           die '已取消。'
         version="$tui_input"
@@ -1431,6 +1530,11 @@ fi
 git check-ref-format "refs/tags/$target_tag" >/dev/null ||
   die "非法 Tag 名称: $target_tag"
 
+if ((tui_enabled)); then
+  refresh_local_status "$version"
+  tui_render
+fi
+
 if ((!interactive)); then
   if ((existing_tag)); then
     info "Tag 已存在: $target_tag。非交互环境不补全 changelog 与 Release。"
@@ -1467,6 +1571,7 @@ create_tag_and_push() {
   git remote get-url origin >/dev/null 2>&1 ||
     die '未配置 origin remote，无法推送 Tag。'
 
+  tui_activate_task tag
   run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
     git tag -a "$target_tag" -m "Release $target_tag" ||
     die "Tag 创建失败: $target_tag"
@@ -1495,6 +1600,7 @@ create_tag_and_push() {
     tui_release_mark='○'
     tui_release_color="$C_WARN"
     tui_release_text='待创建'
+    tui_active_task=""
     tui_render
   fi
   success "已推送 Tag: $target_tag"
@@ -1504,6 +1610,7 @@ push_tag() {
   git remote get-url origin >/dev/null 2>&1 ||
     die '未配置 origin remote，无法推送 Tag。'
 
+  tui_activate_task tag
   info "推送 Tag $target_tag..."
   if ! run_logged "git push origin $target_tag" git push origin "$target_tag"; then
     warn "Tag 推送失败；下次运行会继续询问。"
@@ -1519,6 +1626,7 @@ push_tag() {
     tui_release_mark='○'
     tui_release_color="$C_WARN"
     tui_release_text='待创建'
+    tui_active_task=""
     tui_render
   fi
   success "已推送 Tag: $target_tag"
@@ -1543,6 +1651,7 @@ generate_changelog() {
   tmp=$(mktemp "${TMPDIR:-/tmp}/release-changelog.XXXXXX")
   tmp_files+=("$tmp")
 
+  tui_activate_task changelog
   info "生成 $notes_rel..."
   if ! run_logged \
     "git cliff --config cliff.toml --latest --prepend $notes_rel" \
@@ -1567,6 +1676,7 @@ generate_changelog() {
     tui_commit_mark='○'
     tui_commit_color="$C_WARN"
     tui_commit_text='待提交'
+    tui_active_task=""
     tui_render
   fi
   success "已创建: $notes_rel"
@@ -1576,6 +1686,7 @@ push_branch() {
   git remote get-url origin >/dev/null 2>&1 ||
     die '未配置 origin remote，无法推送分支。'
 
+  tui_activate_task push
   info "推送分支 $branch..."
   if ! run_logged "git push origin $branch" git push origin "$branch"; then
     warn "分支推送失败；下次运行会继续询问。"
@@ -1586,6 +1697,7 @@ push_branch() {
     tui_branch_mark='✓'
     tui_branch_color="$C_SUCCESS"
     tui_branch_text='已同步'
+    tui_active_task=""
     tui_render
   fi
   success "已推送分支: $branch"
@@ -1603,6 +1715,7 @@ commit_changelog() {
   [[ -f "$ROOT_DIR/$notes_rel" ]] ||
     die "找不到 changelog 文件: $notes_rel"
 
+  tui_activate_task commit
   git add -- "$notes_rel"
 
   if git diff --cached --quiet -- "$notes_rel"; then
@@ -1623,6 +1736,7 @@ commit_changelog() {
     tui_commit_mark='✓'
     tui_commit_color="$C_SUCCESS"
     tui_commit_text='已提交'
+    tui_active_task=""
     tui_render
   fi
   success "已提交 changelog: $notes_rel"
@@ -1653,6 +1767,7 @@ create_release() {
     release_display="gh release create $target_tag --verify-tag --title $target_tag --generate-notes"
   fi
 
+  tui_activate_task release
   if ! run_logged "$release_display" gh "${release_args[@]}"; then
     warn "创建 GitHub Release 失败；下次运行会继续询问。"
     exit 1
@@ -1664,6 +1779,7 @@ create_release() {
     tui_release_mark='✓'
     tui_release_color="$C_SUCCESS"
     tui_release_text='已发布'
+    tui_active_task=""
     tui_render
   fi
   success "已发布 GitHub Release: $target_tag"
