@@ -16,7 +16,8 @@
 | Workflow | `.commitlint-czg/workflow.cjs`                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
 | Adapter  | `commitlint.config.cjs`、`.commitlint-czg/czg.cjs`、`.commitlint-czg/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
 
-`.commitlint-czg/commit.cjs` 是唯一交互式提交入口。
+`.commitlint-czg/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
+`.commitlint-czg/commit.cjs` 负责 AI 摘要与 czg 交互。
 
 ## 统一上下文
 
@@ -85,7 +86,10 @@ CZG_AI_SCOPE_PRIORITY=ai git commit
 CZG_AI_BILINGUAL=0 git commit
 CZG_AI_FAST=0 git commit
 CZG_AI_MANUAL_TYPE=1 git commit
+CZG_NO_SPINNER=1 git commit
 ```
+
+等待动画只在 TTY 中启用；重定向、CI 或设置 `CZG_NO_SPINNER=1` 时自动输出普通文字。
 
 查看当前暂存区解析结果：
 

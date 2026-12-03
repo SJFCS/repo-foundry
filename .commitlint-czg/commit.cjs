@@ -16,6 +16,7 @@ const {
     serializeContext,
     enrichWithAi,
 } = require('./workflow.cjs')
+const { createSpinner } = require('./spinner.cjs')
 
 function runCzg(repoRoot, args, env) {
     const result = spawnSync('czg', args, {
@@ -78,8 +79,8 @@ async function main() {
     }
 
     let enriched
+    const spinner = createSpinner('[czg-ai] 正在生成 AI 摘要...')
     try {
-        console.error('[czg-ai] 正在生成 AI 摘要...')
         enriched = await enrichWithAi({
             policy,
             context,
@@ -92,7 +93,9 @@ async function main() {
                     question,
                 }),
         })
+        spinner.stop('[czg-ai] AI 摘要已生成')
     } catch (error) {
+        spinner.fail('[czg-ai] AI 生成失败')
         console.error(
             `[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`
         )

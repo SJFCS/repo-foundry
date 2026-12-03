@@ -179,6 +179,7 @@ git commit -m "docs: add project README"
 | `.commitlint-czg/resolver.cjs`  | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
 | `.commitlint-czg/workflow.cjs`  | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
 | `commitlint.config.cjs`         | commitlint + cz-git 的薄适配入口                       |
+| `.commitlint-czg/prepare-commit-msg.sh` | Lefthook 调用的 Bash 环境准备入口              |
 | `.commitlint-czg/commit.cjs`    | 唯一的交互式提交入口                                   |
 | `lefthook.yml`                  | 提交钩子的执行顺序与命令配置                           |
 | `.gitleaks.toml`                | 密钥扫描规则与白名单                                   |
@@ -191,14 +192,14 @@ git commit -m "docs: add project README"
 `.commitlint-czg/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
 AI 返回结果先合并进统一提交上下文，再传给 czg；`commitlint.config.cjs` 不再解析 AI
 响应或重复判断路径规则。
-当前 `lefthook.yml` 中的 `czg` 命令从 Bitwarden 的 `deepseek-key` 注入该变量，
+当前 `.commitlint-czg/prepare-commit-msg.sh` 从 Bitwarden 的 `deepseek-key` 注入该变量，
 因此需要先完成 Bitwarden CLI 配置：
 
 ```bash
 git commit
 ```
 
-如果想把密钥改为普通环境变量，请调整 `lefthook.yml` 中的 `czg` 命令。不想使用 AI
+如果想把密钥改为普通环境变量，请调整 `.commitlint-czg/prepare-commit-msg.sh`。不想使用 AI
 或尚未配置模型密钥时，直接传入提交信息：
 
 ```bash
@@ -227,6 +228,7 @@ repo-foundry/
 │   ├── README.md               # 提交模块架构与规则说明
 │   ├── ai.md                   # AI 提交助手与 czg 自定义说明
 │   ├── lefthook.md             # 提交钩子集成说明
+│   ├── prepare-commit-msg.sh   # Lefthook Bash 入口与等待动画
 │   ├── commit.cjs              # 唯一提交入口
 │   ├── policy.cjs              # 提交规则的唯一事实来源
 │   ├── context.cjs             # staged files / diff

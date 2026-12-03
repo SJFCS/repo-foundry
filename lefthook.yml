@@ -13,54 +13,7 @@ prepare-commit-msg:
         czg:
             # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
             interactive: true
-            run: |
-                bash -s -- "{1}" "{2}" <<'BASH'
-                set -euo pipefail
-
-                message_file=${1:?missing commit message file}
-                source_name=${2:-}
-
-                if [[ "$source_name" == "message" ]]; then
-                    exit 0
-                fi
-
-                repo_root=$(git rev-parse --show-toplevel)
-                cd "$repo_root"
-
-                unlock_password=$(/usr/bin/security find-generic-password \
-                    -a "${USER:?}" \
-                    -s bw-duriantouch \
-                    -w) || {
-                    printf 'bw: 无法读取 Keychain 中的 Bitwarden 主密码（未设置或未授权）。\n' >&2
-                    printf 'bw: 首次使用请运行 bw-set-password。\n' >&2
-                    exit 1
-                }
-
-                if session=$(command bw unlock \
-                    --raw \
-                    --passwordfile <(printf '%s' "$unlock_password")); then
-                    export BW_SESSION="$session"
-                else
-                    printf 'bw: 解锁失败，使用普通提交模式。\n' >&2
-                fi
-                unset unlock_password session
-
-                if [[ -n "${BW_SESSION:-}" ]]; then
-                    if api_key=$(command bw get item "deepseek-key" |
-                        jq -r '.fields[] | select(.name == "key") | .value // empty'); then
-                        if [[ -n "$api_key" ]]; then
-                            export CZ_OPENAI_API_KEY="$api_key"
-                        else
-                            printf 'bw: deepseek-key 缺少 key 字段，使用普通提交模式。\n' >&2
-                        fi
-                    else
-                        printf 'bw: 无法读取 deepseek-key，使用普通提交模式。\n' >&2
-                    fi
-                    unset api_key
-                fi
-
-                node ".commitlint-czg/commit.cjs" --hook "$message_file" < /dev/tty
-                BASH
+            run: bash .commitlint-czg/prepare-commit-msg.sh "{1}" "{2}"
             # 关闭路径规则：CZG_NO_RULES=1 git commit
             # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
             # 或者使用 git commit --no-edit
