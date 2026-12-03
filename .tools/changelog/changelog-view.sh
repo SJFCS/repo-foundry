@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # 脚本: tag-auto.sh
@@ -7,7 +6,7 @@
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./tools/changelog-view.sh
+#   ./.tools/changelog/changelog-view.sh
 #
 # 说明:
 #   交互选择 CHANGELOG 并创建对应版本 Tag。
@@ -59,16 +58,16 @@ cd "$ROOT_DIR"
 # ---------------------------------------------------------------------------
 
 latest_tag=$(
-  git tag --list |
-    sed 's/^v//' |
-    grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' |
-    sort -V |
-    tail -n 1 || true
+  git tag --list \
+    | sed 's/^v//' \
+    | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+    | sort -V \
+    | tail -n 1 || true
 )
 
 latest_tag="${latest_tag:-0.0.0}"
 
-IFS=. read -r major minor patch <<< "$latest_tag"
+IFS=. read -r major minor <<<"$latest_tag"
 suggested_tag="${major}.$((minor + 1)).0"
 
 # ---------------------------------------------------------------------------
@@ -92,6 +91,7 @@ if ((${#changelogs[@]} == 0)); then
 fi
 
 # 按语义版本排序
+# shellcheck disable=SC2207
 IFS=$'\n' changelogs=($(printf '%s\n' "${changelogs[@]}" | sort -V))
 unset IFS
 
@@ -99,9 +99,10 @@ unset IFS
 # 选择 CHANGELOG
 # ---------------------------------------------------------------------------
 
+# shellcheck disable=SC2016
 selected=$(
-printf '%s\n' "${changelogs[@]}" |
-    fzf \
+  printf '%s\n' "${changelogs[@]}" \
+    | fzf \
       --delimiter='/' \
       --with-nth='-1' \
       --prompt="CHANGELOG ❯ " \
@@ -123,15 +124,13 @@ printf '%s\n' "${changelogs[@]}" |
       '
 ) || exit 0
 
-
-
 # ---------------------------------------------------------------------------
 # 输入 Tag 版本
 # ---------------------------------------------------------------------------
 
 version=$(
-  printf '%s\n' "$suggested_tag" |
-    fzf \
+  printf '%s\n' "$suggested_tag" \
+    | fzf \
       --print-query \
       --prompt="Tag version ❯ " \
       --height=20% \
@@ -154,8 +153,8 @@ fi
 
 tag="v$version"
 
-if git rev-parse -q --verify "refs/tags/$tag" >/dev/null 2>&1 ||
-   git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1; then
+if git rev-parse -q --verify "refs/tags/$tag" >/dev/null 2>&1 \
+  || git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1; then
   echo "Tag already exists: $version" >&2
   exit 1
 fi

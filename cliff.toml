@@ -24,13 +24,17 @@ body = """
 {% else %}\
     ## [unreleased]
 {% endif %}\
+{% raw %}\n{% endraw %}\
+{% if version %}\
+    [![Release statistics]({{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/CHANGELOG/assets/stats/CHANGELOG-{{ version | trim_start_matches(pat="v") }}.svg)]({{ repo }}/releases/tag/{{ version }})
+{% endif %}\
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags | trim | upper_first }}
     {% for commit in commits
     | filter(attribute="scope")
     | sort(attribute="scope") %}
         - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
-        {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+        {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/CHANGELOG/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
             - (**{{ commit.scope }}**) {{ commit.message }} - {{ self::commit_author(commit=commit) }}{{ self::issue_links(commit=commit, repo=repo) }}
     {%- endfor -%}
     {% raw %}\n{% endraw %}\
@@ -38,7 +42,7 @@ body = """
         {%- if commit.scope -%}
         {% else -%}
             - [`{{ commit.id | truncate(length=7, end="") }}`]({{ repo }}/commit/{{ commit.id }}) \
-            {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/docs/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
+            {% if commit.breaking %} <img src="{{ repo | replace(from='https://github.com/', to='https://raw.githubusercontent.com/') }}/main/CHANGELOG/assets/breaking.svg" alt="BREAKING" height="18" align="absmiddle" style="vertical-align:middle">{% endif %} \
                 - {{ commit.message }} - {{ self::commit_author(commit=commit) }}{{ self::issue_links(commit=commit, repo=repo) }}
         {% endif -%}
     {% endfor -%}
@@ -107,25 +111,25 @@ split_commits = false
 # references and the remaining numbers in lists such as "#1, #2".
 # `$REPO` is replaced with CHANGELOG_REPO by the issue_links template macro.
 link_parsers = [
-    { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
-    { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
+  { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
+  { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
 ]
 # An array of regex based parsers for extracting data from the commit message.
 # Assigns commits to groups.
 # Optionally sets the commit's scope and can decide to exclude commits from further processing.
 # 保持和 commitlint.config.js 统一
 commit_parsers = [
-    { message = "^feat", group = "✨ Features" },
-    { message = "^fix", group = "🐛 Bug Fixes" },
-    { message = "^doc", group = "📝 Documentation" },
-    { message = "^perf", group = "⚡️ Performance" },
-    { message = "^refactor", group = "💡 Refactoring" },
-    { message = "^style", group = "💄 Style" },
-    { message = "^revert", group = "⏪ Revert" },
-    { message = "^test", group = "✅ Tests" },
-    { message = "^chore\\(version\\):", skip = true },
-    { message = "^chore", group = "🔧 Miscellaneous Chores" },
-    { body = "(?i)security", group = "🚨 Security" },
+  { message = "^feat", group = "✨ Features" },
+  { message = "^fix", group = "🐛 Bug Fixes" },
+  { message = "^doc", group = "📝 Documentation" },
+  { message = "^perf", group = "⚡️ Performance" },
+  { message = "^refactor", group = "💡 Refactoring" },
+  { message = "^style", group = "💄 Style" },
+  { message = "^revert", group = "⏪ Revert" },
+  { message = "^test", group = "✅ Tests" },
+  { message = "^chore\\(version\\):", skip = true },
+  { message = "^chore", group = "🔧 Miscellaneous Chores" },
+  { body = "(?i)security", group = "🚨 Security" },
 ]
 # Exclude commits that are not matched by any commit parser.
 # 是否过滤掉没有匹配任何 commit_parsers 规则的提交。

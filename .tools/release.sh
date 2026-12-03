@@ -1026,6 +1026,10 @@ notes_path() {
   printf 'CHANGELOG/CHANGELOG-%s.md' "$1"
 }
 
+stats_path() {
+  printf 'CHANGELOG/assets/stats/CHANGELOG-%s.svg' "$1"
+}
+
 current_ref=$(latest_release_ref) || current_ref=""
 current_version="${current_ref#v}"
 
@@ -1046,12 +1050,14 @@ dirty_output=$(git status --porcelain=v1 --untracked-files=all)
 if [[ -n "$dirty_output" ]]; then
   only_pending_changelog=1
   pending_notes="$(notes_path "$current_version")"
+  pending_stats="$(stats_path "$current_version")"
 
   while IFS= read -r line; do
     path="${line:3}"
     path="${path#\"}"
     path="${path%\"}"
-    [[ "$path" == "$pending_notes" ]] || only_pending_changelog=0
+    [[ "$path" == "$pending_notes" || "$path" == "$pending_stats" ]] \
+      || only_pending_changelog=0
   done <<<"$dirty_output"
 
   if ((! interactive)) || [[ -z "$current_ref" ]] || ((only_pending_changelog == 0)); then
@@ -1651,9 +1657,10 @@ push_tag() {
 }
 
 generate_changelog() {
-  local notes_rel notes_file config token tmp
+  local notes_rel notes_file stats_rel stats_file config token tmp
 
   require_command git-cliff || die '缺少 git-cliff，无法生成 changelog。'
+  require_command node || die '缺少 node，无法生成统计 SVG。'
   [[ -n "$branch" ]] \
     || die '当前处于 detached HEAD，无法提交并推送 changelog。'
   git remote get-url origin >/dev/null 2>&1 \
@@ -1665,6 +1672,8 @@ generate_changelog() {
 
   notes_rel="$(notes_path "$version")"
   notes_file="$ROOT_DIR/$notes_rel"
+  stats_rel="$(stats_path "$version")"
+  stats_file="$ROOT_DIR/$stats_rel"
 
   tmp=$(mktemp "${TMPDIR:-/tmp}/release-changelog.XXXXXX")
   tmp_files+=("$tmp")
@@ -1681,7 +1690,19 @@ generate_changelog() {
   fi
 
   if ! grep -q '^### ' "$tmp"; then
+    rm -f "$tmp"
     die '没有可发布的变更，未创建 changelog。'
+  fi
+
+  mkdir -p "$(dirname -- "$stats_file")"
+  if ! run_logged \
+    "node .tools/changelog/changelog-stats.mjs --latest --output $stats_rel" \
+    node "$ROOT_DIR/.tools/changelog/changelog-stats.mjs" \
+    --config "$config" \
+    --latest \
+    --output "$stats_file"; then
+    rm -f "$tmp"
+    die '生成统计 SVG 失败。'
   fi
 
   mkdir -p "$(dirname -- "$notes_file")"
@@ -1722,7 +1743,8 @@ push_branch() {
 }
 
 commit_changelog() {
-  local notes_rel
+  local notes_rel stats_rel
+  local -a changed
 
   [[ -n "$branch" ]] \
     || die '当前处于 detached HEAD，无法提交并推送 changelog。'
@@ -1732,11 +1754,14 @@ commit_changelog() {
   notes_rel="$(notes_path "$version")"
   [[ -f "$ROOT_DIR/$notes_rel" ]] \
     || die "找不到 changelog 文件: $notes_rel"
+  stats_rel="$(stats_path "$version")"
+  changed=("$notes_rel")
+  [[ -f "$ROOT_DIR/$stats_rel" ]] && changed+=("$stats_rel")
 
   tui_activate_task commit
-  git add -- "$notes_rel"
+  git add -- "${changed[@]}"
 
-  if git diff --cached --quiet -- "$notes_rel"; then
+  if git diff --cached --quiet -- "${changed[@]}"; then
     die "changelog 没有可提交的改动: $notes_rel"
   fi
 
@@ -1758,6 +1783,8 @@ commit_changelog() {
     tui_render
   fi
   success "已提交 changelog: $notes_rel"
+  [[ -f "$ROOT_DIR/$stats_rel" ]] \
+    && success "已提交统计 SVG: $stats_rel"
   push_branch
 }
 

@@ -12,8 +12,13 @@ mkdir -p "$(dirname "$CHANGELOG_MD")"
 GITHUB_TOKEN="$(gh auth token)" \
 git cliff --unreleased --tag "$NEXT_VERSION" --output "$CHANGELOG_MD"
 
+# 2.1 生成对应的统计 SVG
+node .tools/changelog/changelog-stats.mjs \
+  --tag "$NEXT_VERSION" \
+  --range "$(git describe --tags --abbrev=0 HEAD)..HEAD"
+
 # 3. 提交 changelog，并给这个提交打 tag
-git add "$CHANGELOG_MD"
+git add "$CHANGELOG_MD" "CHANGELOG/assets/stats/CHANGELOG-${NEXT_VERSION#v}.svg"
 git commit -m "chore(version): $NEXT_VERSION"
 git tag -a "$NEXT_VERSION" -m "$NEXT_VERSION"
 
@@ -63,7 +68,7 @@ gh release create "$NEXT_VERSION" \
 git-cliff 的版本边界来自 Git tag。当前仓库没有任何 tag 时所有提交都被归入 `unreleased`。查看 tag :
 
 ```bash
-git tag 
+git tag
 # 0
 ```
 

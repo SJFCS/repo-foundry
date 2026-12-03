@@ -12,7 +12,7 @@
 # 说明:
 #   按版本顺序遍历 Git Tag，逐个生成历史 CHANGELOG。
 #   每个版本仅包含上一个 Tag 到当前 Tag 之间的提交。
-#   已存在的文件默认跳过，--force 覆盖。
+#   已存在的文件默认保留正文，仅补齐统计 SVG 和统计卡；--force 覆盖。
 #   兼容 Bash 3.2（macOS 自带），不依赖 brew bash。
 #
 # 参数:
@@ -26,9 +26,10 @@
 #
 # 输出:
 #   CHANGELOG/CHANGELOG-<tag 去掉前导 v>.md
+#   CHANGELOG/assets/stats/CHANGELOG-<tag 去掉前导 v>.svg
 #
 # 依赖:
-#   git git-cliff
+#   git git-cliff node
 #   gh 仅在非 --offline 且未设置 GITHUB_TOKEN 时需要
 # HELP END ------------------------------------------------------------------
 
@@ -38,12 +39,22 @@ set -euo pipefail
 # 基础工具
 # ---------------------------------------------------------------------------
 
-die() { printf '错误: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf '错误: %s\n' "$*" >&2
+  exit 1
+}
 info() { printf '%s\n' "$*"; }
 
+TEMP_FILE=""
+cleanup_temp_file() {
+  [[ -n "$TEMP_FILE" ]] || return 0
+  rm -f -- "$TEMP_FILE"
+}
+trap cleanup_temp_file EXIT
+
 print_help() {
-  sed -n '/^# HELP BEGIN /,/^# HELP END /p' "${BASH_SOURCE[0]}" |
-    sed '1d;$d;s/^# \{0,1\}//'
+  sed -n '/^# HELP BEGIN /,/^# HELP END /p' "${BASH_SOURCE[0]}" \
+    | sed '1d;$d;s/^# \{0,1\}//'
 }
 
 # ---------------------------------------------------------------------------
@@ -52,19 +63,22 @@ print_help() {
 
 ensure_deps() {
   local cmd
-  for cmd in git git-cliff; do
+  for cmd in git git-cliff node; do
     command -v "$cmd" >/dev/null 2>&1 || die "缺少依赖: $cmd"
   done
 
   [[ "$OFFLINE" == "1" ]] && return 0
 
-  [[ -n "${GITHUB_TOKEN:-}" ]] && { export GITHUB_TOKEN; return 0; }
+  [[ -n "${GITHUB_TOKEN:-}" ]] && {
+    export GITHUB_TOKEN
+    return 0
+  }
 
-  command -v gh >/dev/null 2>&1 ||
-    die "缺少依赖: gh；请安装并登录 gh，或设置 GITHUB_TOKEN，或使用 --offline"
+  command -v gh >/dev/null 2>&1 \
+    || die "缺少依赖: gh；请安装并登录 gh，或设置 GITHUB_TOKEN，或使用 --offline"
 
-  GITHUB_TOKEN="$(gh auth token 2>/dev/null)" ||
-    die "无法通过 gh 获取 Token；请执行 gh auth login，或设置 GITHUB_TOKEN，或使用 --offline"
+  GITHUB_TOKEN="$(gh auth token 2>/dev/null)" \
+    || die "无法通过 gh 获取 Token；请执行 gh auth login，或设置 GITHUB_TOKEN，或使用 --offline"
   [[ -n "$GITHUB_TOKEN" ]] || die "gh 返回的 Token 为空"
   export GITHUB_TOKEN
 }
@@ -79,9 +93,9 @@ ensure_deps() {
 is_version_tag() {
   local tag="$1"
   case "$TAG_MODE" in
-    any)    return 0 ;;
-    all)    [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ;;
-    *)      [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
+    any) return 0 ;;
+    all) [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ;;
+    *) [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
   esac
 }
 
@@ -111,7 +125,7 @@ collect_tags() {
 
 tag_range() {
   local i="$1" tag="$2"
-  if (( i == 0 )); then
+  if ((i == 0)); then
     git -C "$ROOT_DIR" rev-parse "$tag^{commit}"
   else
     printf '%s..%s' "${TAGS[$((i - 1))]}" "$tag"
@@ -126,19 +140,28 @@ gen_one() {
   local i="$1" tag="$2"
   local version="${tag#v}"
   local output="$OUTPUT_DIR/CHANGELOG-$version.md"
+  local stats_output="$STATS_DIR/CHANGELOG-$version.svg"
   local range range_label count tmp
   local -a extra
 
+  range="$(tag_range "$i" "$tag")"
+  range_label="$range"
+  ((i == 0)) && range_label="$tag"
+
   if [[ -e "$output" && "$FORCE" != "1" ]]; then
-    info "跳过: $output"
+    info "补齐统计: $output"
+    mkdir -p "$STATS_DIR"
+    node "$STATS_SCRIPT" \
+      --config "$CONFIG" \
+      --tag "$tag" \
+      --range "$range" \
+      --output "$stats_output" \
+      --embed "$output" || die "统计补全失败: $tag"
     return 0
   fi
 
-  range="$(tag_range "$i" "$tag")"
-  range_label="$range"
-  (( i == 0 )) && range_label="$tag"
   count="$(git -C "$ROOT_DIR" rev-list --count "$range")" || count=0
-  if (( count == 0 )); then
+  if ((count == 0)); then
     info "跳过无提交范围: $tag ($range_label)"
     return 0
   fi
@@ -148,19 +171,33 @@ gen_one() {
   extra=()
   [[ "$OFFLINE" == "1" ]] && extra+=(--offline)
 
-  tmp="$(mktemp "$OUTPUT_DIR/.CHANGELOG-$version.XXXXXX")"
-  if ! git-cliff --config "$CONFIG" --tag "$tag" ${extra[@]+"${extra[@]}"} "$range" > "$tmp"; then
+  tmp="$(mktemp "${TMPDIR:-/tmp}/changelog-$version.XXXXXX")"
+  TEMP_FILE="$tmp"
+  if ! git-cliff --config "$CONFIG" --tag "$tag" ${extra[@]+"${extra[@]}"} "$range" >"$tmp"; then
     rm -f "$tmp"
+    TEMP_FILE=""
     die "git-cliff 失败: $tag"
   fi
   if [[ ! -s "$tmp" ]]; then
     rm -f "$tmp"
+    TEMP_FILE=""
     info "跳过空变更: $tag"
     return 0
   fi
 
   chmod 644 "$tmp"
   mv -f "$tmp" "$output"
+  TEMP_FILE=""
+
+  mkdir -p "$STATS_DIR"
+  if ! node "$STATS_SCRIPT" \
+    --config "$CONFIG" \
+    --tag "$tag" \
+    --range "$range" \
+    --output "$stats_output" \
+    --embed "$output"; then
+    die "统计 SVG 生成失败: $tag"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -176,18 +213,24 @@ for arg in "$@"; do
     --offline) OFFLINE=1 ;;
     --all-tags) TAG_MODE=all ;;
     --any-tags) TAG_MODE=any ;;
-    -h|--help) print_help; exit 0 ;;
+    -h | --help)
+      print_help
+      exit 0
+      ;;
     *) die "未知参数: $arg" ;;
   esac
 done
 
-ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG="$ROOT_DIR/cliff.toml"
 OUTPUT_DIR="$ROOT_DIR/CHANGELOG"
+STATS_DIR="$OUTPUT_DIR/assets/stats"
+STATS_SCRIPT="$ROOT_DIR/.tools/changelog/changelog-stats.mjs"
 
-git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
-  die "当前目录不是 Git 仓库"
+git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+  || die "当前目录不是 Git 仓库"
 [[ -f "$CONFIG" ]] || die "找不到配置: $CONFIG"
+[[ -f "$STATS_SCRIPT" ]] || die "找不到统计脚本: $STATS_SCRIPT"
 
 ensure_deps
 mkdir -p "$OUTPUT_DIR"
