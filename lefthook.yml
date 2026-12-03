@@ -40,3 +40,6 @@ commit-msg:
 # 换行符
 # 签名
 # Biome
+# Markdown All in One
+# Biome Format
+# markdownlint-cli2 --fix
