@@ -3,7 +3,8 @@
     // 配置放在仓库根目录，Biome、编辑器扩展和 Lefthook 会自动发现。
     //
     // Markdown/MDX 由 Prettier + markdownlint-cli2 负责，不在这里重复启用，
-    // 否则三个工具会争抢同一批文件，产生反复改写。
+    // 避免多个工具争抢同一批文件，产生反复改写。
+
     "formatter": {
         "enabled": true,
         "indentStyle": "space",
@@ -12,6 +13,7 @@
         "lineWidth": 100,
         "lineEnding": "lf"
     },
+
     "linter": {
         "enabled": true,
         "rules": {
@@ -20,6 +22,7 @@
             "preset": "recommended"
         }
     },
+
     "javascript": {
         "formatter": {
             // 与现有 .cjs 文件保持一致：单引号、按需分号、尾随逗号。
@@ -29,9 +32,17 @@
             "arrowParentheses": "always"
         }
     },
+
     "json": {
         "formatter": {
             "enabled": true
+        }
+    },
+
+    "yaml": {
+        "formatter": {
+            "enabled": true,
+            "indentWidth": 2
         }
     }
 }

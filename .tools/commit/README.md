@@ -9,12 +9,12 @@
 
 提交逻辑按四层拆分，业务规则只维护一份：
 
-| 层       | 位置                                                                             | 职责                                                |
-| -------- | -------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Policy   | `.tools/commit/policy.cjs`                                                       | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core     | `.tools/commit/context.cjs`、`.tools/commit/resolver.cjs`                        | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow | `.tools/commit/workflow.cjs`                                                     | 环境变量输入、AI 优先级、失败回退、统一上下文       |
-| Adapter  | `commitlint.config.cjs`、`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
+| 层       | 位置                                                                         | 职责                                                |
+| -------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| Policy   | `.tools/commit/policy.cjs`                                                   | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
+| Core     | `.tools/commit/context.cjs`、`.tools/commit/resolver.cjs`                    | 读取 staged 文件、路径匹配、scope 合并、默认值      |
+| Workflow | `.tools/commit/workflow.cjs`                                                 | 环境变量输入、AI 优先级、失败回退、统一上下文       |
+| Adapter  | `.commitlintrc.cjs`、`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
 
 `.tools/commit/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
 `.tools/commit/commit.cjs` 负责 AI 摘要与 czg 交互。
@@ -94,7 +94,7 @@ CZG_NO_SPINNER=1 git commit
 查看当前暂存区解析结果：
 
 ```bash
-node commitlint.config.cjs
+node .commitlintrc.cjs
 ```
 
 运行测试：

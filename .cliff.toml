@@ -117,7 +117,7 @@ link_parsers = [
 # An array of regex based parsers for extracting data from the commit message.
 # Assigns commits to groups.
 # Optionally sets the commit's scope and can decide to exclude commits from further processing.
-# 保持和 commitlint.config.js 统一
+# 保持和 .commitlintrc.cjs 统一
 commit_parsers = [
   { message = "^feat", group = "✨ Features" },
   { message = "^fix", group = "🐛 Bug Fixes" },

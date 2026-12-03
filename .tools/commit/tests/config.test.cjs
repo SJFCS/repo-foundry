@@ -24,7 +24,7 @@ test('commitlint entry consumes the serialized context', () => {
         [
             '-e',
             [
-                "const config = require('./commitlint.config.cjs')",
+                "const config = require('./.commitlintrc.cjs')",
                 'console.log(JSON.stringify({',
                 '  type: config.prompt.defaultType,',
                 '  scope: config.prompt.defaultScope,',
@@ -41,7 +41,7 @@ test('commitlint entry consumes the serialized context', () => {
                 ...process.env,
                 CZG_COMMIT_CONTEXT: serializeContext(context),
             },
-        }
+        },
     )
 
     assert.equal(result.status, 0, result.stderr)

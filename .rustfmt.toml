@@ -1,0 +1,10 @@
+# rustfmt：Rust 代码格式化配置。
+# rustfmt 自动查找项目或仓库根目录下的 rustfmt.toml。
+
+max_width            = 100       # 单行最大宽度，超出时根据语法结构换行。
+hard_tabs            = false     # 使用空格缩进，不使用 Tab 字符。
+tab_spaces           = 4         # 每级缩进使用 4 个空格。
+newline_style        = "Unix"    # 统一使用 LF 换行符。
+reorder_imports      = true      # 自动整理 use 导入顺序。
+reorder_modules      = true      # 自动整理模块声明顺序。
+use_small_heuristics = "Default" # 使用默认启发式规则，控制短表达式的换行与布局。

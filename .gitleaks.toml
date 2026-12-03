@@ -1,9 +1,8 @@
 # 避免在源代码文件中直接添加 #gitleaks:allow 注释，你可以将相关规则放到 gitleaks 的配置文件 .gitleaks.toml 中
 [[rules]]
-id = "allow-token"
+id          = "allow-token"
 description = "Allow token"
-regex = "abcdef\\.0123456789abcdef"
-
+regex       = "abcdef\\.0123456789abcdef"
 
 # gitleaks configuration for the beancount-io monorepo.
 # Extends the built-in ruleset; only adds narrowly-scoped allowlists for known
@@ -17,7 +16,7 @@ useDefault = true
 # generic secret in a test file is still caught.
 [[allowlists]]
 description = "JWT fixtures in unit tests"
-targetRules = ["jwt"]
+targetRules = [ "jwt" ]
 paths = [
   '''.*\.test\.tsx?$''',
   '''.*(^|/)__tests__/.*''',
@@ -28,7 +27,7 @@ paths = [
 # Markdown files — a real key elsewhere is still caught.
 [[allowlists]]
 description = "Auth-header placeholders in Markdown docs"
-targetRules = ["curl-auth-header"]
+targetRules = [ "curl-auth-header" ]
 paths = [
   '''.*\.md$''',
 ]
@@ -38,7 +37,7 @@ paths = [
 # Scoped to that rule AND test/HTML paths — real secrets elsewhere still caught.
 [[allowlists]]
 description = "test fixtures - generic-api-key in email/Gitea tests"
-targetRules = ["generic-api-key"]
+targetRules = [ "generic-api-key" ]
 paths = [
   '''.*__tests__/.*''',
   '''.*\.html$''',
@@ -51,7 +50,7 @@ paths = [
 # key in a generated file is still caught.
 [[allowlists]]
 description = "Spec documentation examples in the generated REST client"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''cli/src/cli/api/rest_client/.*\.py$''']
-regexes = ['''(akey|bcio)_7wXzK9mN''']
+targetRules = [ "generic-api-key" ]
+condition   = "AND"
+paths       = [ '''cli/src/cli/api/rest_client/.*\.py$''' ]
+regexes     = [ '''(akey|bcio)_7wXzK9mN''' ]

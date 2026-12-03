@@ -90,11 +90,7 @@ const pathRules = {
         {
             // 覆盖 commitlint 入口及 .tools/commit/ 下的提交模块。
             name: 'commit-config',
-            files: [
-                'commitlint.config.js',
-                'commitlint.config.cjs',
-                '.tools/commit/**',
-            ],
+            files: ['.commitlintrc.cjs', '.tools/commit/**'],
             mode: 'all',
             type: 'fix',
         },

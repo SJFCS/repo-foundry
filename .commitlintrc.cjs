@@ -10,7 +10,7 @@
 const policy = require('./.tools/commit/policy.cjs')
 const { createCommitlintConfig } = require('./.tools/commit/commitlint.cjs')
 const { createCzgPrompt, toPromptState } = require('./.tools/commit/czg.cjs')
-const { contextFromEnvironment, } = require('./.tools/commit/workflow.cjs')
+const { contextFromEnvironment } = require('./.tools/commit/workflow.cjs')
 
 const context = contextFromEnvironment(process.env, { policy })
 const prompt = createCzgPrompt(policy, context)

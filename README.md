@@ -189,7 +189,7 @@ git commit -m "docs: add project README"
 | `.tools/commit/policy.cjs`             | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
 | `.tools/commit/resolver.cjs`           | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
 | `.tools/commit/workflow.cjs`           | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
-| `commitlint.config.cjs`                | commitlint + cz-git 的薄适配入口                       |
+| `.commitlintrc.cjs`                    | commitlint + cz-git 的薄适配入口                       |
 | `.tools/commit/prepare-commit-msg.sh`  | Lefthook 调用的 Bash 环境准备入口                      |
 | `.tools/commit/commit.cjs`             | 唯一的交互式提交入口                                   |
 | `lefthook.yml`                         | 提交钩子的执行顺序与命令配置                           |
@@ -205,7 +205,7 @@ git commit -m "docs: add project README"
 ### AI 提交摘要（可选）
 
 `.tools/commit/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
-AI 返回结果先合并进统一提交上下文，再传给 czg；`commitlint.config.cjs` 不再解析 AI
+AI 返回结果先合并进统一提交上下文，再传给 czg；`.commitlintrc.cjs` 不再解析 AI
 响应或重复判断路径规则。
 当前 `.tools/commit/prepare-commit-msg.sh` 从 Bitwarden 的 `deepseek-key` 注入该变量，
 因此需要先完成 Bitwarden CLI 配置：
@@ -260,7 +260,7 @@ repo-foundry/
 │   └── *.md                    # 工具配置与操作说明
 ├── .gitleaks.toml
 ├── cliff.toml
-├── commitlint.config.cjs       # commitlint / cz-git 适配入口
+├── .commitlintrc.cjs           # commitlint / cz-git 适配入口
 ├── CONTRIBUTING.md
 ├── FORMATTING.md               # 格式化流程与配置说明
 ├── biome.jsonc                 # JS / TS / CSS / JSON / YAML
