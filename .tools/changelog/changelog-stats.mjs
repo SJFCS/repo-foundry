@@ -249,6 +249,26 @@ function statusLayout(label) {
     }
 }
 
+function releaseWindow(statistics, release, timestamp) {
+    const days = statistics.days_passed_since_last_release ?? statistics.commits_timespan ?? 0
+    const previousTimestamp = release.previous?.timestamp
+    if (previousTimestamp && timestamp >= previousTimestamp) {
+        const elapsed = timestamp - previousTimestamp
+        if (elapsed >= 24 * 60 * 60) {
+            return `${days || Math.ceil(elapsed / (24 * 60 * 60))}-day window`
+        }
+
+        const minutes = Math.round(elapsed / 60)
+        if (minutes < 60) {
+            return `${Math.max(1, minutes)}-minute window`
+        }
+
+        return `${Math.round(elapsed / (60 * 60))}-hour window`
+    }
+
+    return days > 0 ? `${days}-day window` : 'single-day window'
+}
+
 function collectStats(release, version, options) {
     const commits = release.commits ?? []
     const statistics = release.statistics ?? {}
@@ -294,11 +314,11 @@ function collectStats(release, version, options) {
     const timestamp = release.timestamp ? new Date(release.timestamp * 1000) : new Date()
     const releaseDate = timestamp.toISOString().slice(0, 10)
     const previousVersion = release.previous?.version ?? ''
-    const days = statistics.commits_timespan ?? 0
     const isUnreleased = options.unreleased || !release.version
     const displayVersion = options.tag || release.version || 'Unreleased'
     const normalizedVersion = isUnreleased ? 'unreleased' : displayVersion.replace(/^v/, '')
     const status = releaseStatus(displayVersion, breaking)
+    const windowText = releaseWindow(statistics, release, timestamp.getTime() / 1000)
 
     return {
         additions,
@@ -306,7 +326,6 @@ function collectStats(release, version, options) {
         commits: statistics.commit_count ?? commits.length,
         conventionalPercent,
         contributors: contributors.size,
-        days,
         deletions,
         displayVersion,
         files,
@@ -318,6 +337,7 @@ function collectStats(release, version, options) {
         previousVersion,
         releaseDate,
         status,
+        windowText,
     }
 }
 
@@ -384,7 +404,6 @@ function renderSvg(template, stats) {
         : stats.previousVersion
           ? `${stats.previousVersion} → ${stats.displayVersion}`
           : 'initial release'
-    const daysText = stats.days > 0 ? `${stats.days}-day window` : 'same-day window'
     const a11y = [
         `${stats.displayVersion} release statistics.`,
         `${stats.commits} commits from ${stats.contributors} contributors.`,
@@ -400,7 +419,7 @@ function renderSvg(template, stats) {
         COMPOSITION_LEGEND: composition.legend,
         CONTRIBUTORS: formatNumber(stats.contributors),
         CONVENTIONAL: `${stats.conventionalPercent}%`,
-        DAYS_TEXT: daysText,
+        DAYS_TEXT: stats.windowText,
         DELETIONS: formatNumber(stats.deletions),
         FILES: formatNumber(stats.files),
         ISSUES: formatNumber(stats.issueRefs),

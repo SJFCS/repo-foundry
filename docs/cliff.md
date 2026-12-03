@@ -62,6 +62,9 @@ node .tools/changelog/changelog-stats.mjs \
 `CHANGELOG/assets/stats/CHANGELOG-<version>.svg`。`changelog-gen-all.sh` 和
 `release.sh` 会自动执行这一步。
 
+统计卡的时间窗口按相邻版本的实际间隔显示：跨天使用天数，同日发布使用小时或分钟，
+因此一天内多次发布也能看出每次发布相距多久。
+
 CHANGELOG 中的图片使用 `raw.githubusercontent.com/.../main/CHANGELOG/assets/...` 绝对
 地址。这样做是因为 GitHub Release 的 Markdown 不保证解析仓库相对路径；同时每个版本
 使用独立文件名，历史统计不会被下一版覆盖。

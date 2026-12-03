@@ -49,7 +49,7 @@
     </g>
 
     <text x="52" y="105" fill="url(#version)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5">v0.1.0</text>
-    <text x="56" y="134" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">2026-11-27 · initial release · same-day window</text>
+    <text x="56" y="134" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">2026-11-27 · initial release · single-day window</text>
     <text x="1146" y="134" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">100% conventional</text>
     <path d="M54 150H1146" stroke="#94a3b8" stroke-opacity="0.14"/>
 
