@@ -131,7 +131,7 @@ require_github_repository() {
   gh auth token --hostname "$host" >/dev/null 2>&1 && auth_ok=1
 
   case "$host" in
-    github.com|*.ghe.com) ;;
+    github.com | *.ghe.com) ;;
     *)
       if ((auth_ok == 0)); then
         echo "错误: 当前 remote 不是 GitHub 仓库: $url" >&2
@@ -250,7 +250,7 @@ while IFS=$'\t' read -r _ number _; do
   if [[ "${#number}" -gt "$number_width" ]]; then
     number_width="${#number}"
   fi
-done <<< "$issues"
+done <<<"$issues"
 
 column_header=$(printf '%-7s %-*s  %s' 'TYPE' "$number_width" 'ISSUE' 'TITLE')
 
@@ -262,23 +262,23 @@ while IFS=$'\t' read -r _ number title; do
     display=$(printf '%-7s %-*s  %s' "$prefix" "$number_width" "$number" "$title")
     association_options+=("$prefix"$'\t'"$number"$'\t'"$display")
   done
-done <<< "$issues"
+done <<<"$issues"
 
 # 前两列保留给解析，第 3 列用于展示。
 fzf_status=0
 selected_associations=$(
-  printf '%s\n' "${association_options[@]}" |
-    fzf --multi \
-        --no-sort \
-        --height=80% \
-        --layout=reverse \
-        --border=rounded \
-        --delimiter=$'\t' \
-        --with-nth=3 \
-        --marker='✓' \
-        --pointer='▶' \
-        --prompt="选择关联（${repository_name}） > " \
-        --header="TAB 多选，每行 = 类型 + ISSUE"$'\n'"$column_header"$'\n'"$legend"
+  printf '%s\n' "${association_options[@]}" \
+    | fzf --multi \
+      --no-sort \
+      --height=80% \
+      --layout=reverse \
+      --border=rounded \
+      --delimiter=$'\t' \
+      --with-nth=3 \
+      --marker='✓' \
+      --pointer='▶' \
+      --prompt="选择关联（${repository_name}） > " \
+      --header="TAB 多选，每行 = 类型 + ISSUE"$'\n'"$column_header"$'\n'"$legend"
 ) || fzf_status=$?
 
 if [[ "$fzf_status" -eq 130 ]]; then
@@ -300,12 +300,12 @@ association_rows=()
 while IFS=$'\t' read -r prefix number _; do
   [[ -z "$prefix" || -z "$number" ]] && continue
   association_rows+=("$prefix"$'\t'"$number")
-done <<< "$selected_associations"
+done <<<"$selected_associations"
 
 # 拼接成 czg 需要的 footer 引用，例如：closes #1, refs #2。
 issue_refs=""
 for association in "${association_rows[@]}"; do
-  IFS=$'\t' read -r prefix number <<< "$association"
+  IFS=$'\t' read -r prefix number <<<"$association"
   [[ -z "$prefix" || -z "$number" ]] && continue
   issue_refs+="${issue_refs:+, }$prefix $number"
 done
