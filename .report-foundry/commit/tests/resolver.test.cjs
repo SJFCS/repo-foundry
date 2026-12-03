@@ -5,11 +5,7 @@ const test = require('node:test')
 
 const policy = require('../policy.cjs')
 const { resolveCommitContext } = require('../resolver.cjs')
-const {
-    prepareContext,
-    serializeContext,
-    parseContext,
-} = require('../workflow.cjs')
+const { prepareContext, serializeContext, parseContext } = require('../workflow.cjs')
 
 test('docs rule fills type and subject and skips scope', () => {
     const context = resolveCommitContext({
@@ -22,12 +18,7 @@ test('docs rule fills type and subject and skips scope', () => {
     assert.equal(context.commit.scope, '')
     assert.equal(context.commit.subject, '更新文档')
     assert.equal(context.commit.breaking, false)
-    assert.deepEqual(context.interaction.skip, [
-        'scope',
-        'breaking',
-        'type',
-        'markBreaking',
-    ])
+    assert.deepEqual(context.interaction.skip, ['scope', 'breaking', 'type', 'markBreaking'])
 })
 
 test('partial matches with the same type merge scopes and subjects', () => {

@@ -27,7 +27,7 @@ All notable changes to this project will be documented in this file. See [conven
 
 ### 💡 Refactoring
 
-- [`5b389a5`](https://github.com/SJFCS/repo_template/commit/5b389a5177143bcfa3bdfafbbcff307f38fde213) - (**📦 packaging**) 💡 Relocate commit tooling to .tools/commit (将提交工具迁移至 .tools/commit) - [@SJFCS](https://github.com/SJFCS)
+- [`5b389a5`](https://github.com/SJFCS/repo_template/commit/5b389a5177143bcfa3bdfafbbcff307f38fde213) - (**📦 packaging**) 💡 Relocate commit tooling to .report-foundry/commit (将提交工具迁移至 .report-foundry/commit) - [@SJFCS](https://github.com/SJFCS)
 
 ### 📝 Documentation
 

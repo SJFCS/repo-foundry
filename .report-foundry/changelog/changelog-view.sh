@@ -6,7 +6,7 @@
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./.tools/changelog/changelog-view.sh
+#   ./.report-foundry/changelog/changelog-view.sh
 #
 # 说明:
 #   交互选择 CHANGELOG 并创建对应版本 Tag。

@@ -6,10 +6,7 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const {
-    loadAiSettings,
-    requestCompletion,
-} = require('../ai/client.cjs')
+const { loadAiSettings, requestCompletion } = require('../ai/client.cjs')
 
 test('loads repository settings after global settings', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'commit-client-'))
@@ -22,14 +19,14 @@ test('loads repository settings after global settings', () => {
         JSON.stringify({
             apiEndpoint: 'https://global.example/v1',
             apiModel: 'global-model',
-        })
+        }),
     )
     writeFileSync(
         path.join(repo, '.czrc'),
         JSON.stringify({
             apiModel: 'repo-model',
             apiExtraBody: { temperature: 0 },
-        })
+        }),
     )
 
     const settings = loadAiSettings({

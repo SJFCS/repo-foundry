@@ -28,11 +28,7 @@ function loadAiSettings({
     ]
     const fileConfig = Object.assign({}, ...configs)
     return {
-        token:
-            env.CZ_OPENAI_TOKEN ||
-            env.CZ_OPENAI_API_KEY ||
-            fileConfig.openAIToken ||
-            '',
+        token: env.CZ_OPENAI_TOKEN || env.CZ_OPENAI_API_KEY || fileConfig.openAIToken || '',
         endpoint: fileConfig.apiEndpoint || defaultEndpoint,
         model: fileConfig.apiModel || defaultModel,
         extraBody: fileConfig.apiExtraBody || {},

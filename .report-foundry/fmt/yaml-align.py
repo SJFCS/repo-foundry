@@ -140,7 +140,7 @@ def format_file(path):
 
 def main(paths):
     if not paths:
-        print("usage: .tools/fmt/yaml-align.py <file> [...]", file=sys.stderr)
+        print("usage: .report-foundry/fmt/yaml-align.py <file> [...]", file=sys.stderr)
         return 2
 
     status = 0

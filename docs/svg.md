@@ -1,5 +1,5 @@
 状态判定
-仅支持三种状态，逻辑在 .tools/changelog/changelog-stats.mjs:222：
+仅支持三种状态，逻辑在 .report-foundry/changelog/changelog-stats.mjs:222：
 
 - BREAKING：任意 commit.breaking === true，优先级最高。
 - PRE-RELEASE：版本号包含 -，且没有 breaking。

@@ -225,7 +225,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIG="$ROOT_DIR/cliff.toml"
 OUTPUT_DIR="$ROOT_DIR/CHANGELOG"
 STATS_DIR="$OUTPUT_DIR/assets/stats"
-STATS_SCRIPT="$ROOT_DIR/.tools/changelog/changelog-stats.mjs"
+STATS_SCRIPT="$ROOT_DIR/.report-foundry/changelog/changelog-stats.mjs"
 
 git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
   || die "当前目录不是 Git 仓库"

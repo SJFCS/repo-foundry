@@ -21,9 +21,7 @@ function readRepositoryRoot(cwd = process.cwd()) {
 }
 
 function readStagedFiles(cwd = process.cwd()) {
-    return runGit(['diff', '--cached', '--name-only'], { cwd })
-        .split(/\r?\n/)
-        .filter(Boolean)
+    return runGit(['diff', '--cached', '--name-only'], { cwd }).split(/\r?\n/).filter(Boolean)
 }
 
 function readStagedDiff({
@@ -34,10 +32,7 @@ function readStagedDiff({
 } = {}) {
     const revision = allChanges ? 'HEAD' : '--cached'
     const excludes = ignore.map((item) => `:(exclude)${item}`)
-    const diff = runGit(
-        ['diff', '--no-ext-diff', revision, '--', ...excludes],
-        { cwd }
-    )
+    const diff = runGit(['diff', '--no-ext-diff', revision, '--', ...excludes], { cwd })
     return Number.isFinite(limit) ? diff.slice(0, limit) : diff
 }
 

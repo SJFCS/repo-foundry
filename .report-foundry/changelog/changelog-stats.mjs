@@ -11,8 +11,8 @@ const DEFAULT_TEMPLATE = resolve(ROOT_DIR, 'CHANGELOG/assets/templates/release-s
 
 function printHelp() {
     console.log(`Usage:
-  .tools/changelog/changelog-stats.mjs --latest [options]
-  .tools/changelog/changelog-stats.mjs --tag v1.2.3 --range v1.2.2..v1.2.3 [options]
+  .report-foundry/changelog/changelog-stats.mjs --latest [options]
+  .report-foundry/changelog/changelog-stats.mjs --tag v1.2.3 --range v1.2.2..v1.2.3 [options]
 
 Options:
   --latest            Use the latest tagged release

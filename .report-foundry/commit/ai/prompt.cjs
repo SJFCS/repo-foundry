@@ -4,11 +4,9 @@ function typeValues(types) {
     return [
         ...new Set(
             types
-                .map((item) =>
-                    typeof item === 'string' ? item : item && item.value
-                )
+                .map((item) => (typeof item === 'string' ? item : item && item.value))
                 .map((value) => String(value || '').trim())
-                .filter(Boolean)
+                .filter(Boolean),
         ),
     ]
 }
@@ -44,12 +42,8 @@ function buildAiPrompt({
 } = {}) {
     const availableTypes = typeValues(types)
     const availableScopes = scopeValues(scopes)
-    const typeList = availableTypes.length
-        ? availableTypes.join(', ')
-        : '(none)'
-    const scopeList = availableScopes.length
-        ? availableScopes.join(', ')
-        : '(none)'
+    const typeList = availableTypes.length ? availableTypes.join(', ') : '(none)'
+    const scopeList = availableScopes.length ? availableScopes.join(', ') : '(none)'
     const overrideLines = Object.entries(scopeOverrides || {})
         .map(([type, values]) => {
             const list = scopeValues(values)
@@ -73,9 +67,7 @@ function buildAiPrompt({
             : availableScopes.length
               ? 'Choose exactly one available scope that best matches the diff; do not return an empty scope or invent a scope.'
               : 'Return an empty scope because no scopes are available.'
-    const scopeExample = availableScopes.length
-        ? '<one available scope>'
-        : '<empty string>'
+    const scopeExample = availableScopes.length ? '<one available scope>' : '<empty string>'
 
     return `Analyze the following Git diff and produce one commit message.
 Available types: ${typeList}

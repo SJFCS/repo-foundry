@@ -37,12 +37,12 @@ test('formats type, scope, emoji, body and breaking change', () => {
             breaking: 'drop old API',
             footer: '',
         },
-        { policy, context: context() }
+        { policy, context: context() },
     )
 
     assert.equal(
         message,
-        'feat(api)!: ✨ add feature\n\na detailed body\n\nBREAKING CHANGE: drop old API'
+        'feat(api)!: ✨ add feature\n\na detailed body\n\nBREAKING CHANGE: drop old API',
     )
 })
 
@@ -59,7 +59,7 @@ test('explicit rule breaking=false overrides the interactive answer', () => {
             context: context({
                 commit: { type: 'docs', breaking: false, scope: '' },
             }),
-        }
+        },
     )
 
     assert.equal(message, 'docs: 📝 update docs')
@@ -80,11 +80,8 @@ test('normalizes issue prefixes and uses the context footer as fallback', () => 
             context: context({
                 commit: { footer: 'closes #1, #2' },
             }),
-        }
+        },
     )
 
-    assert.equal(
-        message,
-        'feat(api): ✨ add feature\n\nbody\n\ncloses #1, closes #2'
-    )
+    assert.equal(message, 'feat(api): ✨ add feature\n\nbody\n\ncloses #1, closes #2')
 })

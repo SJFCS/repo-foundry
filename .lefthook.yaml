@@ -28,7 +28,7 @@ pre-commit:
 
     yaml-format:
       glob: "{*.yaml,*.yml,.yamlfmt,.yamllint}"
-      run: yamlfmt {staged_files} && python3 .tools/fmt/yaml-align.py {staged_files}
+      run: yamlfmt {staged_files} && python3 .report-foundry/fmt/yaml-align.py {staged_files}
       stage_fixed: true
 
     yaml-lint:
@@ -87,7 +87,6 @@ pre-commit:
       run: taplo fmt {staged_files}  # ssx
       stage_fixed: true              # ss
 
-
       # Terraform fmt 没有配置文件，格式由命令自身保证。
     terraform-format:  # ss
       glob: "*.{tf,tfvars,hcl}"
@@ -125,7 +124,7 @@ prepare-commit-msg:
     czg:
       # 临时跳过 czg : LEFTHOOK_EXCLUDE=czg git commit
       interactive: true
-      run: bash .tools/commit/prepare-commit-msg.sh "{1}" "{2}"
+      run: bash .report-foundry/commit/prepare-commit-msg.sh "{1}" "{2}"
       # 关闭路径规则：CZG_NO_RULES=1 git commit
       # 配置跳过编辑器,只针对当前这一个 Git 仓库生效 git config --local core.editor cat
       # 或者使用 git commit --no-edit

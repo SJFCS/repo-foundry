@@ -14,11 +14,7 @@ function createCommitlintConfig(policy, prompt) {
             },
         },
         rules: {
-            'type-enum': [
-                2,
-                'always',
-                policy.types.map(({ value }) => value),
-            ],
+            'type-enum': [2, 'always', policy.types.map(({ value }) => value)],
             'type-empty': [2, 'never'],
             'subject-empty': [2, 'never'],
         },

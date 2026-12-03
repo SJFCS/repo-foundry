@@ -50,10 +50,10 @@ git cliff --offline --config ./cliff.toml -o CHANGELOG.md
 
 ```bash
 # 最新 Tag
-node .tools/changelog/changelog-stats.mjs --latest
+node .report-foundry/changelog/changelog-stats.mjs --latest
 
 # 指定范围
-node .tools/changelog/changelog-stats.mjs \
+node .report-foundry/changelog/changelog-stats.mjs \
   --tag v3.5.0 \
   --range v3.4.0..v3.5.0
 ```

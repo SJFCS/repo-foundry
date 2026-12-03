@@ -88,9 +88,9 @@ const pathRules = {
             skip: ['breaking'],
         },
         {
-            // 覆盖 commitlint 入口及 .tools/commit/ 下的提交模块。
+            // 覆盖 commitlint 入口及 .report-foundry/commit/ 下的提交模块。
             name: 'commit-config',
-            files: ['.commitlintrc.cjs', '.tools/commit/**'],
+            files: ['.commitlintrc.cjs', '.report-foundry/commit/**'],
             mode: 'all',
             type: 'fix',
         },

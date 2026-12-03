@@ -4,10 +4,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 
 const policy = require('../policy.cjs')
-const {
-    parseAiResponse,
-    normalizeScope,
-} = require('../ai/parser.cjs')
+const { parseAiResponse, normalizeScope } = require('../ai/parser.cjs')
 
 const types = policy.types.map(({ value }) => value)
 
@@ -23,7 +20,7 @@ test('parses fenced JSON and cleans commit fields', () => {
             }),
             '```',
         ].join('\n'),
-        types
+        types,
     )
 
     assert.deepEqual(result, {
@@ -35,10 +32,7 @@ test('parses fenced JSON and cleans commit fields', () => {
 })
 
 test('falls back to plain text subject for non-JSON responses', () => {
-    const result = parseAiResponse(
-        'fix: 修正 AI 返回格式。',
-        types
-    )
+    const result = parseAiResponse('fix: 修正 AI 返回格式。', types)
 
     assert.deepEqual(result, {
         type: '',
@@ -50,8 +44,5 @@ test('falls back to plain text subject for non-JSON responses', () => {
 
 test('rejects unknown scopes when custom scopes are disabled', () => {
     assert.equal(normalizeScope('unknown', ['api'], ',', false), '')
-    assert.equal(
-        normalizeScope('unknown', ['api'], ',', true),
-        'unknown'
-    )
+    assert.equal(normalizeScope('unknown', ['api'], ',', true), 'unknown')
 })

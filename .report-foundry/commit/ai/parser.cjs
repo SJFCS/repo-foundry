@@ -8,7 +8,7 @@ function cleanSubject(value) {
         .replace(/[.。]$/, '')
         .replace(
             /^(?:feat|fix|docs|perf|refactor|style|revert|test|chore|build|ci)(?:\([^)]*\))?!?:\s*/i,
-            ''
+            '',
         )
         .replace(/^["']|["']$/g, '')
         .trim()
@@ -32,9 +32,7 @@ function cleanScope(value) {
 
 function normalizeType(value, types) {
     const values = types.map((item) =>
-        typeof item === 'string'
-            ? item
-            : String((item && item.value) || '')
+        typeof item === 'string' ? item : String((item && item.value) || ''),
     )
     const normalized = String(value || '')
         .trim()
@@ -46,12 +44,8 @@ function normalizeType(value, types) {
     return (
         values.find((type) => type.toLowerCase() === normalized) ||
         values.find((type) => {
-            const escaped = type
-                .toLowerCase()
-                .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-            return new RegExp(
-                `(^|[^a-z0-9_-])${escaped}([^a-z0-9_-]|$)`
-            ).test(normalized)
+            const escaped = type.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            return new RegExp(`(^|[^a-z0-9_-])${escaped}([^a-z0-9_-]|$)`).test(normalized)
         }) ||
         ''
     )
@@ -108,9 +102,7 @@ function parseAiResponse(content, types) {
             type: normalizeType(parsed.type, types),
             scope: cleanScope(parsed.scope),
             subject: cleanSubject(parsed.subject || parsed.message),
-            body: cleanBody(
-                parsed.body || parsed.details || parsed.description
-            ),
+            body: cleanBody(parsed.body || parsed.details || parsed.description),
         }
     }
 
@@ -121,9 +113,7 @@ function responseText(value) {
     if (typeof value === 'string') return value
     if (Array.isArray(value)) {
         return value
-            .map((item) =>
-                item && typeof item.text === 'string' ? item.text : ''
-            )
+            .map((item) => (item && typeof item.text === 'string' ? item.text : ''))
             .join('')
     }
     return ''

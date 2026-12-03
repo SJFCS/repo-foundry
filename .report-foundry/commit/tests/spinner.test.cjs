@@ -44,10 +44,7 @@ test('TTY spinner renders a frame and clears the waiting line', () => {
     spinner.stop('处理完成')
 
     assert.match(sink.read(), /⠋ 正在处理\.\.\./)
-    assert.match(
-        sink.read(),
-        /\r\x1b\[K\x1b\[32m✔\x1b\[0m 处理完成\n$/
-    )
+    assert.match(sink.read(), /\r\x1b\[K\x1b\[32m✔\x1b\[0m 处理完成\n$/)
 })
 
 test('CZG_NO_SPINNER disables animation', () => {
@@ -98,8 +95,5 @@ test('TTY failure renders a red cross', () => {
 
     spinner.fail('处理失败')
 
-    assert.match(
-        sink.read(),
-        /\r\x1b\[K\x1b\[31m✖\x1b\[0m 处理失败\n$/
-    )
+    assert.match(sink.read(), /\r\x1b\[K\x1b\[31m✖\x1b\[0m 处理失败\n$/)
 })

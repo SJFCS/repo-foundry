@@ -13,7 +13,7 @@ GITHUB_TOKEN="$(gh auth token)" \
 git cliff --unreleased --tag "$NEXT_VERSION" --output "$CHANGELOG_MD"
 
 # 2.1 生成对应的统计 SVG
-node .tools/changelog/changelog-stats.mjs \
+node .report-foundry/changelog/changelog-stats.mjs \
   --tag "$NEXT_VERSION" \
   --range "$(git describe --tags --abbrev=0 HEAD)..HEAD"
 

@@ -87,7 +87,7 @@ docs: refresh repository guide
 `CHANGELOG/`，每个文件只覆盖相邻 Tag 之间的提交。
 
 ```bash
-./.tools/changelog/changelog-gen-all.sh
+./.report-foundry/changelog/changelog-gen-all.sh
 ```
 
 已存在的 CHANGELOG 会保留正文，只补齐对应版本的统计 SVG 和图卡。
@@ -97,7 +97,7 @@ docs: refresh repository guide
 不需要手工修改图形：
 
 ```bash
-node .tools/changelog/changelog-stats.mjs --latest
+node .report-foundry/changelog/changelog-stats.mjs --latest
 ```
 
 <h3 align="center">03 · 用可恢复的流程发布</h3>
@@ -156,65 +156,65 @@ git commit -m "docs: add project README"
 确认工作区干净并已推送当前分支，然后运行：
 
 ```bash
-./.tools/release.sh
+./.report-foundry/release.sh
 ```
 
 也可以直接指定版本：
 
 ```bash
-./.tools/release.sh v3.6.0
+./.report-foundry/release.sh v3.6.0
 ```
 
 <a name="commands"></a>
 <h2 align="center">常用命令</h2>
 
-| 命令                                                 | 作用                                                          |
-| ---------------------------------------------------- | ------------------------------------------------------------- |
-| `lefthook install`                                   | 安装本地 Git 钩子                                             |
-| `./.tools/release.sh`                                | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
-| `./.tools/release.sh --no-tui`                       | 使用行内输出，适合不支持全屏 TUI 的终端                       |
-| `./.tools/changelog/changelog-gen-all.sh`            | 为所有历史语义版本生成 CHANGELOG                              |
-| `node .tools/changelog/changelog-stats.mjs --latest` | 生成最新版本的统计 SVG                                        |
-| `./.tools/changelog/changelog-view.sh`               | 浏览 CHANGELOG 并创建版本 Tag                                 |
-| `./.tools/issue-github-czg.sh`                       | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
-| `node --test .tools/commit/tests`                    | 运行提交规则、AI 解析与上下文适配测试                         |
-| `LEFTHOOK_EXCLUDE=czg git commit`                    | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
-| `CZG_NO_RULES=1 git commit`                          | 临时关闭路径规则自动填充                                      |
+| 命令                                                          | 作用                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------- |
+| `lefthook install`                                            | 安装本地 Git 钩子                                             |
+| `./.report-foundry/release.sh`                                | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.report-foundry/release.sh --no-tui`                       | 使用行内输出，适合不支持全屏 TUI 的终端                       |
+| `./.report-foundry/changelog/changelog-gen-all.sh`            | 为所有历史语义版本生成 CHANGELOG                              |
+| `node .report-foundry/changelog/changelog-stats.mjs --latest` | 生成最新版本的统计 SVG                                        |
+| `./.report-foundry/changelog/changelog-view.sh`               | 浏览 CHANGELOG 并创建版本 Tag                                 |
+| `./.report-foundry/issue-github-czg.sh`                       | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
+| `node --test .report-foundry/commit/tests`                    | 运行提交规则、AI 解析与上下文适配测试                         |
+| `LEFTHOOK_EXCLUDE=czg git commit`                             | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
+| `CZG_NO_RULES=1 git commit`                                   | 临时关闭路径规则自动填充                                      |
 
 <a name="configuration"></a>
 <h2 align="center">配置地图</h2>
 
-| 文件                                   | 职责                                                   |
-| -------------------------------------- | ------------------------------------------------------ |
-| `.tools/commit/policy.cjs`             | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
-| `.tools/commit/resolver.cjs`           | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
-| `.tools/commit/workflow.cjs`           | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
-| `.commitlintrc.cjs`                    | commitlint + cz-git 的薄适配入口                       |
-| `.tools/commit/prepare-commit-msg.sh`  | Lefthook 调用的 Bash 环境准备入口                      |
-| `.tools/commit/commit.cjs`             | 唯一的交互式提交入口                                   |
-| `lefthook.yml`                         | 提交钩子的执行顺序与命令配置                           |
-| `biome.jsonc`、`.prettierrc.json` 等   | 根目录格式化工具配置                                   |
-| `FORMATTING.md`                        | 格式化流程、依赖安装与注意事项                         |
-| `.gitleaks.toml`                       | 密钥扫描规则与白名单                                   |
-| `cliff.toml`                           | CHANGELOG 分组、模板、Issue 链接和版本范围             |
-| `.tools/changelog/changelog-stats.mjs` | 从 git-cliff JSON 渲染版本统计 SVG                     |
-| `CHANGELOG/assets/templates/`          | CHANGELOG 的 SVG 模板                                  |
-| `.github/workflows/release.yml`        | 版本 Tag 触发的 GitHub Release                         |
-| `.tools/release.sh`                    | 发布状态检查、补全与 GitHub Release 创建               |
+| 文件                                            | 职责                                                   |
+| ----------------------------------------------- | ------------------------------------------------------ |
+| `.report-foundry/commit/policy.cjs`             | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
+| `.report-foundry/commit/resolver.cjs`           | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
+| `.report-foundry/commit/workflow.cjs`           | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
+| `.commitlintrc.cjs`                             | commitlint + cz-git 的薄适配入口                       |
+| `.report-foundry/commit/prepare-commit-msg.sh`  | Lefthook 调用的 Bash 环境准备入口                      |
+| `.report-foundry/commit/commit.cjs`             | 唯一的交互式提交入口                                   |
+| `lefthook.yml`                                  | 提交钩子的执行顺序与命令配置                           |
+| `biome.jsonc`、`.prettierrc.json` 等            | 根目录格式化工具配置                                   |
+| `FORMATTING.md`                                 | 格式化流程、依赖安装与注意事项                         |
+| `.gitleaks.toml`                                | 密钥扫描规则与白名单                                   |
+| `cliff.toml`                                    | CHANGELOG 分组、模板、Issue 链接和版本范围             |
+| `.report-foundry/changelog/changelog-stats.mjs` | 从 git-cliff JSON 渲染版本统计 SVG                     |
+| `CHANGELOG/assets/templates/`                   | CHANGELOG 的 SVG 模板                                  |
+| `.github/workflows/release.yml`                 | 版本 Tag 触发的 GitHub Release                         |
+| `.report-foundry/release.sh`                    | 发布状态检查、补全与 GitHub Release 创建               |
 
 ### AI 提交摘要（可选）
 
-`.tools/commit/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
+`.report-foundry/commit/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
 AI 返回结果先合并进统一提交上下文，再传给 czg；`.commitlintrc.cjs` 不再解析 AI
 响应或重复判断路径规则。
-当前 `.tools/commit/prepare-commit-msg.sh` 从 Bitwarden 的 `deepseek-key` 注入该变量，
+当前 `.report-foundry/commit/prepare-commit-msg.sh` 从 Bitwarden 的 `deepseek-key` 注入该变量，
 因此需要先完成 Bitwarden CLI 配置：
 
 ```bash
 git commit
 ```
 
-如果想把密钥改为普通环境变量，请调整 `.tools/commit/prepare-commit-msg.sh`。不想使用 AI
+如果想把密钥改为普通环境变量，请调整 `.report-foundry/commit/prepare-commit-msg.sh`。不想使用 AI
 或尚未配置模型密钥时，直接传入提交信息：
 
 ```bash
@@ -234,7 +234,7 @@ repo-foundry/
 ├── .github/
 │   └── workflows/
 │       └── release.yml         # Tag 触发的 GitHub Release
-├── .tools/
+├── .report-foundry/
 │   ├── release.sh              # 可恢复的发布控制台
 │   ├── changelog/
 │   │   ├── changelog-gen-all.sh # 生成全部历史 CHANGELOG
@@ -279,10 +279,10 @@ repo-foundry/
 
 - [版本、Tag 与 GitHub Release](docs/Tag%20与%20GitHub%20Release.md)
 - [git-cliff 配置与工作流](docs/cliff.md)
-- [提交模块（czg + commitlint）](.tools/commit/README.md)
+- [提交模块（czg + commitlint）](.report-foundry/commit/README.md)
 - [代码与文档格式化](FORMATTING.md)
-- [Lefthook 提交钩子](.tools/commit/lefthook.md)
-- [AI 提交助手](.tools/commit/ai.md)
+- [Lefthook 提交钩子](.report-foundry/commit/lefthook.md)
+- [AI 提交助手](.report-foundry/commit/ai.md)
 - [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)
 - [参与贡献](CONTRIBUTING.md)
 

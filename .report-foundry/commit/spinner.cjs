@@ -22,9 +22,7 @@ function formatStatus(mark, color, message, stream, env) {
         String(env.TERM || '').toLowerCase() !== 'dumb' &&
         !Object.prototype.hasOwnProperty.call(env, 'NO_COLOR')
 
-    return useColor
-        ? `${color}${mark}${RESET} ${message}`
-        : `${mark} ${message}`
+    return useColor ? `${color}${mark}${RESET} ${message}` : `${mark} ${message}`
 }
 
 function createSpinner(message, options = {}) {

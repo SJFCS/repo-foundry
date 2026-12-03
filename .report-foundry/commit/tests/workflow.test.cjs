@@ -177,7 +177,7 @@ test('AI receives scopes discovered from conflicting path rules', async () => {
 
     assert.deepEqual(
         context.interaction.candidates.scope.map(({ name }) => name),
-        ['web-client', 'http-api']
+        ['web-client', 'http-api'],
     )
     assert.equal(enriched.commit.type, 'feat')
     assert.equal(enriched.commit.scope, 'web-client')

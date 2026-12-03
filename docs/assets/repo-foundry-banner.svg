@@ -83,7 +83,7 @@
 
       <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
         <text x="28" y="82" fill="#64748b" font-size="12">$</text>
-        <text x="45" y="82" fill="#e2e8f0" font-size="14">./.tools/release.sh</text>
+        <text x="45" y="82" fill="#e2e8f0" font-size="14">./.report-foundry/release.sh</text>
         <path d="M28 102h356" stroke="#94a3b8" stroke-opacity="0.14"/>
 
         <text x="28" y="132" fill="#64748b" font-size="10.5" letter-spacing="1.25">COMMIT</text>

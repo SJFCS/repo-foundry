@@ -9,15 +9,15 @@
 
 提交逻辑按四层拆分，业务规则只维护一份：
 
-| 层       | 位置                                                                         | 职责                                                |
-| -------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
-| Policy   | `.tools/commit/policy.cjs`                                                   | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core     | `.tools/commit/context.cjs`、`.tools/commit/resolver.cjs`                    | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow | `.tools/commit/workflow.cjs`                                                 | 环境变量输入、AI 优先级、失败回退、统一上下文       |
-| Adapter  | `.commitlintrc.cjs`、`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
+| 层       | 位置                                                                                           | 职责                                                |
+| -------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Policy   | `.report-foundry/commit/policy.cjs`                                                            | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
+| Core     | `.report-foundry/commit/context.cjs`、`.report-foundry/commit/resolver.cjs`                    | 读取 staged 文件、路径匹配、scope 合并、默认值      |
+| Workflow | `.report-foundry/commit/workflow.cjs`                                                          | 环境变量输入、AI 优先级、失败回退、统一上下文       |
+| Adapter  | `.commitlintrc.cjs`、`.report-foundry/commit/czg.cjs`、`.report-foundry/commit/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
 
-`.tools/commit/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
-`.tools/commit/commit.cjs` 负责 AI 摘要与 czg 交互。
+`.report-foundry/commit/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
+`.report-foundry/commit/commit.cjs` 负责 AI 摘要与 czg 交互。
 
 ## 统一上下文
 
@@ -54,13 +54,13 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 
 ## 修改规则
 
-- 类型、emoji、默认 scope、Issue 前缀：`.tools/commit/policy.cjs`
-- 暂存路径自动填充：`.tools/commit/policy.cjs` 的 `pathRules.rules`
-- 路径匹配或 scope 合并：`.tools/commit/resolver.cjs`
-- AI Prompt：`.tools/commit/ai/prompt.cjs`
-- AI 返回校验：`.tools/commit/ai/parser.cjs`
-- AI、规则和用户覆盖的优先级：`.tools/commit/workflow.cjs`
-- czg 提示文案或 commitlint rules：`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs`
+- 类型、emoji、默认 scope、Issue 前缀：`.report-foundry/commit/policy.cjs`
+- 暂存路径自动填充：`.report-foundry/commit/policy.cjs` 的 `pathRules.rules`
+- 路径匹配或 scope 合并：`.report-foundry/commit/resolver.cjs`
+- AI Prompt：`.report-foundry/commit/ai/prompt.cjs`
+- AI 返回校验：`.report-foundry/commit/ai/parser.cjs`
+- AI、规则和用户覆盖的优先级：`.report-foundry/commit/workflow.cjs`
+- czg 提示文案或 commitlint rules：`.report-foundry/commit/czg.cjs`、`.report-foundry/commit/commitlint.cjs`
 
 路径规则字段：
 
@@ -100,5 +100,5 @@ node .commitlintrc.cjs
 运行测试：
 
 ```bash
-node --test .tools/commit/tests
+node --test .report-foundry/commit/tests
 ```

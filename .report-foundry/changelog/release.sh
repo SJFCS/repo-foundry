@@ -1696,8 +1696,8 @@ generate_changelog() {
 
   mkdir -p "$(dirname -- "$stats_file")"
   if ! run_logged \
-    "node .tools/changelog/changelog-stats.mjs --latest --output $stats_rel" \
-    node "$ROOT_DIR/.tools/changelog/changelog-stats.mjs" \
+    "node .report-foundry/changelog/changelog-stats.mjs --latest --output $stats_rel" \
+    node "$ROOT_DIR/.report-foundry/changelog/changelog-stats.mjs" \
     --config "$config" \
     --latest \
     --output "$stats_file"; then

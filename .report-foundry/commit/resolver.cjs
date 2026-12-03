@@ -65,13 +65,7 @@ function scopesForTypeOptions(options, type) {
 }
 
 function hasScopeOverrideOptions(options, type) {
-    return Boolean(
-        type &&
-            Object.prototype.hasOwnProperty.call(
-                options.scopeOverrides || {},
-                type
-            )
-    )
+    return Boolean(type && Object.prototype.hasOwnProperty.call(options.scopeOverrides || {}, type))
 }
 
 function globToRegExp(pattern) {
@@ -104,12 +98,8 @@ function matchesPattern(file, pattern) {
         if (typeof path.matchesGlob === 'function') {
             return path.matchesGlob(file, pattern)
         }
-        const normalizedFile = file
-            .replace(/\\/g, '/')
-            .replace(/^\.?\//, '')
-        const normalizedPattern = pattern
-            .replace(/\\/g, '/')
-            .replace(/^\.?\//, '')
+        const normalizedFile = file.replace(/\\/g, '/').replace(/^\.?\//, '')
+        const normalizedPattern = pattern.replace(/\\/g, '/').replace(/^\.?\//, '')
         return globToRegExp(normalizedPattern).test(normalizedFile)
     } catch {
         return false
@@ -119,7 +109,7 @@ function matchesPattern(file, pattern) {
 function matchesGlobList(file, patterns) {
     const values = [file, `/${file}`]
     return asArray(patterns).some((pattern) =>
-        values.some((value) => matchesPattern(value, pattern))
+        values.some((value) => matchesPattern(value, pattern)),
     )
 }
 
@@ -132,8 +122,7 @@ function matchesRule(rule, files) {
     if (files.length === 0 || includes.length === 0) return false
 
     const mode = String(rule.mode || 'all').toLowerCase()
-    const matched = (file) =>
-        matchesGlobList(file, includes) && !matchesGlobList(file, excludes)
+    const matched = (file) => matchesGlobList(file, includes) && !matchesGlobList(file, excludes)
     return mode === 'any' ? files.some(matched) : files.every(matched)
 }
 
@@ -228,12 +217,8 @@ function createInitialState({ policy, rule = {}, overrides = {} }) {
     const skip = new Set(toList(rule.skip))
     const type = String(overrides.type || rule.type || '').trim()
     const rawScope = overrides.scope || rule.scope
-    const scope = Array.isArray(rawScope)
-        ? rawScope.join(separator)
-        : String(rawScope || '').trim()
-    const body = String(
-        overrides.body || policy.defaultBody || ''
-    ).trim()
+    const scope = Array.isArray(rawScope) ? rawScope.join(separator) : String(rawScope || '').trim()
+    const body = String(overrides.body || policy.defaultBody || '').trim()
     let markBreaking = rule.markBreaking
 
     if (typeof overrides.breaking === 'boolean') {
@@ -245,13 +230,7 @@ function createInitialState({ policy, rule = {}, overrides = {} }) {
     if (typeof markBreaking === 'boolean') skip.add('markBreaking')
 
     if (overrides.aiFast === true) {
-        for (const question of [
-            'body',
-            'markBreaking',
-            'breaking',
-            'footerPrefix',
-            'footer',
-        ]) {
+        for (const question of ['body', 'markBreaking', 'breaking', 'footerPrefix', 'footer']) {
             skip.add(question)
         }
     }
@@ -274,18 +253,15 @@ function createInitialState({ policy, rule = {}, overrides = {} }) {
 function resolveScopes(state, { scopeMode, ruleMatches }) {
     if (state.skip.has('scope')) return
 
-    const ruleScopeMatches = ruleMatches.flatMap(
-        ({ scopes, description, type, name }) =>
-            scopes.map((scopeName) => ({
-                name: scopeName,
-                rule: name,
-                description,
-                type,
-            }))
+    const ruleScopeMatches = ruleMatches.flatMap(({ scopes, description, type, name }) =>
+        scopes.map((scopeName) => ({
+            name: scopeName,
+            rule: name,
+            description,
+            type,
+        })),
     )
-    const ruleTypes = new Set(
-        ruleMatches.map(({ type }) => type).filter(Boolean)
-    )
+    const ruleTypes = new Set(ruleMatches.map(({ type }) => type).filter(Boolean))
     const ruleScopeType = ruleTypes.size === 1 ? [...ruleTypes][0] : ''
     const useRuleScopes =
         Boolean(ruleScopeType) &&
@@ -308,11 +284,7 @@ function resolveDefaultSubject({ policy, rule, type, ruleMatches }) {
         .filter(({ type: scopeType }) => type && scopeType === type)
 
     const subjects = [
-        ...new Set(
-            candidates
-                .map(({ defaultSubject }) => defaultSubject)
-                .filter(Boolean)
-        ),
+        ...new Set(candidates.map(({ defaultSubject }) => defaultSubject).filter(Boolean)),
     ]
     if (
         candidates.length > 1 &&
@@ -322,9 +294,7 @@ function resolveDefaultSubject({ policy, rule, type, ruleMatches }) {
         return subjects.join('；')
     }
 
-    return (
-        rule.defaultSubject || policy.defaultSubject || subjects[0] || ''
-    ).trim()
+    return (rule.defaultSubject || policy.defaultSubject || subjects[0] || '').trim()
 }
 
 function ensureTypeSelectionAvailable(state) {
@@ -333,12 +303,7 @@ function ensureTypeSelectionAvailable(state) {
     return '[commit-prompt] 跳过 type 但未提供 type，已恢复 type 提问。'
 }
 
-function resolveState({
-    policy,
-    files,
-    overrides = {},
-    scopeMode = policy.pathRules.scopeMode,
-}) {
+function resolveState({ policy, files, overrides = {}, scopeMode = policy.pathRules.scopeMode }) {
     const rules = policy.pathRules.rules || []
     const disabled = overrides.noRules === true
     const rule = findRule(rules, files, disabled) || {}
@@ -350,12 +315,14 @@ function resolveState({
     const warning = ensureTypeSelectionAvailable(state)
     if (warning) warnings.push(warning)
 
-    state.defaultSubject = overrides.subject || resolveDefaultSubject({
-        policy,
-        rule,
-        type: state.type,
-        ruleMatches,
-    })
+    state.defaultSubject =
+        overrides.subject ||
+        resolveDefaultSubject({
+            policy,
+            rule,
+            type: state.type,
+            ruleMatches,
+        })
 
     if (overrides.aiFast === true && state.defaultSubject) {
         state.skip.add('subject')
@@ -379,20 +346,12 @@ function scopeList(value, separator) {
     return toList(
         String(value || '')
             .split(separator)
-            .join(',')
+            .join(','),
     )
 }
 
-function resolveCommitContext({
-    policy,
-    files = [],
-    diff = '',
-    overrides = {},
-}) {
-    const scopeMode = normalizeScopeMode(
-        overrides.scopeMode,
-        policy.pathRules.scopeMode
-    )
+function resolveCommitContext({ policy, files = [], diff = '', overrides = {} }) {
+    const scopeMode = normalizeScopeMode(overrides.scopeMode, policy.pathRules.scopeMode)
     const baseOverrides = {
         noRules: overrides.noRules === true,
     }
@@ -410,14 +369,12 @@ function resolveCommitContext({
     })
     const { state } = resolved
     const separator = policy.scopeEnumSeparator || ','
-    const scopeCandidates = state.scopeCandidates.map(
-        ({ name, rule, description, type }) => ({
-            name,
-            rule,
-            description,
-            type,
-        })
-    )
+    const scopeCandidates = state.scopeCandidates.map(({ name, rule, description, type }) => ({
+        name,
+        rule,
+        description,
+        type,
+    }))
 
     return {
         staged: {
@@ -442,9 +399,7 @@ function resolveCommitContext({
         },
         interaction: {
             skip: [...state.skip],
-            candidates: scopeCandidates.length
-                ? { scope: scopeCandidates }
-                : {},
+            candidates: scopeCandidates.length ? { scope: scopeCandidates } : {},
             warnings: resolved.warnings,
         },
     }

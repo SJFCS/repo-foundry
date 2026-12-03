@@ -24,8 +24,7 @@ function repeatIssuePrefixes(footer, prefix) {
 }
 
 function normalizeIssueFooter(footer, fallback = '') {
-    const source =
-        footer || (fallback ? `\n\n${String(fallback).trim()}` : '')
+    const source = footer || (fallback ? `\n\n${String(fallback).trim()}` : '')
     if (!source) return ''
     return repeatIssuePrefixes(source, findIssuePrefix(source))
 }
@@ -36,9 +35,7 @@ function subjectMessage(policy, context, answers = {}) {
     const scope = context.commit.scope || answers.scope
     const typeLabel = stripAnsi(type).trim()
     const scopeLabel = (
-        Array.isArray(scope)
-            ? scope.map((value) => stripAnsi(value).trim())
-            : [stripAnsi(scope)]
+        Array.isArray(scope) ? scope.map((value) => stripAnsi(value).trim()) : [stripAnsi(scope)]
     )
         .filter(Boolean)
         .join(separator)
@@ -60,22 +57,12 @@ function composeCommitMessage({ header, subject, body, breaking, footer }) {
 }
 
 function formatMessage(
-    {
-        defaultMessage,
-        footer,
-        type,
-        scope,
-        markBreaking,
-        subject,
-        body,
-        breaking,
-    } = {},
-    { policy, context }
+    { defaultMessage, footer, type, scope, markBreaking, subject, body, breaking } = {},
+    { policy, context },
 ) {
     const resolvedSubject = subject || context.commit.subject
     const resolvedBody =
-        body ||
-        (context.interaction.skip.includes('body') ? context.commit.body : '')
+        body || (context.interaction.skip.includes('body') ? context.commit.body : '')
     if (!defaultMessage || !resolvedSubject) return defaultMessage
 
     const resolvedType = stripAnsi(type).trim() || context.commit.type

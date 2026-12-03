@@ -4,18 +4,9 @@
 const { spawnSync } = require('node:child_process')
 
 const policy = require('./policy.cjs')
-const {
-    readRepositoryRoot,
-    readStagedDiff,
-    readStagedFiles,
-} = require('./context.cjs')
+const { readRepositoryRoot, readStagedDiff, readStagedFiles } = require('./context.cjs')
 const { loadAiSettings, requestCompletion } = require('./ai/client.cjs')
-const {
-    CONTEXT_ENV,
-    prepareContext,
-    serializeContext,
-    enrichWithAi,
-} = require('./workflow.cjs')
+const { CONTEXT_ENV, prepareContext, serializeContext, enrichWithAi } = require('./workflow.cjs')
 const { createSpinner } = require('./spinner.cjs')
 
 function runCzg(repoRoot, args, env) {
@@ -34,17 +25,12 @@ function runCzg(repoRoot, args, env) {
 async function main() {
     const args = process.argv.slice(2)
     const czgArgs = args.includes('--no-ai') ? args : [...args, '--no-ai']
-    const repoRoot =
-        readRepositoryRoot() || process.cwd()
+    const repoRoot = readRepositoryRoot() || process.cwd()
     process.chdir(repoRoot)
 
     const baseEnv = { ...process.env }
     delete baseEnv[CONTEXT_ENV]
-    if (
-        args.includes('--no-ai') ||
-        baseEnv.CZG_NO_AI === '1' ||
-        baseEnv.CZG_SUBJECT
-    ) {
+    if (args.includes('--no-ai') || baseEnv.CZG_NO_AI === '1' || baseEnv.CZG_SUBJECT) {
         runCzg(repoRoot, czgArgs, baseEnv)
         return
     }
@@ -96,9 +82,7 @@ async function main() {
         spinner.stop('[czg-ai] AI 摘要已生成')
     } catch (error) {
         spinner.fail('[czg-ai] AI 生成失败')
-        console.error(
-            `[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`
-        )
+        console.error(`[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`)
         runCzg(repoRoot, czgArgs, baseEnv)
         return
     }
