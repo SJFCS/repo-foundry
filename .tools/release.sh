@@ -115,7 +115,10 @@ repository_label() {
   url="${url%.git}"
   url="${url%/}"
   case "$url" in
-    *://*) url="${url#*://}"; url="${url#*/}" ;;
+    *://*)
+      url="${url#*://}"
+      url="${url#*/}"
+      ;;
     *:*) url="${url#*:}" ;;
     *) url=$(basename "$url") ;;
   esac
@@ -140,7 +143,7 @@ tui_text_width() {
     char="${rest:0:1}"
     rest="${rest:1}"
     case "$char" in
-      ✓|○|·|▶|…|→|←|↑|↓|⠋|⠙|⠹|⠸|⠼|⠴|⠦|⠧|⠇|⠏|╭|╮|╰|╯|│|─|┌|┐|└|┘)
+      ✓ | ○ | · | ▶ | … | → | ← | ↑ | ↓ | ⠋ | ⠙ | ⠹ | ⠸ | ⠼ | ⠴ | ⠦ | ⠧ | ⠇ | ⠏ | ╭ | ╮ | ╰ | ╯ | │ | ─ | ┌ | ┐ | └ | ┘)
         char_width=1
         ;;
       [[:ascii:]])
@@ -165,7 +168,7 @@ tui_clip() {
     char="${rest:0:1}"
     rest="${rest:1}"
     case "$char" in
-      ✓|○|·|▶|…|→|←|↑|↓|⠋|⠙|⠹|⠸|⠼|⠴|⠦|⠧|⠇|⠏|╭|╮|╰|╯|│|─|┌|┐|└|┘)
+      ✓ | ○ | · | ▶ | … | → | ← | ↑ | ↓ | ⠋ | ⠙ | ⠹ | ⠸ | ⠼ | ⠴ | ⠦ | ⠧ | ⠇ | ⠏ | ╭ | ╮ | ╰ | ╯ | │ | ─ | ┌ | ┐ | └ | ┘)
         char_width=1
         ;;
       [[:ascii:]])
@@ -410,11 +413,26 @@ tui_render() {
   release_state_color="$tui_release_color"
 
   case "$tui_active_task" in
-    tag) tag_mark="$spinner"; tag_color="$C_PROMPT" ;;
-    changelog) changelog_mark="$spinner"; changelog_color="$C_PROMPT" ;;
-    commit) commit_mark="$spinner"; commit_color="$C_PROMPT" ;;
-    push) push_mark="$spinner"; push_color="$C_PROMPT" ;;
-    release) release_mark="$spinner"; release_color="$C_PROMPT" ;;
+    tag)
+      tag_mark="$spinner"
+      tag_color="$C_PROMPT"
+      ;;
+    changelog)
+      changelog_mark="$spinner"
+      changelog_color="$C_PROMPT"
+      ;;
+    commit)
+      commit_mark="$spinner"
+      commit_color="$C_PROMPT"
+      ;;
+    push)
+      push_mark="$spinner"
+      push_color="$C_PROMPT"
+      ;;
+    release)
+      release_mark="$spinner"
+      release_color="$C_PROMPT"
+      ;;
   esac
 
   row=$(tui_task_row "$inner_width" 1 "$tag_mark" "$tag_color" \
@@ -567,7 +585,7 @@ tui_confirm() {
 
     answer="$tui_key"
     case "$answer" in
-      ""|$'\r'|$'\n')
+      "" | $'\r' | $'\n')
         tui_prompt=""
         if [[ "$default" == "Y" ]]; then
           tui_render
@@ -576,12 +594,12 @@ tui_confirm() {
         tui_render
         return 1
         ;;
-      y|Y)
+      y | Y)
         tui_prompt=""
         tui_render
         return 0
         ;;
-      a|A)
+      a | A)
         apply_all=1
         tui_auto_running=1
         tui_prompt=""
@@ -590,7 +608,7 @@ tui_confirm() {
         tui_render
         return 0
         ;;
-      n|N|q|Q)
+      n | N | q | Q)
         tui_prompt=""
         if [[ "$answer" == "q" || "$answer" == "Q" ]]; then
           tui_exit_message='已退出发布流程。'
@@ -738,8 +756,8 @@ confirm() {
   fi
 
   case "$answer" in
-    y|Y) return 0 ;;
-    a|A)
+    y | Y) return 0 ;;
+    a | A)
       apply_all=1
       success '已启用全部执行；后续步骤将自动确认。'
       return 0
@@ -828,7 +846,7 @@ run_logged() {
   local message="$1" pid status=0
   shift
 
-  if ((!tui_enabled)); then
+  if ((! tui_enabled)); then
     "$@"
     return
   fi
@@ -864,7 +882,7 @@ have_version_arg=0
 
 while (($# > 0)); do
   case "$1" in
-    -h|--help)
+    -h | --help)
       usage
       exit 0
       ;;
@@ -902,13 +920,13 @@ done
 
 require_command git
 
-ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) ||
-  die '当前目录不是 Git 仓库。'
+ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) \
+  || die '当前目录不是 Git 仓库。'
 
 cd "$ROOT_DIR"
 
-git rev-parse --verify --quiet HEAD >/dev/null ||
-  die '仓库还没有任何提交，无法创建 Tag。'
+git rev-parse --verify --quiet HEAD >/dev/null \
+  || die '仓库还没有任何提交，无法创建 Tag。'
 
 interactive=0
 if [[ -t 0 ]]; then
@@ -971,11 +989,11 @@ cleanup() {
 
 on_interrupt() {
   if ((tui_enabled)); then
-    tui_exit_message='操作已中断；下次运行会继续检测未完成的 Tag、changelog 和 Release。'
+    tui_exit_message='操作已中断；下次运行会继续检测未完成的任务。'
     tui_exit_kind="w"
   else
     printf '\n' >&2
-    warn '操作已中断；下次运行会继续检测未完成的 Tag、changelog 和 Release。'
+    warn '操作已中断；下次运行会继续检测未完成的任务。'
   fi
   exit 130
 }
@@ -1034,9 +1052,9 @@ if [[ -n "$dirty_output" ]]; then
     path="${path#\"}"
     path="${path%\"}"
     [[ "$path" == "$pending_notes" ]] || only_pending_changelog=0
-  done <<< "$dirty_output"
+  done <<<"$dirty_output"
 
-  if ((!interactive)) || [[ -z "$current_ref" ]] || ((only_pending_changelog == 0)); then
+  if ((! interactive)) || [[ -z "$current_ref" ]] || ((only_pending_changelog == 0)); then
     die '工作区不干净，请先提交或暂存现有改动。'
   fi
 
@@ -1114,9 +1132,9 @@ changelog_status() {
 
   [[ -e "$path" ]] || return 0
 
-  if git cat-file -e "HEAD:$rel" 2>/dev/null &&
-    git diff --quiet HEAD -- "$rel" &&
-    [[ -z "$(git status --porcelain=v1 -- "$rel")" ]]; then
+  if git cat-file -e "HEAD:$rel" 2>/dev/null \
+    && git diff --quiet HEAD -- "$rel" \
+    && [[ -z "$(git status --porcelain=v1 -- "$rel")" ]]; then
     return 2
   fi
 
@@ -1469,8 +1487,8 @@ else
     info "本地推断版本: v$suggested_version"
   fi
 
-  if ((interactive)) && [[ -n "$current_ref" ]] &&
-    ! release_complete "$current_version"; then
+  if ((interactive)) && [[ -n "$current_ref" ]] \
+    && ! release_complete "$current_version"; then
     version="$current_version"
     warn "检测到 $current_tag 尚未补全，先检查 Tag、changelog 和 Release。"
   else
@@ -1491,8 +1509,8 @@ else
         version="$suggested_version"
         tui_current_step='确认发布版本'
         refresh_local_status "$version"
-        tui_read_line '创建版本 (vX.Y.Z)' "$suggested_tag" ||
-          die '已取消。'
+        tui_read_line '创建版本 (vX.Y.Z)' "$suggested_tag" \
+          || die '已取消。'
         version="$tui_input"
       elif ((BASH_VERSINFO[0] >= 4)); then
         IFS= read -r -e -i "$suggested_tag" \
@@ -1527,23 +1545,23 @@ if existing_ref=$(tag_ref_for_version "$version"); then
   existing_tag=1
 fi
 
-git check-ref-format "refs/tags/$target_tag" >/dev/null ||
-  die "非法 Tag 名称: $target_tag"
+git check-ref-format "refs/tags/$target_tag" >/dev/null \
+  || die "非法 Tag 名称: $target_tag"
 
 if ((tui_enabled)); then
   refresh_local_status "$version"
   tui_render
 fi
 
-if ((!interactive)); then
+if ((! interactive)); then
   if ((existing_tag)); then
     info "Tag 已存在: $target_tag。非交互环境不补全 changelog 与 Release。"
     exit 0
   fi
 
   run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
-    git tag -a "$target_tag" -m "Release $target_tag" ||
-    die "Tag 创建失败: $target_tag"
+    git tag -a "$target_tag" -m "Release $target_tag" \
+    || die "Tag 创建失败: $target_tag"
 
   commit=$(git rev-parse --short HEAD)
   success "已创建本地 Tag: $target_tag"
@@ -1568,13 +1586,13 @@ decline_missing() {
 }
 
 create_tag_and_push() {
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法推送 Tag。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法推送 Tag。'
 
   tui_activate_task tag
   run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
-    git tag -a "$target_tag" -m "Release $target_tag" ||
-    die "Tag 创建失败: $target_tag"
+    git tag -a "$target_tag" -m "Release $target_tag" \
+    || die "Tag 创建失败: $target_tag"
 
   if ((tui_enabled)); then
     tui_tag_mark='○'
@@ -1607,8 +1625,8 @@ create_tag_and_push() {
 }
 
 push_tag() {
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法推送 Tag。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法推送 Tag。'
 
   tui_activate_task tag
   info "推送 Tag $target_tag..."
@@ -1636,10 +1654,10 @@ generate_changelog() {
   local notes_rel notes_file config token tmp
 
   require_command git-cliff || die '缺少 git-cliff，无法生成 changelog。'
-  [[ -n "$branch" ]] ||
-    die '当前处于 detached HEAD，无法提交并推送 changelog。'
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法推送 changelog 提交。'
+  [[ -n "$branch" ]] \
+    || die '当前处于 detached HEAD，无法提交并推送 changelog。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法推送 changelog 提交。'
 
   token=$(github_token) || exit 1
   config="$ROOT_DIR/cliff.toml"
@@ -1683,8 +1701,8 @@ generate_changelog() {
 }
 
 push_branch() {
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法推送分支。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法推送分支。'
 
   tui_activate_task push
   info "推送分支 $branch..."
@@ -1706,14 +1724,14 @@ push_branch() {
 commit_changelog() {
   local notes_rel
 
-  [[ -n "$branch" ]] ||
-    die '当前处于 detached HEAD，无法提交并推送 changelog。'
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法推送 changelog 提交。'
+  [[ -n "$branch" ]] \
+    || die '当前处于 detached HEAD，无法提交并推送 changelog。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法推送 changelog 提交。'
 
   notes_rel="$(notes_path "$version")"
-  [[ -f "$ROOT_DIR/$notes_rel" ]] ||
-    die "找不到 changelog 文件: $notes_rel"
+  [[ -f "$ROOT_DIR/$notes_rel" ]] \
+    || die "找不到 changelog 文件: $notes_rel"
 
   tui_activate_task commit
   git add -- "$notes_rel"
@@ -1749,10 +1767,10 @@ create_release() {
   local -a release_args
 
   require_command gh || die '缺少 gh，无法发布 GitHub Release。'
-  gh auth status >/dev/null 2>&1 ||
-    die 'gh 尚未登录，请先执行 gh auth login。'
-  git remote get-url origin >/dev/null 2>&1 ||
-    die '未配置 origin remote，无法创建 GitHub Release。'
+  gh auth status >/dev/null 2>&1 \
+    || die 'gh 尚未登录，请先执行 gh auth login。'
+  git remote get-url origin >/dev/null 2>&1 \
+    || die '未配置 origin remote，无法创建 GitHub Release。'
 
   notes_rel="$(notes_path "$version")"
   notes_file="$ROOT_DIR/$notes_rel"
@@ -1786,7 +1804,7 @@ create_release() {
 }
 
 render_status_overview
-if ((!tui_enabled)); then
+if ((! tui_enabled)); then
   printf '%s  Enter=默认 · a=全部执行 · Ctrl-C=暂停后继续%s\n' \
     "$C_DIM" "$C_RESET" >&2
 fi
@@ -1796,14 +1814,14 @@ attempts=0
 
 while :; do
   ((attempts += 1))
-  ((attempts <= 20)) ||
-    die '补全步骤重复执行仍未完成，请检查 Tag、changelog 和 Release 状态。'
+  ((attempts <= 20)) \
+    || die '补全步骤重复执行仍未完成，请检查 Tag、changelog 和 Release 状态。'
 
   if ! existing_ref=$(tag_ref_for_version "$version"); then
     ui_step 'Tag' "创建并推送 annotated Tag $target_tag"
     info "目标提交: $commit"
-    confirm "创建并推送 Tag $target_tag" Y ||
-      decline_missing "Tag $target_tag"
+    confirm "创建并推送 Tag $target_tag" Y \
+      || decline_missing "Tag $target_tag"
 
     create_tag_and_push
     existing_ref="$target_tag"
@@ -1814,7 +1832,7 @@ while :; do
 
   target_tag="$existing_ref"
 
-  if ((!remote_tag_verified)); then
+  if ((! remote_tag_verified)); then
     remote_status=0
     remote_tag_status "$target_tag" || remote_status=$?
 
@@ -1826,8 +1844,8 @@ while :; do
         info '本地 Tag 已创建，远端尚未推送。'
       fi
 
-      confirm "推送 Tag $target_tag" Y ||
-        decline_missing "远端 Tag $target_tag"
+      confirm "推送 Tag $target_tag" Y \
+        || decline_missing "远端 Tag $target_tag"
 
       push_tag
     fi
@@ -1840,8 +1858,8 @@ while :; do
 
   if ((changelog_state == 0)); then
     ui_step 'Changelog' "生成、提交并推送 $(notes_path "$version")"
-    confirm "生成 changelog（$(notes_path "$version")），提交并推送" Y ||
-      decline_missing "$(notes_path "$version")"
+    confirm "生成 changelog（$(notes_path "$version")），提交并推送" Y \
+      || decline_missing "$(notes_path "$version")"
 
     generate_changelog
     commit_changelog
@@ -1850,8 +1868,8 @@ while :; do
 
   if ((changelog_state == 1)); then
     ui_step 'Changelog' "提交并推送已有 $(notes_path "$version")"
-    confirm "提交并推送已有 changelog（$(notes_path "$version")）" Y ||
-      decline_missing "$(notes_path "$version") 的提交"
+    confirm "提交并推送已有 changelog（$(notes_path "$version")）" Y \
+      || decline_missing "$(notes_path "$version") 的提交"
 
     commit_changelog
     continue
@@ -1859,8 +1877,8 @@ while :; do
 
   if branch_push_pending; then
     ui_step 'Push' "推送 $branch 上未推送的提交"
-    confirm "推送分支 $branch" Y ||
-      decline_missing "分支 $branch 的推送"
+    confirm "推送分支 $branch" Y \
+      || decline_missing "分支 $branch 的推送"
 
     push_branch
     continue
@@ -1877,8 +1895,8 @@ while :; do
       info 'GitHub Release 尚未创建。'
     fi
 
-    confirm "创建 GitHub Release $target_tag" Y ||
-      decline_missing "GitHub Release $target_tag"
+    confirm "创建 GitHub Release $target_tag" Y \
+      || decline_missing "GitHub Release $target_tag"
 
     create_release
     continue
