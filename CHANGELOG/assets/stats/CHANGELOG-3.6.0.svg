@@ -99,10 +99,10 @@
       <rect x="794" y="274" width="352" height="90" rx="12" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
       <text x="810" y="291" fill="#8b949e" font-size="9" font-weight="600" letter-spacing="0.72">CODE CHANGES</text>
       <text x="1130" y="291" text-anchor="end" fill="#8b949e" font-size="9">486 files changed</text>
-      <text x="810" y="322" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19.40" font-weight="700" letter-spacing="-0.5">+45,288</text>
-      <text x="896.75" y="322" fill="#484f58" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15.91" font-weight="700">/</text>
-      <text x="913.43" y="322" fill="#f85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="19.40" font-weight="700" letter-spacing="-0.5">−40,266</text>
-      <text x="1130" y="322" text-anchor="end" fill="#8b949e" font-size="7.5" font-weight="600" letter-spacing="0.55">NET <tspan fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16.49" font-weight="700" letter-spacing="-0.4">+5,022</tspan></text>
+      <text x="810" y="322" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22.00" font-weight="700" letter-spacing="-0.5">+45,288</text>
+      <text x="907.71" y="322" fill="#484f58" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18.04" font-weight="700">/</text>
+      <text x="925.95" y="322" fill="#f85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22.00" font-weight="700" letter-spacing="-0.5">−40,266</text>
+      <text x="1130" y="322" text-anchor="end" fill="#8b949e" font-size="7.5" font-weight="600" letter-spacing="0.55">NET <tspan fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18.70" font-weight="700" letter-spacing="-0.4">+5,022</tspan></text>
       <rect x="810" y="336" width="320" height="5" rx="2.5" fill="#161b22"/>
       <g clip-path="url(#churnBar)"><rect x="810" y="336" width="168.33" height="5" fill="#3fb950"/><rect x="980.33" y="336" width="149.67" height="5" fill="#f85149"/></g>
       <circle cx="812.8" cy="349.8" r="2.5" fill="#3fb950"/>

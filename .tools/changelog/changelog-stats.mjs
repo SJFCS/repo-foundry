@@ -251,21 +251,24 @@ function statusLayout(label) {
 
 function churnLayout(stats) {
     const startX = 810
-    const netX = 1006
-    const netGap = 12
+    const rightEdge = 1130
+    const groupGap = 12
+    const netLabelWidth = 26
     const slashGap = 5
     const valueFontSize = 22
+    const netScale = 0.85
     const glyphRatio = 0.602
     const additions = `+${formatNumber(stats.additions)}`
     const deletions = `−${formatNumber(stats.deletions)}`
+    const net = formatSigned(stats.net)
     const textWidth = (value, fontSize) => [...value].length * fontSize * glyphRatio
-    const available = netX - netGap - startX
-    const naturalWidth =
+    const available = rightEdge - startX - slashGap * 2 - netLabelWidth - groupGap
+    const scaledGlyphWidth =
         textWidth(additions, valueFontSize) +
         textWidth('/', valueFontSize) +
         textWidth(deletions, valueFontSize) +
-        slashGap * 2
-    const scale = Math.min(1, available / naturalWidth)
+        textWidth(net, valueFontSize * netScale)
+    const scale = Math.min(1, available / scaledGlyphWidth)
     const valueSize = valueFontSize * scale
     const additionsWidth = textWidth(additions, valueSize)
     const slashWidth = textWidth('/', valueSize)
@@ -274,7 +277,7 @@ function churnLayout(stats) {
 
     return {
         deletionsX: deletionsX.toFixed(2),
-        netFontSize: (valueSize * 0.85).toFixed(2),
+        netFontSize: (valueSize * netScale).toFixed(2),
         slashFontSize: (valueSize * 0.82).toFixed(2),
         slashX: slashX.toFixed(2),
         valueFontSize: valueSize.toFixed(2),
