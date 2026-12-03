@@ -27,17 +27,32 @@ bash-kit/
 │   ├── core/
 │   │   ├── boolean.sh
 │   │   ├── color.sh
+│   │   ├── format.sh
 │   │   ├── log.sh
-│   │   ├── platform.sh
+│   │   ├── number.sh
 │   │   └── utils.sh
 │   ├── git/
 │   │   ├── branch.sh
 │   │   └── tag.sh
+│   ├── system/
+│   │   ├── cpu.sh
+│   │   ├── disk.sh
+│   │   ├── gpu.sh
+│   │   ├── memory.sh
+│   │   ├── network.sh
+│   │   ├── ntp.sh
+│   │   ├── os.sh
+│   │   ├── platform.sh
+│   │   └── runtime.sh
 │   ├── ui/
 │   │   ├── confirm.sh
 │   │   ├── progress.sh
 │   │   ├── spinner.sh
-│   │   ├── text.sh
+│   │   ├── table.sh
+│   │   ├── text/
+│   │   │   ├── api.sh
+│   │   │   ├── internal.sh
+│   │   │   └── width.sh
 │   │   ├── select/
 │   │   │   ├── api.sh
 │   │   │   └── internal.sh
@@ -47,8 +62,12 @@ bash-kit/
 │   └── index.sh
 ├── scripts/
 │   ├── picker-demo.sh
-│   ├── test.sh
-│   └── tools-demo.sh
+│   ├── other-demo.sh
+│   ├── tools-demo.sh
+│   └── mreport/
+│       ├── machine_report.sh
+│       ├── core/
+│       └── handlers/
 ├── dist/
 ├── DEVELOPMENT.md
 └── build.sh
@@ -101,16 +120,19 @@ code --install-extension mads-hartmann.bash-ide-vscode
 
 ```bash
 cd bash-kit
-./build.sh scripts/tools-demo.sh dist/tools-demo.sh
+./build.sh scripts/tools-demo.sh
+./build.sh scripts/tools-demo.sh /tmp/custom-tools-demo.sh
 ```
+
+交互式终端会在 stderr 显示构建转圈动画；非 TTY、CI 或重定向时保持安静。
 
 输出示例：
 
 ```text
 built .../bash-kit/dist/tools-demo.sh
-  modules:   9/16
-  functions: 84/155
-  size:      60557 bytes
+  modules:   10/22
+  functions: 88/235
+  size:      57586 bytes
 ```
 
 产物不包含 `source`，可以直接复制到别的机器运行：
@@ -127,10 +149,15 @@ built .../bash-kit/dist/tools-demo.sh
 ```bash
 # @module git/tag
 # Depends: core/log core/utils git/branch
+
+# 入口脚本：
+# @BuildOutput dist/tools-demo.sh
 ```
 
 - `@module`：逻辑模块名，用于显示和路径校验；
 - `# Depends`：直接依赖的阅读提示，不参与构建，也不会自动加载模块。
+- `@BuildOutput`：入口脚本的默认输出路径；相对路径以仓库根目录为基准，第二个
+  命令行参数可以覆盖它。
 
 `source` 是依赖图的唯一来源，不再维护额外的模块依赖清单。
 
@@ -204,9 +231,10 @@ fi
 
 require_command git
 run_command rm -f cache.tmp
+run_command --dry-run rm -f cache.tmp
 ```
 
-`run_command` 在 `BASH_KIT_DRY_RUN=1` 时只打印命令，不执行。
+`run_command --dry-run` 只打印命令，不执行；不传 flag 时正常执行。
 `is_truthy` 统一处理 `1/true/yes/on`，`command_text` 负责安全展示命令。
 展示信息写 stderr，不污染 stdout 结果。
 
@@ -214,6 +242,7 @@ run_command rm -f cache.tmp
 
 ```bash
 spinner_run "下载依赖" sleep 1
+spinner_run --dry-run "下载依赖" sleep 1
 
 spinner_start "处理中"
 long_task
@@ -284,8 +313,6 @@ confirm "继续部署?" N || exit 0
 confirm "覆盖文件?" N
 ```
 
-设置 `BASH_KIT_ASSUME_YES=1` 可以自动确认，适合 CI。
-
 ### 平台判断与系统工具
 
 ```bash
@@ -305,7 +332,7 @@ as_root "$@"
 ```
 
 `core/boolean.sh` 只包含无副作用的布尔判断；系统信息查询位于
-`core/platform.sh`；临时目录、命令执行与提权等通用工具位于 `core/utils.sh`。
+`src/system/os.sh`；临时目录、命令执行与提权等通用工具位于 `core/utils.sh`。
 
 ### TUI
 
@@ -325,7 +352,7 @@ tui_finish "全部完成"
 
 `--confirm-steps` 让每个 `run` 在执行前统一询问：`Enter/y` 执行当前步骤，
 `a` 执行全部剩余步骤，`n` 跳过。也可以设置
-`BASH_KIT_TUI_CONFIRM_STEPS=1`。`--yes` / `BASH_KIT_ASSUME_YES=1` 自动确认。
+`BASH_KIT_TUI_CONFIRM_STEPS=1`。`--yes` 自动确认。
 
 也可以使用更短的 `task` / `run` 别名，并混合手动任务：
 
@@ -354,7 +381,7 @@ tui_finish "全部完成"
 `task_progress` 在 TUI 中会更新当前步骤与百分比，不会破坏边框；非 TUI 模式
 会降级成同一行的进度文本。
 `tui_run` 会记录执行命令，并把命令输出收进日志区。
-`BASH_KIT_DRY_RUN=1` 时只展示 `run` 的命令，不执行。
+`tui_init --dry-run` 时只展示 `run` 的命令，不执行。
 
 日志区支持实时浏览，命令执行期间也可以操作：
 
@@ -391,10 +418,34 @@ git_require_clean
 git_latest_tag
 git_create_tag v1.2.3 "Release v1.2.3"
 git_push_tag v1.2.3
+git_create_tag --dry-run v1.2.3 "Release v1.2.3"
 ```
 
-`git_create_tag`、`git_push_tag`、`git_push_branch` 会遵守
-`BASH_KIT_DRY_RUN=1`，只展示将要执行的 Git 命令。
+`git_create_tag`、`git_push_tag`、`git_push_branch` 支持 `--dry-run`
+作为第一个参数，只展示将要执行的 Git 命令。
+
+### 机器报告
+
+机器报告采用“通用能力 + 报告业务”分层：
+
+- UI、显示宽度、表格、数值格式和平台抓取位于 `src/`；
+- 配置、采集编排、mock 数据、布局、handler 和入口位于 `scripts/mreport/`。
+
+```bash
+./scripts/mreport/machine_report.sh
+REPORT_MOCK_ENABLED=1 ./scripts/mreport/machine_report.sh
+./build.sh scripts/mreport/machine_report.sh
+./build.sh scripts/mreport/machine_report.sh /tmp/machine_report.sh
+./dist/machine_report.sh
+```
+
+OS、CPU、运行时间、内存、GPU、磁盘、DMI、网络和 NTP 等采集能力位于
+`src/system/`。`scripts/mreport/core/collect.sh` 只负责把通用采集结果聚合成
+报告字段；`core/mock.sh` 提供稳定演示数据；`handlers/` 负责展示行，
+`core/` 其余模块负责配置、布局和渲染。
+新增 handler 后，在 `scripts/mreport/machine_report.sh` 的
+`machine_report_run` 中按顺序显式调用。
+`REPORT_PROFILE=1` 会把各阶段耗时写入 stderr，`NO_COLOR=1` 可关闭颜色。
 
 ## 组合约定
 
@@ -412,6 +463,7 @@ git_push_tag v1.2.3
 ./scripts/tools-demo.sh
 ./scripts/tools-demo.sh --dry-run
 ./scripts/tools-demo.sh --yes --no-tui
+REPORT_MOCK_ENABLED=1 ./scripts/mreport/machine_report.sh
 ```
 
 `tools-demo.sh` 是完整的 TUI 进度示例，覆盖变量区、步骤表、执行日志、
@@ -419,11 +471,13 @@ git_push_tag v1.2.3
 每个步骤执行前会询问：`Enter` / `y` 只执行当前步骤，`a` 全部执行且不再询问，
 `n` 跳过当前步骤；`--yes` 等价于一开始就选择全部执行。
 
-构建两个示例：
+构建四个入口：
 
 ```bash
-./build.sh scripts/picker-demo.sh dist/picker-demo.sh
-./build.sh scripts/tools-demo.sh dist/tools-demo.sh
+./build.sh scripts/picker-demo.sh
+./build.sh scripts/other-demo.sh
+./build.sh scripts/tools-demo.sh
+./build.sh scripts/mreport/machine_report.sh
 ```
 
 ## 构建限制
@@ -431,6 +485,11 @@ git_push_tag v1.2.3
 - 入口脚本会完整保留；裁剪主要针对被 `source` 的模块函数；
 - 动态调用（`eval`、`"$func"`、字符串拼命令）无法静态识别；
 - 有动态调用的函数，建议在入口脚本中保留一个明确的调用点，或改为直接调用；
+- 函数体内的 heredoc 会被完整保留，其中的 `}` 不会被误判为函数结束；
+- 注释只跟随紧邻的函数或顶层语句；被空行隔开的分类标题和未选中函数的说明
+  不会进入产物；
 - `source` 路径建议使用 `$BASH_KIT_ROOT`、`$BASH_KIT_SRC`、`$SCRIPT_DIR` 等
   可解析变量；
+- 仅用于源码入口定位的变量可放入 `# @source-only-start` /
+  `# @source-only-end` 区块；一个入口集中放一段即可，构建时不会复制到产物；
 - 模块顶层应只放常量、数组和函数定义，避免在执行时产生副作用。

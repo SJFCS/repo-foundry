@@ -7,7 +7,7 @@
   },
   "bashIde.includeAllWorkspaceSymbols": true,
   "bashIde.backgroundAnalysisMaxFiles": 2000,
-  "bashIde.globPattern": "{src/core/*.sh,src/git/*.sh,src/ui/*.sh,src/ui/*/api.sh}",
+  // "bashIde.globPattern": "{src/core/*.sh,src/git/*.sh,src/system/*.sh,src/ui/*.sh,src/ui/*/api.sh}",
   "bashIde.shellcheckPath": "shellcheck",
   "shellcheck.enable": true,
   "shellcheck.useWorkspaceRootAsCwd": true,

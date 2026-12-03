@@ -70,10 +70,18 @@ git_branch_exists() {
   git show-ref --verify --quiet "refs/heads/$branch"
 }
 
-# 推送本地分支到远端，遵守 BASH_KIT_DRY_RUN。
-# 用法: git_push_branch <分支名> [远端]
+# 推送本地分支到远端，可选择只展示命令。
+# 用法: git_push_branch [--dry-run] <分支名> [远端]
 git_push_branch() {
-  local branch="${1:-}" remote="${2:-origin}"
+  local dry_run=0 branch="" remote="origin"
+
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    dry_run=1
+    shift
+  fi
+
+  branch="${1:-}"
+  remote="${2:-origin}"
 
   [[ -n "$branch" ]] || {
     log_error "git_push_branch 缺少分支名。"
@@ -81,5 +89,9 @@ git_push_branch() {
   }
 
   log_info "推送分支 $branch → $remote/$branch"
-  run_command git push "$remote" "$branch"
+  if ((dry_run)); then
+    run_command --dry-run git push "$remote" "$branch"
+  else
+    run_command git push "$remote" "$branch"
+  fi
 }

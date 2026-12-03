@@ -2,9 +2,6 @@
 # Depends: none
 # shellcheck shell=bash
 
-BASH_KIT_DRY_RUN="${BASH_KIT_DRY_RUN:-0}"
-BASH_KIT_ASSUME_YES="${BASH_KIT_ASSUME_YES:-0}"
-
 # 判断当前系统是否为 macOS。
 # 用法: is_macos
 is_macos() {
@@ -47,12 +44,6 @@ is_truthy() {
     1|true|TRUE|yes|YES|on|ON) return 0 ;;
     *) return 1 ;;
   esac
-}
-
-# 判断当前是否处于 dry-run 模式。
-# 用法: is_dry_run
-is_dry_run() {
-  is_truthy "${BASH_KIT_DRY_RUN:-0}"
 }
 
 # 判断当前是否运行在常见 CI 环境中。

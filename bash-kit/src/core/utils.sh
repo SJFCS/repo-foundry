@@ -14,10 +14,15 @@ require_command() {
   fi
 }
 
-# 执行命令，并在 dry-run 模式下只打印命令文本。
-# 用法: run_command <命令...>
+# 执行命令；传入 --dry-run 时只打印命令文本。
+# 用法: run_command [--dry-run] <命令...>
 run_command() {
-  local command_text=""
+  local command_text="" dry_run=0
+
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    dry_run=1
+    shift
+  fi
 
   if (($# == 0)); then
     printf 'run_command 缺少命令\n' >&2
@@ -25,7 +30,7 @@ run_command() {
   fi
 
   command_text_to command_text "$@"
-  if is_dry_run; then
+  if ((dry_run)); then
     printf '[dry-run] %s\n' "$command_text" >&2
     return 0
   fi

@@ -8,15 +8,22 @@
 #   ./scripts/tools-demo.sh --yes --no-tui
 #
 # 构建:
-#   ./build.sh scripts/tools-demo.sh dist/tools-demo.sh
+#   ./build.sh scripts/tools-demo.sh
+#
+# @BuildOutput dist/tools-demo.sh
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
 
+DEMO_DRY_RUN=0
+DEMO_ASSUME_YES=0
+
+# @source-only-start
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BASH_KIT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 # shellcheck disable=SC1091
 source "$BASH_KIT_ROOT/src/index.sh"
+# @source-only-end
 
 usage() {
   cat <<'EOF'
@@ -36,8 +43,8 @@ EOF
 
 while (($# > 0)); do
   case "$1" in
-    --dry-run) BASH_KIT_DRY_RUN=1 ;;
-    --yes) BASH_KIT_ASSUME_YES=1 ;;
+    --dry-run) DEMO_DRY_RUN=1 ;;
+    --yes) DEMO_ASSUME_YES=1 ;;
     --no-tui) export BASH_KIT_NO_TUI=1 ;;
     -h|--help)
       usage
@@ -106,7 +113,7 @@ demo_progress() {
 
   task_begin progress "生成 5 个示例条目"
   for current in 1 2 3 4 5; do
-    if ! is_truthy "${BASH_KIT_DRY_RUN:-0}"; then
+    if ((DEMO_DRY_RUN == 0)); then
       sleep 0.5
     fi
     task_progress "$current" "$total" "生成示例条目"
@@ -114,13 +121,17 @@ demo_progress() {
   task_done progress "5/5 已完成"
 }
 
-tui_init "bash-kit Console" --confirm-steps
+DEMO_TUI_FLAGS=(--confirm-steps)
+((DEMO_DRY_RUN)) && DEMO_TUI_FLAGS+=(--dry-run)
+((DEMO_ASSUME_YES)) && DEMO_TUI_FLAGS+=(--yes)
+
+tui_init "bash-kit Console" "${DEMO_TUI_FLAGS[@]}"
 tui_context "完整工具集示例 · $(basename "$PWD")"
-tui_var "MODE" "$(is_truthy "${BASH_KIT_DRY_RUN:-0}" && printf 'dry-run' || printf 'execute')"
+tui_var "MODE" "$(if ((DEMO_DRY_RUN)); then printf 'dry-run'; else printf 'execute'; fi)"
 tui_var "BASH" "$(platform_bash_version)"
 tui_var "OS" "$(platform_os)"
 tui_var "TUI" "$(is_truthy "${BASH_KIT_NO_TUI:-0}" && printf 'off' || printf 'auto')"
-tui_var "FLOW" "$(if is_truthy "${BASH_KIT_ASSUME_YES:-0}"; then printf '自动确认'; else printf '逐步确认'; fi)"
+tui_var "FLOW" "$(if ((DEMO_ASSUME_YES)); then printf '自动确认'; else printf '逐步确认'; fi)"
 
 task inspect "Inspect" "平台、Bash 与环境信息"
 task deps "Dependencies" "is_available_command 与 require_command"
@@ -157,7 +168,7 @@ fi
 
 if tui_step_confirm summary "Summary"; then
   task_begin summary "输出本次示例的变量"
-  tui_log i "MODE = $(is_truthy "${BASH_KIT_DRY_RUN:-0}" && printf 'dry-run' || printf 'execute')"
+  tui_log i "MODE = $(if ((DEMO_DRY_RUN)); then printf 'dry-run'; else printf 'execute'; fi)"
   tui_log i "OS   = $(platform_os)"
   tui_log i "BASH = $(platform_bash_version)"
   tui_log s "颜色、日志、命令、TUI、spinner、progress、root API 已覆盖"

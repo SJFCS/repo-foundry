@@ -4,15 +4,19 @@
 #
 # 用法:
 #   ./scripts/picker-demo.sh
-#   ./build.sh scripts/picker-demo.sh dist/picker-demo.sh
+#   ./build.sh scripts/picker-demo.sh
+#
+# @BuildOutput dist/picker-demo.sh
 # ---------------------------------------------------------------------------
 
 set -euo pipefail
 
+# @source-only-start
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BASH_KIT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 # shellcheck disable=SC1091
 source "$BASH_KIT_ROOT/src/index.sh"
+# @source-only-end
 
 usage() {
   cat <<'EOF'

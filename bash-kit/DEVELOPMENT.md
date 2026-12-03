@@ -12,10 +12,15 @@ cd bash-kit
 
 /bin/bash -n src/index.sh
 /opt/homebrew/bin/bash -n src/index.sh
-shellcheck -x build.sh scripts/*.sh src/index.sh src/core/*.sh src/ui/*.sh src/ui/*/*.sh src/git/*.sh
+shellcheck -x build.sh scripts/*.sh scripts/mreport/*.sh scripts/mreport/core/*.sh \
+  scripts/mreport/handlers/*.sh \
+  src/index.sh src/core/*.sh src/git/*.sh src/system/*.sh \
+  src/ui/*.sh src/ui/*/*.sh
 
-./build.sh scripts/picker-demo.sh dist/picker-demo.sh
-./build.sh scripts/tools-demo.sh dist/tools-demo.sh
+./build.sh scripts/picker-demo.sh
+./build.sh scripts/other-demo.sh
+./build.sh scripts/tools-demo.sh
+./build.sh scripts/mreport/machine_report.sh
 
 git diff --check
 ```
@@ -140,6 +145,12 @@ eval "$command_name"
 如果必须保留动态调用，可在入口脚本中保留一个明确的调用点，或改成直接调用。
 不要用这种写法绕过构建器而后假设产物一定包含目标函数。
 
+函数体内的 heredoc 会按终止符整体保留，其中的 `}` 不会被误判为函数结束。
+需要内嵌 Perl、awk 等脚本时，优先使用 heredoc，不要在函数体顶层重复维护函数定义。
+
+函数上方的注释必须紧邻定义。构建器只会把紧邻函数或顶层语句的注释带入产物；
+被空行隔开的模块说明、分类标题，以及未选中函数的注释都会被裁掉。
+
 ### source 路径
 
 入口和模块的 `source` 路径应使用构建器可解析的变量：
@@ -151,6 +162,18 @@ source "$SCRIPT_DIR/helper.sh"
 ```
 
 不要使用运行时才计算出来、构建器无法展开的路径。
+
+入口中只用于定位 `source` 的路径变量集中放在一个 `@source-only` 区块：
+
+```bash
+# @source-only-start
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+BASH_KIT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+source "$BASH_KIT_ROOT/src/index.sh"
+# @source-only-end
+```
+
+区块只负责让构建器解析路径，不会复制到产物；不需要为每个 `source` 分别开区块。
 
 ## Bash 3.2 兼容性
 
@@ -226,8 +249,10 @@ output="${output// /─}"
 - 共享实现：`ui_text_rule`
 - 兼容别名：`tui_rule`、`list_select_rule`
 
-文本清洗、显示宽度、截断和补齐只能维护一份，位于 `src/ui/text.sh`。TUI 和
-列表选择器都通过 `ui_text_*_to` 调用；不要在组件内再复制字符宽度表。
+文本清洗、显示宽度、截断和补齐统一位于 `src/ui/text/`。公开函数在 `api.sh`，
+Unicode/ANSI 引擎在 `width.sh`。`ui_text_*` 保留纯 Bash 快路径供 TUI 高频重绘，
+`display_width`、`fit_display` 等使用精确引擎供表格和报告使用。不要在组件内
+再复制字符宽度表。
 
 ASCII 进度条可以使用 `tr ' ' '#'` / `tr ' ' '-'`，不要替换为多字节字符。
 
@@ -353,7 +378,7 @@ TUI 内提供轻量滚动：方向键逐行、`PgUp` / `PgDn` 翻页、滚轮三
 - `Enter/y` 执行当前步骤；
 - `a` 进入全量执行，后续不再询问；
 - `n` 标记 skipped，不执行命令；
-- `--yes` / `BASH_KIT_ASSUME_YES=1` 自动确认。
+- `--yes` 自动确认。
 
 手动任务需要显式调用 `tui_step_confirm <id> <label>`，避免 `task_begin`
 在用户选择跳过时仍然执行后续业务代码。
@@ -502,9 +527,19 @@ esac
 ### 1. 选择层级
 
 - `core/`：无界面、可被所有模块依赖的基础能力；`boolean.sh` 只放布尔判断，
-  系统信息放 `platform.sh`，临时目录、命令执行与提权工具放 `utils.sh`；
+  临时目录、命令执行与提权工具放 `utils.sh`；
 - `ui/`：终端交互、日志、进度、TUI，以及无副作用的文本/宽度工具；
-- `git/`：Git 领域操作。
+- `system/`：跨平台系统数据抓取；按领域拆成 `os.sh`、`cpu.sh`、
+  `runtime.sh`、`memory.sh`、`gpu.sh`、`disk.sh`、`platform.sh`、
+  `network.sh`、`ntp.sh`。基础平台判断放在 `os.sh`，DMI 和平台会话信息
+  放在 `platform.sh`；报告层只做聚合和展示；
+- `git/`：Git 领域操作；
+- `scripts/<工具名>/`：具体脚本的业务代码，例如 `scripts/mreport/` 中的配置、
+  采集编排、mock 数据、布局、handler 和入口；不要把某个脚本的业务逻辑放进
+  `src/`。
+
+通用能力进入 `src/`，具体脚本只保留业务编排。机器报告的通用表格、宽度和
+平台抓取可被其他脚本复用，报告字段和展示顺序则留在 `scripts/mreport/`。
 
 不要为了一个脚本把业务逻辑放进 `core/`。
 
@@ -581,8 +616,13 @@ source "$BASH_KIT_SRC/ui/example/api.sh"
 ### 8. 构建并检查产物
 
 ```bash
-./build.sh scripts/<name>-demo.sh dist/<name>-demo.sh
+./build.sh scripts/<name>-demo.sh
+./build.sh scripts/<name>-demo.sh /tmp/<name>-demo.sh
 ```
+
+入口脚本用 `# @BuildOutput dist/<name>-demo.sh` 声明默认输出；省略输出参数时
+以仓库根目录为基准解析，显式传入第二个参数时始终覆盖默认值。
+构建器在 TTY 下使用 `src/ui/spinner.sh` 显示转圈，非 TTY 时自动跳过动画。
 
 检查构建输出：
 

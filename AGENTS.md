@@ -1,3 +1,5 @@
+# 项目全局 Agent 规则
+
 Skill Repository Architecture
 skills/
 First-party

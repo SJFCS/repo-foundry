@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# bash-kit 日志与平台信息示例
+#
+# 构建:
+#   ./build.sh scripts/other-demo.sh
+#
+# @BuildOutput dist/other-demo.sh
+# ---------------------------------------------------------------------------
 
 set -euo pipefail
 
+# @source-only-start
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BASH_KIT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 # shellcheck disable=SC1091
 source "$BASH_KIT_ROOT/src/index.sh"
-
+# @source-only-end
 
 log_info "log_debug 示例：默认级别为 ${BASH_KIT_LOG_LEVEL:-info}"
 log_debug "默认级别下这条 debug 日志会被过滤"

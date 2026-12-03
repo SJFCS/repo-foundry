@@ -19,11 +19,18 @@ git_tag_exists() {
   git show-ref --verify --quiet "refs/tags/$tag"
 }
 
-# 创建 annotated Tag，遵守 BASH_KIT_DRY_RUN。
-# 用法: git_create_tag <Tag> [说明]
+# 创建 annotated Tag，可选择只展示命令。
+# 用法: git_create_tag [--dry-run] <Tag> [说明]
 git_create_tag() {
-  local tag="${1:-}"
-  local message="${2:-Release ${1:-}}"
+  local dry_run=0 tag="" message=""
+
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    dry_run=1
+    shift
+  fi
+
+  tag="${1:-}"
+  message="${2:-Release ${1:-}}"
 
   [[ -n "$tag" ]] || {
     log_error "git_create_tag 缺少 tag 名。"
@@ -36,13 +43,25 @@ git_create_tag() {
   fi
 
   log_info "创建 annotated Tag: $tag"
-  run_command git tag -a "$tag" -m "$message"
+  if ((dry_run)); then
+    run_command --dry-run git tag -a "$tag" -m "$message"
+  else
+    run_command git tag -a "$tag" -m "$message"
+  fi
 }
 
-# 推送指定 Tag 到远端，遵守 BASH_KIT_DRY_RUN。
-# 用法: git_push_tag <Tag> [远端]
+# 推送指定 Tag 到远端，可选择只展示命令。
+# 用法: git_push_tag [--dry-run] <Tag> [远端]
 git_push_tag() {
-  local tag="${1:-}" remote="${2:-origin}"
+  local dry_run=0 tag="" remote="origin"
+
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    dry_run=1
+    shift
+  fi
+
+  tag="${1:-}"
+  remote="${2:-origin}"
 
   [[ -n "$tag" ]] || {
     log_error "git_push_tag 缺少 tag 名。"
@@ -50,5 +69,9 @@ git_push_tag() {
   }
 
   log_info "推送 Tag $tag → $remote"
-  run_command git push "$remote" "$tag"
+  if ((dry_run)); then
+    run_command --dry-run git push "$remote" "$tag"
+  else
+    run_command git push "$remote" "$tag"
+  fi
 }

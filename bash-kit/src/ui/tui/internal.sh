@@ -34,6 +34,8 @@ TUI_VIEW_FILE=""
 TUI_SIZE_TICK=0
 TUI_STEP_CONFIRM=0
 TUI_STEP_CONFIRM_ALL=0
+TUI_DRY_RUN=0
+TUI_ASSUME_YES=0
 TUI_TRAPS_SAVED=0
 TUI_EXITING=0
 TUI_OLD_EXIT_TRAP=""
@@ -105,6 +107,8 @@ tui_reset_state() {
   TUI_SIZE_TICK=0
   TUI_STEP_CONFIRM=0
   TUI_STEP_CONFIRM_ALL=0
+  TUI_DRY_RUN=0
+  TUI_ASSUME_YES=0
   TUI_COLS=80
   TUI_LINES=24
   TUI_EXECUTED_COUNT=0
@@ -1149,7 +1153,7 @@ _tui_confirm() {
   default=$(printf '%s' "$default" | tr '[:upper:]' '[:lower:]')
   valid=$(printf '%s' "$valid" | tr '[:upper:]' '[:lower:]')
 
-  if is_truthy "${BASH_KIT_ASSUME_YES:-0}"; then
+  if ((TUI_ASSUME_YES)); then
     return 0
   fi
 
@@ -1266,14 +1270,15 @@ tui_interrupt() {
 # 用法: _tui_init [标题] [选项...]
 _tui_init() {
   local title="${1:-Task Console}" confirm_steps="${BASH_KIT_TUI_CONFIRM_STEPS:-0}"
+  local dry_run=0 assume_yes=0
   shift || true
 
   is_truthy "$confirm_steps" && confirm_steps=1 || confirm_steps=0
 
   while (($# > 0)); do
     case "$1" in
-      --dry-run) export BASH_KIT_DRY_RUN=1 ;;
-      --yes) export BASH_KIT_ASSUME_YES=1 ;;
+      --dry-run) dry_run=1 ;;
+      --yes) assume_yes=1 ;;
       --no-tui) BASH_KIT_NO_TUI=1 ;;
       --tui) BASH_KIT_NO_TUI=0 ;;
       --confirm-steps) confirm_steps=1 ;;
@@ -1287,6 +1292,8 @@ _tui_init() {
   tui_reset_state
   TUI_TITLE="$title"
   TUI_STEP_CONFIRM="$confirm_steps"
+  TUI_DRY_RUN=$dry_run
+  TUI_ASSUME_YES=$assume_yes
   color_init
   TUI_LOG_FILE=$(mktemp "$(temp_dir)/bash-kit-tui.XXXXXX") || return 1
   if exec 9<"$TUI_LOG_FILE"; then
@@ -1310,7 +1317,7 @@ _tui_init() {
   TUI_ENABLED=0
   printf '\n%s%s%s\n' "$BASH_KIT_C_BOLD" "$TUI_TITLE" "$BASH_KIT_C_RESET" >&2
   [[ -n "$TUI_CONTEXT" ]] && printf '%s  %s%s\n' "$BASH_KIT_C_DIM" "$TUI_CONTEXT" "$BASH_KIT_C_RESET" >&2
-  if is_dry_run; then
+  if ((TUI_DRY_RUN)); then
     printf '%s  DRY-RUN：只展示命令，不执行%s\n' "$BASH_KIT_C_YELLOW" "$BASH_KIT_C_RESET" >&2
   fi
 }
@@ -1374,7 +1381,7 @@ _tui_run() {
     _tui_log c "$command_text"
   fi
 
-  if is_dry_run; then
+  if ((TUI_DRY_RUN)); then
     TUI_STEP_STATUSES[TUI_FOUND_INDEX]="dry"
     TUI_ACTIVE_INDEX=-1
     TUI_DRY_COUNT=$((TUI_DRY_COUNT + 1))

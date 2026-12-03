@@ -61,9 +61,16 @@ spinner_stop() {
 }
 
 # 在执行命令期间显示转圈动画，并透传命令退出码。
-# 用法: spinner_run "<消息>" <命令...>
+# 用法: spinner_run [--dry-run] "<消息>" <命令...>
 spinner_run() {
-  local message="${1:-处理中...}" status=0 command_text=""
+  local message="" status=0 command_text="" dry_run=0
+
+  if [[ "${1:-}" == "--dry-run" ]]; then
+    dry_run=1
+    shift
+  fi
+
+  message="${1:-处理中...}"
   shift || true
 
   if (($# == 0)); then
@@ -72,7 +79,7 @@ spinner_run() {
   fi
 
   command_text_to command_text "$@"
-  if is_dry_run; then
+  if ((dry_run)); then
     color_init
     printf '%s[dry-run]%s %s: %s\n' \
       "$BASH_KIT_C_DIM" "$BASH_KIT_C_RESET" "$message" "$command_text" >&2
