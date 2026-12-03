@@ -51,6 +51,14 @@ def display_width(text):
     return width
 
 
+def normalize_comment(comment):
+    match = re.match(r"^(#+)[ \t]*(.*)$", comment)
+    if not match:
+        return comment
+    marker, content = match.groups()
+    return f"{marker} {content}" if content else marker
+
+
 def split_line(raw):
     if raw.endswith("\r\n"):
         return raw[:-2], "\r\n"
@@ -70,8 +78,8 @@ def align_comments(text):
     def flush():
         if not group:
             return
-        target = max(display_width(code) for _, _, code, _, _ in group)
-        for line_index, _, code, comment, newline in group:
+        target = max(display_width(code) for _, code, _, _ in group)
+        for line_index, code, comment, newline in group:
             padding = " " * (target - display_width(code) + COMMENT_GAP)
             aligned[line_index] = code + padding + comment + newline
         group.clear()
@@ -93,15 +101,15 @@ def align_comments(text):
                 block_parent = indent
             continue
 
-        code = body[:comment_index].rstrip(" \t")
-        comment = body[comment_index:].rstrip(" \t")
+        prefix = body[:comment_index]
+        code = prefix.rstrip(" \t")
+        comment = normalize_comment(body[comment_index:].rstrip(" \t"))
         if not code.strip():
+            aligned[line_index] = prefix + comment + newline
             flush()
             continue
 
-        if group and group[0][1] != indent:
-            flush()
-        group.append((line_index, indent, code, comment, newline))
+        group.append((line_index, code, comment, newline))
         if BLOCK_SCALAR.search(code):
             block_parent = indent
 
@@ -114,7 +122,7 @@ def format_file(path):
         with open(path, "r", encoding="utf-8", newline="") as handle:
             original = handle.read()
     except (OSError, UnicodeError) as error:
-        print(f"yaml-comment-align: {path}: {error}", file=sys.stderr)
+        print(f"yaml-align: {path}: {error}", file=sys.stderr)
         return 1
 
     formatted = align_comments(original)
@@ -125,14 +133,14 @@ def format_file(path):
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(formatted)
     except OSError as error:
-        print(f"yaml-comment-align: {path}: {error}", file=sys.stderr)
+        print(f"yaml-align: {path}: {error}", file=sys.stderr)
         return 1
     return 0
 
 
 def main(paths):
     if not paths:
-        print("usage: .yaml-comment-align.py <file> [...]", file=sys.stderr)
+        print("usage: .tools/fmt/yaml-align.py <file> [...]", file=sys.stderr)
         return 2
 
     status = 0

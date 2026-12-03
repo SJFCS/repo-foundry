@@ -1,16 +1,16 @@
 # Lefthook 配置
 #
 # 安装或更新钩子：
-#   lefthook install
+# lefthook install
 #
 # 只检查本次暂存文件：
-#   lefthook run pre-commit
+# lefthook run pre-commit
 #
 # 临时跳过一次钩子：
-#   LEFTHOOK=0 git commit
+# LEFTHOOK=0 git commit
 #
 # 只跳过某个命令：
-#   LEFTHOOK_EXCLUDE=biome git commit
+# LEFTHOOK_EXCLUDE=biome git commit
 #
 # 格式化器采用“就地修复”模式；stage_fixed 会把修复结果重新加入暂存区。
 # 如果文件只暂存了一部分，修复后会把整个文件加入暂存区，提交前请确认差异。
@@ -28,7 +28,7 @@ pre-commit:
 
     yaml-format:
       glob: "{*.yaml,*.yml,.yamlfmt,.yamllint}"
-      run: yamlfmt {staged_files} && python3 .yaml-comment-align.py {staged_files}
+      run: yamlfmt {staged_files} && python3 .tools/fmt/yaml-align.py {staged_files}
       stage_fixed: true
 
     yaml-lint:
@@ -64,14 +64,14 @@ pre-commit:
       run: markdownlint-cli2 --fix {staged_files}
       stage_fixed: true
 
-    # goimports 是 gofmt 的超集，同时负责代码格式化与 import 整理。
+      # goimports 是 gofmt 的超集，同时负责代码格式化与 import 整理。
     go-imports:
       glob: "*.go"
       run: goimports -w {staged_files}
       stage_fixed: true
 
-    # Shell：shfmt 负责缩进、重定向和 case 分支排版；
-    # shellcheck 只检查，不修改文件。
+      # Shell：shfmt 负责缩进、重定向和 case 分支排版；
+      # shellcheck 只检查，不修改文件。
     shell-format:
       glob: "*.{sh,bash}"
       run: shfmt --write --indent 2 --case-indent --binary-next-line {staged_files}
@@ -82,24 +82,25 @@ pre-commit:
       run: shellcheck {staged_files}
 
     # TOML 统一使用 Taplo，自动读取根目录的 taplo.toml。
-    toml-format:
-      glob: "*.toml"
-      run: taplo fmt {staged_files}
-      stage_fixed: true
+    toml-format:                     # demo
+      glob: "*.toml"                 # 是多少
+      run: taplo fmt {staged_files}  # ssx
+      stage_fixed: true              # ss
 
-    # Terraform fmt 没有配置文件，格式由命令自身保证。
-    terraform-format:
+
+      # Terraform fmt 没有配置文件，格式由命令自身保证。
+    terraform-format:  # ss
       glob: "*.{tf,tfvars,hcl}"
       run: terraform fmt {staged_files}
       stage_fixed: true
 
-    # rustfmt 自动查找根目录的 rustfmt.toml。
+      # rustfmt 自动查找根目录的 rustfmt.toml。
     rust-format:
       glob: "*.rs"
       run: rustfmt {staged_files}
       stage_fixed: true
 
-    # Ruff 先格式化，再执行可安全自动修复的 lint 规则。
+      # Ruff 先格式化，再执行可安全自动修复的 lint 规则。
     python-format:
       glob: "*.{py,pyi}"
       run: ruff format {staged_files}
@@ -113,10 +114,10 @@ pre-commit:
 prepare-commit-msg:
   commands:
     # gitleaks:
-    #   run: |
-    #     gitleaks git --config .gitleaks.toml --verbose --redact --log-opts="-n 1"
-    #     # you can add a `gitleaks:allow` comment to that line which will instruct gitleaks to ignore that secret.
-    #   files: \.(js|go|py)$
+    # run: |
+    # gitleaks git --config .gitleaks.toml --verbose --redact --log-opts="-n 1"
+    # # you can add a `gitleaks:allow` comment to that line which will instruct gitleaks to ignore that secret.
+    # files: \.(js|go|py)$
     # --log-opts="-n 1" 只验证当前commit的内容，避免重复验证历史提交，提升效率。
     # 如果你更新了 lefthook.yml 文件，运行以下命令以同步钩子：
     # lefthook install
