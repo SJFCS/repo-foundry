@@ -180,7 +180,7 @@ git commit -m "docs: add project README"
 | `commit/workflow.cjs`           | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
 | `commitlint.config.cjs`         | commitlint + cz-git 的薄适配入口                       |
 | `tools/commit.cjs`              | 唯一的交互式提交入口                                   |
-| `lefthook.yml`                  | 提交钩子的执行顺序与命令                               |
+| `lefthook.yml`                  | 提交钩子的执行顺序与命令配置                           |
 | `.gitleaks.toml`                | 密钥扫描规则与白名单                                   |
 | `cliff.toml`                    | CHANGELOG 分组、模板、Issue 链接和版本范围             |
 | `.github/workflows/release.yml` | 版本 Tag 触发的 GitHub Release                         |
@@ -191,8 +191,8 @@ git commit -m "docs: add project README"
 `tools/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
 AI 返回结果先合并进统一提交上下文，再传给 czg；`commitlint.config.cjs` 不再解析 AI
 响应或重复判断路径规则。
-当前 `lefthook.yml` 示例从 Bitwarden 的 `deepseek-key` 注入该变量，因此需要先完成
-Bitwarden CLI 配置：
+当前 `lefthook.yml` 中的 `czg` 命令从 Bitwarden 的 `deepseek-key` 注入该变量，
+因此需要先完成 Bitwarden CLI 配置：
 
 ```bash
 git commit
