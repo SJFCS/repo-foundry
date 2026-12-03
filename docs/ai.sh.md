@@ -37,9 +37,9 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 
 # czg 内置 AI 模式会固定先问 type，并绕过 skipQuestions。
 # 这里改为先由包装脚本生成 AI 摘要，再用普通模式启动 czg：
-#   CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" node tools/commit.cjs
+#   CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" node .commitlint-czg/commit.cjs
 # `git commit` 经 lefthook 已自动调用该脚本。
-# AI 提示词在 commit/ai/prompt.cjs；优先级和回退在 commit/workflow.cjs。
+# AI 提示词在 .commitlint-czg/ai/prompt.cjs；优先级和回退在 .commitlint-czg/workflow.cjs。
 # AI 返回 type/scope/subject/body；合法 type/scope 会传给 czg 自动选中。
 # scope 缺失或无效时会自动重试一次；type 专属 scope 仍严格校验。
 # type 默认规则优先，只有规则没有 type 时采用 AI；非法值自动回退：
@@ -52,7 +52,7 @@ czg break - 启动重大变更模式，在头部添加 ! 标识
 # 不热补丁 czg，确认菜单只保留原生 Y/n/e/h；
 # 需要修改文案时用 e 打开编辑器。
 
-# 提交规则在 commit/policy.cjs（路径解析在 commit/resolver.cjs）：
+# 提交规则在 .commitlint-czg/policy.cjs（路径解析在 .commitlint-czg/resolver.cjs）：
 # files 匹配暂存路径，mode=all|any，! 前缀表示排除；
 # type/scope 自动填入并跳过对应问题；markBreaking=false 自动选 No；
 # defaultSubject 设置描述预置值：回车采用，Tab/右方向键补全后可编辑；
