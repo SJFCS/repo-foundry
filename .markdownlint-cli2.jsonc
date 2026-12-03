@@ -6,17 +6,30 @@
         // 先启用全部规则，再关闭会与 Prettier 或本项目文档习惯冲突的规则。
         "default": true,
         // 长行由 Prettier 的 printWidth/proseWrap 控制，不在 lint 阶段重复报错。
+        // 超过了八十个字符的限制，在移动设备或分屏编辑器中阅读时会变得困难，因此 MD013 会报告这一行过长。
         "MD013": false,
         // CHANGELOG 的不同版本会出现同名小节，只要求同一父标题下不重复。
+        // 检查同一父标题下、同一层级的兄弟标题是否重复；不同父标题下的同名标题允许。
+        // 触发示例（siblings_only: true 下仍然会报错）：
+        // ## 安装
+        // ### 步骤
+        // ### 步骤
+        // 不触发示例（CHANGELOG 典型场景，允许）：
+        // ## v1.0.0
+        // ### Features
+        // ## v2.0.0
+        // ### Features
         "MD024": {
             "siblings_only": true
         },
-        // README 使用 <p>、<a> 等内联 HTML 实现居中布局。
+        // 关闭禁止内联 HTML，README 使用 <p>、<a> 等内联 HTML 实现居中布局。
         "MD033": false,
-        // README 以锚点和 HTML 开头，不能要求首行必须是标题。
+        // 关闭首行必须是标题，README 以锚点和 HTML 开头，不能要求首行必须是标题。
         "MD041": false,
-        // 允许围栏代码块与缩进代码块并存，避免误报历史文档。
-        "MD046": false,
+        // 只允许“围栏代码块”（```）不允许“缩进代码块”（4 空格缩进）
+        "MD046": {
+            "style": "fenced"
+        },
         // 表格列宽由 Prettier 统一处理，关闭 markdownlint 的列样式修复，
         // 防止两个工具来回改写同一张表。
         "MD060": false
