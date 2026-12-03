@@ -1,18 +1,259 @@
-❯ brew install sponge 
+<a name="top"></a>
 
-mapfile 3.2不支持 4.0支持
-#!/usr/bin/env bash
+<p align="center">
+  <img src="docs/assets/repo-foundry-banner.svg" alt="repo-foundry — 启仓" width="100%">
+</p>
 
+<p align="center">
+  <a href="#quick-start"><img src="https://img.shields.io/badge/GIT_NATIVE-22D3EE?style=for-the-badge&logo=git&logoColor=0B1220" alt="Git native"></a>
+  <a href="#commit-contract"><img src="https://img.shields.io/badge/CONVENTIONAL_COMMITS-8B5CF6?style=for-the-badge" alt="Conventional Commits"></a>
+  <a href="#workflow"><img src="https://img.shields.io/badge/CHANGELOG_AUTOMATED-34D399?style=for-the-badge" alt="Automated changelog"></a>
+  <a href="#commands"><img src="https://img.shields.io/badge/MACOS_%2B_LINUX-94A3B8?style=for-the-badge&logo=linux&logoColor=white" alt="macOS and Linux"></a>
+</p>
 
+<h3 align="center">一个面向新仓库的工程化起点。</h3>
 
-BASH_PATH="$(brew --prefix)/bin/bash"
-grep -qxF "$BASH_PATH" /etc/shells ||
-  echo "$BASH_PATH" | sudo tee -a /etc/shells
+<p align="center">
+  <strong>repo-foundry</strong>（中文名：<strong>启仓</strong>）把提交规范、变更日志、版本发布与
+  GitHub Release 收进同一套可维护流程。<br>
+  不再在每次初始化项目时，重新拼装一遍工程基础设施。
+</p>
 
-1. 让 Homebrew Bash 优先
-在 ~/.zshrc 中添加：
-export PATH="$(brew --prefix bash)/bin:$PATH"
+<p align="center">
+  <a href="#why">为什么</a> ·
+  <a href="#workflow">工作流</a> ·
+  <a href="#quick-start">快速开始</a> ·
+  <a href="#commands">命令</a> ·
+  <a href="#configuration">配置</a> ·
+  <a href="#docs">文档</a>
+</p>
 
-无解还是兼容3.2吧
+---
 
-❯ GITHUB_TOKEN="$(gh auth token)"  ./tools/changelog-gen-all.sh 
+<a name="why"></a>
+<h2 align="center">为什么是 repo-foundry？</h2>
+
+<p align="center">
+  <em>好仓库不是偶然形成的，而是默认流程的结果。</em>
+</p>
+
+`repo-foundry` 不是另一个脚手架，也不要求团队换掉现有技术栈。它只回答四个问题：
+
+- **提交是否可读？** 用 Conventional Commits、`commitlint` 和 `czg` 统一提交语义。
+- **历史是否可信？** 用 `git-cliff` 从真实提交生成按版本归档的 CHANGELOG。
+- **发布是否可恢复？** 用 `release.sh` 检查 Tag、Changelog、提交、推送和 Release，中断后可以继续。
+- **规则是否可维护？** 每类规则只放在一个明确入口，避免脚本、钩子和 CI 各维护一份。
+
+> 默认路径正确，比依赖每个人记住所有步骤更可靠。
+
+<a name="workflow"></a>
+<h2 align="center">一张图画清工作流</h2>
+
+<p align="center">
+  <img src="docs/assets/repo-foundry-workflow.svg" alt="从提交到发布的 repo-foundry 工作流" width="100%">
+</p>
+
+<p align="center">
+  <sub>Capture → Compose → Ship：从一次变更，到一条可追溯的发布记录。</sub>
+</p>
+
+<a name="commit-contract"></a>
+<h3 align="center">01 · 把提交变成契约</h3>
+
+提交钩子负责在本地完成第一道检查：
+
+- `lefthook` 编排 `prepare-commit-msg` 与 `commit-msg`。
+- `czg` 提供交互式提交界面，路径规则可自动填入 `type` 与 `scope`。
+- `commitlint` 校验最终提交信息，阻止格式漂移。
+- `gitleaks` 在支持的源码文件上执行密钥扫描；可在 `lefthook.yml` 中扩展范围。
+
+推荐提交格式：
+
+```text
+<type>(<scope>): <subject>
+```
+
+例如：
+
+```text
+feat(api): add health endpoint
+fix(ui): handle empty response
+docs: refresh repository guide
+```
+
+<h3 align="center">02 · 让历史自动成文</h3>
+
+`cliff.toml` 定义分组、作者、Issue 链接和 Markdown 模板。历史 CHANGELOG 按版本保存在
+`CHANGELOG/`，每个文件只覆盖相邻 Tag 之间的提交。
+
+```bash
+./.tools/changelog-gen-all.sh
+```
+
+<h3 align="center">03 · 用可恢复的流程发布</h3>
+
+`release.sh` 默认打开纯 Bash 发布控制台，依次检查：
+
+```text
+Tag → Changelog → Version commit → Push → GitHub Release
+```
+
+如果中途中断，再次运行只会补全仍然缺失的步骤，不会要求从头开始。推送到远端的版本
+Tag 会自动触发 `.github/workflows/release.yml`，生成 GitHub Release。
+
+<a name="quick-start"></a>
+<h2 align="center">快速开始</h2>
+
+<h3 align="center">1. 准备工具</h3>
+
+macOS 示例：
+
+```bash
+brew install lefthook gitleaks git-cliff gh node
+npm install --global @commitlint/cli czg
+```
+
+确认命令可用：
+
+```bash
+for cmd in git lefthook gitleaks git-cliff gh node commitlint czg; do
+  command -v "$cmd" >/dev/null || echo "missing: $cmd"
+done
+```
+
+<h3 align="center">2. 创建仓库</h3>
+
+将本仓库作为 GitHub Template 使用，或复制到新目录后重新初始化：
+
+```bash
+git clone https://github.com/your-name/your-repo.git repo-foundry
+cd repo-foundry
+lefthook install
+```
+
+<h3 align="center">3. 完成第一次提交</h3>
+
+```bash
+git add README.md
+git commit -m "docs: add project README"
+```
+
+优先暂存明确的文件，不要用 `git add .` 把无关改动混进同一个提交。
+之后的日常提交可直接运行 `git commit`，进入交互式提交流程。
+
+<h3 align="center">4. 发布第一个版本</h3>
+
+确认工作区干净并已推送当前分支，然后运行：
+
+```bash
+./.tools/release.sh
+```
+
+也可以直接指定版本：
+
+```bash
+./.tools/release.sh v3.6.0
+```
+
+<a name="commands"></a>
+<h2 align="center">常用命令</h2>
+
+| 命令 | 作用 |
+| --- | --- |
+| `lefthook install` | 安装本地 Git 钩子 |
+| `./.tools/release.sh` | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.tools/release.sh --no-tui` | 使用行内输出，适合不支持全屏 TUI 的终端 |
+| `./.tools/changelog-gen-all.sh` | 为所有历史语义版本生成 CHANGELOG |
+| `./.tools/changelog-view.sh` | 浏览 CHANGELOG 并创建版本 Tag |
+| `./.tools/issue-github-czg.sh` | 选择 GitHub Issue 并生成 `closes` / `refs` 引用 |
+| `LEFTHOOK_EXCLUDE=czg git commit` | 临时跳过交互式提交步骤，保留 `commitlint` 校验 |
+| `CZG_NO_RULES=1 git commit` | 临时关闭路径规则自动填充 |
+
+<a name="configuration"></a>
+<h2 align="center">配置地图</h2>
+
+| 文件 | 职责 |
+| --- | --- |
+| `commitlint.config.js` | 提交类型、Scope、路径规则、提示文案与 AI 摘要提示 |
+| `lefthook.yml` | 提交钩子的执行顺序与命令 |
+| `.gitleaks.toml` | 密钥扫描规则与白名单 |
+| `cliff.toml` | CHANGELOG 分组、模板、Issue 链接和版本范围 |
+| `.github/workflows/release.yml` | 版本 Tag 触发的 GitHub Release |
+| `.tools/release.sh` | 发布状态检查、补全与 GitHub Release 创建 |
+
+### AI 提交摘要（可选）
+
+`czg-ai-better.js` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
+当前 `lefthook.yml` 示例从 Bitwarden 的 `deepseek-key` 注入该变量，因此需要先完成
+Bitwarden CLI 配置：
+
+```bash
+git commit
+```
+
+如果想把密钥改为普通环境变量，请调整 `lefthook.yml` 中的 `czg` 命令。不想使用 AI
+或尚未配置模型密钥时，直接传入提交信息：
+
+```bash
+git commit -m "docs: update README"
+```
+
+此时 `czg` 会跳过，`commitlint` 仍会校验提交格式。AI 只负责加速描述，不改变
+仓库中的规则来源。
+
+<a name="structure"></a>
+<h2 align="center">项目结构</h2>
+
+```text
+repo-foundry/
+├── .agents/
+│   └── skills/                 # 面向 Agent 的仓库操作约定
+├── .github/
+│   └── workflows/
+│       └── release.yml         # Tag 触发的 GitHub Release
+├── .tools/
+│   ├── release.sh              # 可恢复的发布控制台
+│   ├── changelog-gen-all.sh    # 生成全部历史 CHANGELOG
+│   ├── changelog-view.sh       # 浏览 CHANGELOG 并创建 Tag
+│   ├── issue-github-czg.sh     # 从 GitHub Issue 生成提交引用
+│   └── czg-ai-better.js        # 可选的 AI 提交摘要
+├── CHANGELOG/                  # 按版本归档的变更记录
+├── docs/
+│   ├── assets/                 # README 横幅与工作流 SVG
+│   └── *.md                    # 工具配置与操作说明
+├── .gitleaks.toml
+├── cliff.toml
+├── commitlint.config.js
+├── CONTRIBUTING.md
+└── lefthook.yml
+```
+
+<a name="docs"></a>
+<h2 align="center">延伸阅读</h2>
+
+- [版本、Tag 与 GitHub Release](docs/Tag%20与%20GitHub%20Release.md)
+- [git-cliff 配置与工作流](docs/cliff.md)
+- [czg 与 commitlint](docs/czg+commitlint.md)
+- [Lefthook 钩子](docs/lefthook.md)
+- [AI 提交助手说明](docs/ai.sh.md)
+- [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)
+- [参与贡献](CONTRIBUTING.md)
+
+<h2 align="center">设计原则</h2>
+
+1. **单一事实来源**：同一规则只维护一次，钩子、脚本和 CI 引用同一份配置。
+2. **护栏尽量前置**：能在提交阶段发现的问题，不留给发布阶段。
+3. **流程可恢复**：发布不是一次性长事务；中断后应知道缺什么、能补什么。
+4. **历史可读**：提交和 CHANGELOG 首先服务于未来维护者，而不仅是自动化工具。
+5. **AI 是加速器**：可以使用，但不能成为理解项目历史的唯一入口。
+
+---
+
+<p align="center">
+  <strong>repo-foundry · 启仓</strong><br>
+  <sub>Build the repository right, from the first commit.</sub>
+</p>
+
+<p align="center">
+  <a href="#top">回到顶部 ↑</a>
+</p>
