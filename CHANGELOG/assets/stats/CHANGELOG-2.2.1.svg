@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="370" viewBox="0 0 1200 370" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
   <title id="title">Release statistics for v2.2.1</title>
   <desc id="desc">v2.2.1 release statistics. 1 commits from 1 contributors. 0 linked issues and 0 breaking changes.</desc>
 
@@ -25,7 +25,7 @@
       <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.05" stroke-width="1"/>
     </pattern>
     <clipPath id="frame">
-      <rect width="1200" height="370" rx="30"/>
+      <rect width="1200" height="400" rx="30"/>
     </clipPath>
     <clipPath id="bar">
       <rect x="70" y="305" width="688" height="12" rx="6"/>
@@ -33,15 +33,15 @@
   </defs>
 
   <g clip-path="url(#frame)">
-    <rect width="1200" height="370" fill="url(#bg)"/>
-    <rect width="1200" height="370" fill="url(#grid)"/>
+    <rect width="1200" height="400" fill="url(#bg)"/>
+    <rect width="1200" height="400" fill="url(#grid)"/>
     <circle cx="1130" cy="10" r="250" fill="url(#violetGlow)"/>
-    <circle cx="510" cy="370" r="280" fill="url(#cyanGlow)"/>
+    <circle cx="510" cy="400" r="280" fill="url(#cyanGlow)"/>
 
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      <rect x="54" y="22" width="178" height="30" rx="15" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
-      <circle cx="72" cy="37" r="3.5" fill="#34d399"/>
-      <text x="85" y="41.5" fill="#94a3b8" font-size="10" letter-spacing="1.45">RELEASE TELEMETRY</text>
+      <rect x="46" y="22" width="178" height="30" rx="15" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
+      <circle cx="64" cy="37" r="3.5" fill="#34d399"/>
+      <text x="77" y="41.5" fill="#94a3b8" font-size="10" letter-spacing="1.45">RELEASE TELEMETRY</text>
 
       <rect x="1055" y="22" width="91" height="30" rx="15" fill="#101f2a" stroke="#34d399" stroke-opacity="0.32"/>
       <circle cx="1073" cy="37" r="3.5" fill="#34d399"/>
@@ -58,29 +58,29 @@
         <rect x="54" y="168" width="258" height="88" rx="16" fill="#0d1b2f" fill-opacity="0.96" stroke="#94a3b8" stroke-opacity="0.15"/>
         <circle cx="74" cy="187" r="3" fill="#22d3ee"/>
         <text x="85" y="191" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.05">COMMITS</text>
-        <text x="70" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">1</text>
-        <text x="70" y="244" fill="#64748b" font-size="10.5">landed in this release</text>
+        <text x="75" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">1</text>
+        <text x="75" y="244" fill="#64748b" font-size="10.5">landed in this release</text>
       </g>
       <g>
         <rect x="332" y="168" width="258" height="88" rx="16" fill="#0d1b2f" fill-opacity="0.96" stroke="#94a3b8" stroke-opacity="0.15"/>
         <circle cx="352" cy="187" r="3" fill="#a78bfa"/>
         <text x="363" y="191" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.05">CONTRIBUTORS</text>
-        <text x="348" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">1</text>
-        <text x="348" y="244" fill="#64748b" font-size="10.5">unique authors</text>
+        <text x="353" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">1</text>
+        <text x="353" y="244" fill="#64748b" font-size="10.5">unique authors</text>
       </g>
       <g>
         <rect x="610" y="168" width="258" height="88" rx="16" fill="#0d1b2f" fill-opacity="0.96" stroke="#94a3b8" stroke-opacity="0.15"/>
         <circle cx="630" cy="187" r="3" fill="#fbbf24"/>
         <text x="641" y="191" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.05">ISSUE REFS</text>
-        <text x="626" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">0</text>
-        <text x="626" y="244" fill="#64748b" font-size="10.5">unique linked issues</text>
+        <text x="631" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">0</text>
+        <text x="631" y="244" fill="#64748b" font-size="10.5">unique linked issues</text>
       </g>
       <g>
         <rect x="888" y="168" width="258" height="88" rx="16" fill="#0d1b2f" fill-opacity="0.96" stroke="#94a3b8" stroke-opacity="0.15"/>
         <circle cx="908" cy="187" r="3" fill="#34d399"/>
         <text x="919" y="191" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.05">BREAKING</text>
-        <text x="904" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">0</text>
-        <text x="904" y="244" fill="#64748b" font-size="10.5">compatibility events</text>
+        <text x="909" y="224" fill="#f8fafc" font-size="28" font-weight="700" letter-spacing="-0.7">0</text>
+        <text x="909" y="244" fill="#64748b" font-size="10.5">compatibility events</text>
       </g>
     </g>
 
@@ -95,11 +95,24 @@
     <rect x="794" y="274" width="352" height="74" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
       <text x="810" y="294" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHURN</text>
-      <text x="810" y="320" font-size="15" font-weight="650"><tspan fill="#34d399">+102</tspan><tspan fill="#64748b"> / </tspan><tspan fill="#fb7185">−25</tspan></text>
-      <text x="810" y="338" fill="#64748b" font-size="10">2 files changed</text>
-      <text x="1130" y="338" text-anchor="end" fill="#475569" font-size="9.5">repo-foundry</text>
+      <text x="1130" y="294" text-anchor="end" fill="#475569" font-size="9">net <tspan fill="#34d399">+77</tspan></text>
+      <text x="810" y="316" fill="#34d399" font-size="15" font-weight="650">+102</text>
+      <text x="884" y="316" fill="#64748b" font-size="15" font-weight="650">/</text>
+      <text x="900" y="316" fill="#fb7185" font-size="15" font-weight="650">−25</text>
+      <text x="810" y="332" fill="#64748b" font-size="9">additions</text>
+      <text x="900" y="332" fill="#64748b" font-size="9">deletions</text>
+      <text x="1130" y="316" text-anchor="end" fill="#e2e8f0" font-size="15" font-weight="650">2</text>
+      <text x="1130" y="332" text-anchor="end" fill="#64748b" font-size="9">files changed</text>
+    </g>
+
+    <path d="M54 362H1146" stroke="#94a3b8" stroke-opacity="0.12"/>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">
+      <a href="https://github.com/SJFCS/repo_template">
+        <text x="54" y="380" fill="#64748b">github.com/SJFCS/repo_template</text>
+      </a>
+      <text x="1146" y="380" text-anchor="end" fill="#475569">This changelog is powered by SJFCS/repo-foundry.</text>
     </g>
   </g>
 
-  <rect x="0.75" y="0.75" width="1198.5" height="368.5" rx="29.25" fill="none" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1.5"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="398.5" rx="29.25" fill="none" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1.5"/>
 </svg>

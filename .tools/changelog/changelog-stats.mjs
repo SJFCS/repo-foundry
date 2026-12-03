@@ -182,6 +182,12 @@ function formatNumber(value) {
     return new Intl.NumberFormat('en-US').format(value)
 }
 
+function formatSigned(value) {
+    if (value > 0) return `+${formatNumber(value)}`
+    if (value < 0) return `−${formatNumber(Math.abs(value))}`
+    return '0'
+}
+
 function cleanGroupName(value) {
     const label = String(value ?? 'Other')
         .replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '')
@@ -276,6 +282,7 @@ function collectStats(release, version, options) {
         (total, commit) => total + (commit.statistics?.deletions ?? 0),
         0,
     )
+    const net = additions - deletions
     const files = commits.reduce(
         (total, commit) => total + (commit.statistics?.files_changed ?? 0),
         0,
@@ -306,6 +313,7 @@ function collectStats(release, version, options) {
         groupRows,
         isUnreleased,
         issueRefs: issueRefs.size,
+        net,
         normalizedVersion,
         previousVersion,
         releaseDate,
@@ -366,6 +374,8 @@ function renderComposition(groups) {
 
 function renderSvg(template, stats) {
     const composition = renderComposition(stats.groupRows)
+    const repository = repositoryUrl()
+    const repositoryDisplay = repository.replace(/^https?:\/\//, '').replace(/\.git$/, '')
     const statusLayoutValues = statusLayout(stats.status.label)
     const range = stats.isUnreleased
         ? stats.previousVersion
@@ -394,8 +404,12 @@ function renderSvg(template, stats) {
         DELETIONS: formatNumber(stats.deletions),
         FILES: formatNumber(stats.files),
         ISSUES: formatNumber(stats.issueRefs),
+        NET: formatSigned(stats.net),
+        NET_COLOR: stats.net > 0 ? '#34d399' : stats.net < 0 ? '#fb7185' : '#94a3b8',
         PREVIOUS_RANGE: escapeXml(range),
         RELEASE_DATE: escapeXml(stats.isUnreleased ? 'Unreleased' : stats.releaseDate),
+        REPO_DISPLAY: escapeXml(repositoryDisplay),
+        REPO_URL: escapeXml(repository),
         STATUS: stats.status.label,
         STATUS_BG: stats.breaking ? '#2a1620' : '#101f2a',
         STATUS_COLOR: stats.status.color,
