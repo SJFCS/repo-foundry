@@ -69,6 +69,33 @@ test('AI priorities can override rule defaults', async () => {
     assert.equal(enriched.commit.scope, 'api')
 })
 
+test('AI-selected type and scope skip duplicate questions', async () => {
+    const context = prepareContext({
+        policy,
+        files: ['src/feature.js'],
+        env: {},
+    })
+    const enriched = await enrichWithAi({
+        policy,
+        context,
+        diff: 'diff',
+        settings: {},
+        request: async () =>
+            response({
+                type: 'feat',
+                scope: 'api',
+                subject: 'add feature',
+            }),
+        env: {},
+    })
+
+    assert.equal(enriched.commit.type, 'feat')
+    assert.equal(enriched.commit.scope, 'api')
+    assert.ok(enriched.interaction.skip.includes('type'))
+    assert.ok(enriched.interaction.skip.includes('scope'))
+    assert.ok(enriched.interaction.skip.includes('subject'))
+})
+
 test('retries once when AI chooses a type with strict scopes', async () => {
     const context = prepareContext({
         policy,

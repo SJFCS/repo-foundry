@@ -343,6 +343,8 @@ async function enrichWithAi({
         for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question)
         if (next.commit.subject) skip.add('subject')
     }
+    if (next.commit.type) skip.add('type')
+    if (next.commit.scope) skip.add('scope')
     if (env.CZG_AI_MANUAL_TYPE === '1') skip.delete('type')
     next.interaction.skip = [...skip]
 
