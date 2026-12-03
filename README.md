@@ -158,32 +158,39 @@ git commit -m "docs: add project README"
 <a name="commands"></a>
 <h2 align="center">常用命令</h2>
 
-| 命令 | 作用 |
-| --- | --- |
-| `lefthook install` | 安装本地 Git 钩子 |
-| `./.tools/release.sh` | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
-| `./.tools/release.sh --no-tui` | 使用行内输出，适合不支持全屏 TUI 的终端 |
-| `./.tools/changelog-gen-all.sh` | 为所有历史语义版本生成 CHANGELOG |
-| `./.tools/changelog-view.sh` | 浏览 CHANGELOG 并创建版本 Tag |
-| `./.tools/issue-github-czg.sh` | 选择 GitHub Issue 并生成 `closes` / `refs` 引用 |
-| `LEFTHOOK_EXCLUDE=czg git commit` | 临时跳过交互式提交步骤，保留 `commitlint` 校验 |
-| `CZG_NO_RULES=1 git commit` | 临时关闭路径规则自动填充 |
+| 命令                              | 作用                                                          |
+| --------------------------------- | ------------------------------------------------------------- |
+| `lefthook install`                | 安装本地 Git 钩子                                             |
+| `./.tools/release.sh`             | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.tools/release.sh --no-tui`    | 使用行内输出，适合不支持全屏 TUI 的终端                       |
+| `./.tools/changelog-gen-all.sh`   | 为所有历史语义版本生成 CHANGELOG                              |
+| `./.tools/changelog-view.sh`      | 浏览 CHANGELOG 并创建版本 Tag                                 |
+| `./.tools/issue-github-czg.sh`    | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
+| `node --test tests/commit`        | 运行提交规则、AI 解析与上下文适配测试                         |
+| `LEFTHOOK_EXCLUDE=czg git commit` | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
+| `CZG_NO_RULES=1 git commit`       | 临时关闭路径规则自动填充                                      |
 
 <a name="configuration"></a>
 <h2 align="center">配置地图</h2>
 
-| 文件 | 职责 |
-| --- | --- |
-| `commitlint.config.js` | 提交类型、Scope、路径规则、提示文案与 AI 摘要提示 |
-| `lefthook.yml` | 提交钩子的执行顺序与命令 |
-| `.gitleaks.toml` | 密钥扫描规则与白名单 |
-| `cliff.toml` | CHANGELOG 分组、模板、Issue 链接和版本范围 |
-| `.github/workflows/release.yml` | 版本 Tag 触发的 GitHub Release |
-| `.tools/release.sh` | 发布状态检查、补全与 GitHub Release 创建 |
+| 文件                            | 职责                                                   |
+| ------------------------------- | ------------------------------------------------------ |
+| `commit/policy.cjs`             | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
+| `commit/resolver.cjs`           | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
+| `commit/workflow.cjs`           | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
+| `commitlint.config.cjs`         | commitlint + cz-git 的薄适配入口                       |
+| `tools/commit.cjs`              | 唯一的交互式提交入口                                   |
+| `lefthook.yml`                  | 提交钩子的执行顺序与命令                               |
+| `.gitleaks.toml`                | 密钥扫描规则与白名单                                   |
+| `cliff.toml`                    | CHANGELOG 分组、模板、Issue 链接和版本范围             |
+| `.github/workflows/release.yml` | 版本 Tag 触发的 GitHub Release                         |
+| `.tools/release.sh`             | 发布状态检查、补全与 GitHub Release 创建               |
 
 ### AI 提交摘要（可选）
 
-`czg-ai-better.js` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
+`tools/commit.cjs` 会读取 `CZ_OPENAI_API_KEY`，根据暂存差异生成 type、scope 和 subject。
+AI 返回结果先合并进统一提交上下文，再传给 czg；`commitlint.config.cjs` 不再解析 AI
+响应或重复判断路径规则。
 当前 `lefthook.yml` 示例从 Bitwarden 的 `deepseek-key` 注入该变量，因此需要先完成
 Bitwarden CLI 配置：
 
@@ -215,15 +222,23 @@ repo-foundry/
 │   ├── release.sh              # 可恢复的发布控制台
 │   ├── changelog-gen-all.sh    # 生成全部历史 CHANGELOG
 │   ├── changelog-view.sh       # 浏览 CHANGELOG 并创建 Tag
-│   ├── issue-github-czg.sh     # 从 GitHub Issue 生成提交引用
-│   └── czg-ai-better.js        # 可选的 AI 提交摘要
+│   └── issue-github-czg.sh     # 从 GitHub Issue 生成提交引用
+├── commit/
+│   ├── policy.cjs              # 提交规则的唯一事实来源
+│   ├── context.cjs             # staged files / diff
+│   ├── resolver.cjs            # 路径规则与上下文解析
+│   ├── message.cjs             # 提交消息格式化
+│   ├── workflow.cjs            # AI、规则与用户覆盖的编排
+│   └── ai/                     # AI 请求、Prompt 与响应解析
+├── tools/
+│   └── commit.cjs              # 唯一提交入口
 ├── CHANGELOG/                  # 按版本归档的变更记录
 ├── docs/
 │   ├── assets/                 # README 横幅与工作流 SVG
 │   └── *.md                    # 工具配置与操作说明
 ├── .gitleaks.toml
 ├── cliff.toml
-├── commitlint.config.js
+├── commitlint.config.cjs       # commitlint / cz-git 适配入口
 ├── CONTRIBUTING.md
 └── lefthook.yml
 ```
