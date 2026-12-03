@@ -39,13 +39,13 @@
     <circle cx="510" cy="370" r="280" fill="url(#cyanGlow)"/>
 
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      <rect x="54" y="34" width="202" height="30" rx="15" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
-      <circle cx="72" cy="49" r="3.5" fill="#34d399"/>
-      <text x="85" y="53.5" fill="#94a3b8" font-size="10" letter-spacing="1.45">RELEASE TELEMETRY</text>
+      <rect x="54" y="22" width="178" height="30" rx="15" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
+      <circle cx="72" cy="37" r="3.5" fill="#34d399"/>
+      <text x="85" y="41.5" fill="#94a3b8" font-size="10" letter-spacing="1.45">RELEASE TELEMETRY</text>
 
-      <rect x="902" y="34" width="244" height="30" rx="15" fill="#2a1620" stroke="#fb7185" stroke-opacity="0.32"/>
-      <circle cx="920" cy="49" r="3.5" fill="#fb7185"/>
-      <text x="932" y="53.5" fill="#fb7185" font-size="10" letter-spacing="1.35">BREAKING</text>
+      <rect x="1040" y="22" width="106" height="30" rx="15" fill="#2a1620" stroke="#fb7185" stroke-opacity="0.32"/>
+      <circle cx="1058" cy="37" r="3.5" fill="#fb7185"/>
+      <text x="1070" y="41.5" fill="#fb7185" font-size="10" letter-spacing="1.35">BREAKING</text>
     </g>
 
     <text x="52" y="105" fill="url(#version)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5">v0.3.2</text>
@@ -89,7 +89,7 @@
       <text x="70" y="294" fill="#64748b" font-size="9.5" letter-spacing="1.15">COMMIT MIX</text>
       <rect x="70" y="305" width="688" height="12" rx="6" fill="#172033"/>
       <g clip-path="url(#bar)"><g><title>Features: 24 commits</title><rect x="70.00" y="305" width="351.32" height="12" fill="#22d3ee"/></g><g><title>Miscellaneous Chores: 10 commits</title><rect x="421.32" y="305" width="146.38" height="12" fill="#64748b"/></g><g><title>Documentation: 8 commits</title><rect x="567.70" y="305" width="117.11" height="12" fill="#a78bfa"/></g><g><title>Bug Fixes: 2 commits</title><rect x="684.81" y="305" width="29.28" height="12" fill="#fb7185"/></g><g><title>Refactoring: 2 commits</title><rect x="714.09" y="305" width="29.28" height="12" fill="#60a5fa"/></g><g><title>ci: 1 commits</title><rect x="743.36" y="305" width="14.64" height="12" fill="#94a3b8"/></g></g>
-      <circle cx="74" cy="337" r="3.5" fill="#22d3ee"/><text x="84" y="341" fill="#94a3b8" font-size="9.5">Features 24</text><circle cx="244" cy="337" r="3.5" fill="#64748b"/><text x="254" y="341" fill="#94a3b8" font-size="9.5">Chores 10</text><circle cx="414" cy="337" r="3.5" fill="#a78bfa"/><text x="424" y="341" fill="#94a3b8" font-size="9.5">Docs 8</text><circle cx="584" cy="337" r="3.5" fill="#64748b"/><text x="594" y="341" fill="#64748b" font-size="9.5">+5 other</text>
+      <circle cx="74" cy="337" r="3.5" fill="#22d3ee"/><text x="84" y="341" fill="#94a3b8" font-size="9.5">Features 24</text><circle cx="244" cy="337" r="3.5" fill="#64748b"/><text x="254" y="341" fill="#94a3b8" font-size="9.5">Chores 10</text><circle cx="414" cy="337" r="3.5" fill="#a78bfa"/><text x="424" y="341" fill="#94a3b8" font-size="9.5">Docs 8</text><circle cx="584" cy="337" r="3.5" fill="#cbd5e1"/><text x="594" y="341" fill="#94a3b8" font-size="9.5">+5 other</text>
     </g>
 
     <rect x="794" y="274" width="352" height="74" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>

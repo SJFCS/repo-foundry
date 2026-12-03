@@ -200,6 +200,7 @@ function groupColor(label) {
     if (/security/i.test(label)) return '#f97316'
     if (/revert/i.test(label)) return '#f472b6'
     if (/chore|misc/i.test(label)) return '#64748b'
+    if (/^other$/i.test(label)) return '#cbd5e1'
     return '#94a3b8'
 }
 
@@ -216,6 +217,30 @@ function legendLabel(label) {
     if (/test/i.test(label)) return 'Tests'
     if (/perf/i.test(label)) return 'Perf'
     return truncate(label, 12)
+}
+
+function releaseStatus(displayVersion, breaking) {
+    if (breaking) return { color: '#fb7185', label: 'BREAKING' }
+    if (/-/.test(displayVersion)) return { color: '#fbbf24', label: 'PRE-RELEASE' }
+    return { color: '#34d399', label: 'STABLE' }
+}
+
+function statusLayout(label) {
+    const rightEdge = 1146
+    const horizontalPadding = 18
+    const textStart = 30
+    const glyphWidth = 10 * 0.602
+    const letterSpacing = 1.35
+    const textWidth = label.length * glyphWidth + Math.max(0, label.length - 1) * letterSpacing
+    const width = Math.ceil(textStart + textWidth + horizontalPadding)
+    const x = rightEdge - width
+
+    return {
+        dotX: x + 18,
+        textX: x + textStart,
+        width,
+        x,
+    }
 }
 
 function collectStats(release, version, options) {
@@ -266,11 +291,7 @@ function collectStats(release, version, options) {
     const isUnreleased = options.unreleased || !release.version
     const displayVersion = options.tag || release.version || 'Unreleased'
     const normalizedVersion = isUnreleased ? 'unreleased' : displayVersion.replace(/^v/, '')
-    const status = breaking
-        ? { color: '#fb7185', label: 'BREAKING' }
-        : /-/.test(displayVersion)
-          ? { color: '#fbbf24', label: 'PRE-RELEASE' }
-          : { color: '#34d399', label: 'STABLE' }
+    const status = releaseStatus(displayVersion, breaking)
 
     return {
         additions,
@@ -336,7 +357,7 @@ function renderComposition(groups) {
     if (extraCount > 0) {
         const x = 74 + legendGroups.length * 170
         legendItems.push(
-            `<circle cx="${x}" cy="337" r="3.5" fill="#64748b"/><text x="${x + 10}" y="341" fill="#64748b" font-size="9.5">+${extraCount} other</text>`,
+            `<circle cx="${x}" cy="337" r="3.5" fill="${groupColor('Other')}"/><text x="${x + 10}" y="341" fill="#94a3b8" font-size="9.5">+${extraCount} other</text>`,
         )
     }
 
@@ -345,6 +366,7 @@ function renderComposition(groups) {
 
 function renderSvg(template, stats) {
     const composition = renderComposition(stats.groupRows)
+    const statusLayoutValues = statusLayout(stats.status.label)
     const range = stats.isUnreleased
         ? stats.previousVersion
             ? `since ${stats.previousVersion}`
@@ -377,6 +399,10 @@ function renderSvg(template, stats) {
         STATUS: stats.status.label,
         STATUS_BG: stats.breaking ? '#2a1620' : '#101f2a',
         STATUS_COLOR: stats.status.color,
+        STATUS_DOT_X: statusLayoutValues.dotX,
+        STATUS_TEXT_X: statusLayoutValues.textX,
+        STATUS_WIDTH: statusLayoutValues.width,
+        STATUS_X: statusLayoutValues.x,
         VERSION: escapeXml(stats.displayVersion),
     }
 
