@@ -95,14 +95,15 @@
     <rect x="794" y="274" width="352" height="74" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
       <text x="810" y="294" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHURN</text>
-      <text x="1130" y="294" text-anchor="end" fill="#475569" font-size="9">net <tspan fill="#34d399">+34</tspan></text>
-      <text x="810" y="316" fill="#34d399" font-size="15" font-weight="650">+44</text>
-      <text x="884" y="316" fill="#64748b" font-size="15" font-weight="650">/</text>
-      <text x="900" y="316" fill="#fb7185" font-size="15" font-weight="650">−10</text>
-      <text x="810" y="332" fill="#64748b" font-size="9">additions</text>
-      <text x="900" y="332" fill="#64748b" font-size="9">deletions</text>
+      <text x="810" y="316" fill="#34d399" font-size="15.00" font-weight="650">+44</text>
+      <text x="847.41" y="316" fill="#64748b" font-size="15.00" font-weight="650">/</text>
+      <text x="866.76" y="316" fill="#fb7185" font-size="15.00" font-weight="650">−10</text>
+      <text x="905.85" y="316" fill="#475569" font-size="15.00" font-weight="650">│</text>
+      <text x="926.88" y="316" fill="#64748b" font-size="13.50" font-weight="650">net <tspan fill="#34d399">+34</tspan></text>
+      <text x="810" y="335" fill="#64748b" font-size="9">additions</text>
+      <text x="866.76" y="335" fill="#64748b" font-size="9">deletions</text>
       <text x="1130" y="316" text-anchor="end" fill="#e2e8f0" font-size="15" font-weight="650">2</text>
-      <text x="1130" y="332" text-anchor="end" fill="#64748b" font-size="9">files changed</text>
+      <text x="1130" y="335" text-anchor="end" fill="#64748b" font-size="9">files</text>
     </g>
 
     <path d="M54 362H1146" stroke="#94a3b8" stroke-opacity="0.12"/>

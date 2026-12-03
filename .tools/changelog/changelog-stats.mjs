@@ -249,6 +249,56 @@ function statusLayout(label) {
     }
 }
 
+function churnLayout(stats) {
+    const startX = 810
+    const rightEdge = 1130
+    const slashGap = 6
+    const dividerGap = 12
+    const labelGap = 8
+    const valueFontSize = 15
+    const netFontSize = 13.5
+    const glyphRatio = 0.602
+    const additions = `+${formatNumber(stats.additions)}`
+    const deletions = `−${formatNumber(stats.deletions)}`
+    const net = `net ${formatSigned(stats.net)}`
+    const files = formatNumber(stats.files)
+    const textWidth = (value, fontSize) => [...value].length * fontSize * glyphRatio
+    const rightWidth = Math.max(textWidth(files, valueFontSize), textWidth('files', 9))
+    const available = Math.max(120, rightEdge - rightWidth - 16 - startX)
+    const fixedGaps = slashGap * 2 + dividerGap * 2
+    const glyphWidth =
+        textWidth(additions, valueFontSize) +
+        textWidth('/', valueFontSize) +
+        textWidth(deletions, valueFontSize) +
+        textWidth('│', valueFontSize) +
+        textWidth(net, netFontSize)
+    const scale = Math.min(1, (available - fixedGaps) / glyphWidth)
+    const valueSize = valueFontSize * scale
+    const netSize = netFontSize * scale
+    const additionsWidth = textWidth(additions, valueSize)
+    const slashWidth = textWidth('/', valueSize)
+    const deletionsX = Math.max(
+        startX + additionsWidth + slashWidth + slashGap * 2,
+        startX + textWidth('additions', 9) + labelGap,
+    )
+    const slashX =
+        startX +
+        additionsWidth +
+        Math.max(slashGap, (deletionsX - startX - additionsWidth - slashWidth) / 2)
+    const dividerX = deletionsX + textWidth(deletions, valueSize) + dividerGap
+    const netX = dividerX + textWidth('│', valueSize) + dividerGap
+
+    return {
+        deletionsLabelX: deletionsX.toFixed(2),
+        deletionsX: deletionsX.toFixed(2),
+        dividerX: dividerX.toFixed(2),
+        netFontSize: netSize.toFixed(2),
+        netX: netX.toFixed(2),
+        slashX: slashX.toFixed(2),
+        valueFontSize: valueSize.toFixed(2),
+    }
+}
+
 function releaseWindow(statistics, release, timestamp) {
     const days = statistics.days_passed_since_last_release ?? statistics.commits_timespan ?? 0
     const previousTimestamp = release.previous?.timestamp
@@ -394,6 +444,7 @@ function renderComposition(groups) {
 
 function renderSvg(template, stats) {
     const composition = renderComposition(stats.groupRows)
+    const churn = churnLayout(stats)
     const repository = repositoryUrl()
     const repositoryDisplay = repository.replace(/^https?:\/\//, '').replace(/\.git$/, '')
     const statusLayoutValues = statusLayout(stats.status.label)
@@ -414,6 +465,13 @@ function renderSvg(template, stats) {
         ADDITIONS: formatNumber(stats.additions),
         BREAKING: formatNumber(stats.breaking),
         BREAKING_COLOR: stats.breaking > 0 ? '#fb7185' : '#34d399',
+        CHURN_DELETIONS_X: churn.deletionsX,
+        CHURN_DELETIONS_LABEL_X: churn.deletionsLabelX,
+        CHURN_DIVIDER_X: churn.dividerX,
+        CHURN_NET_FONT_SIZE: churn.netFontSize,
+        CHURN_NET_X: churn.netX,
+        CHURN_SLASH_X: churn.slashX,
+        CHURN_VALUE_FONT_SIZE: churn.valueFontSize,
         COMMITS: formatNumber(stats.commits),
         COMPOSITION_BAR: composition.bar,
         COMPOSITION_LEGEND: composition.legend,
