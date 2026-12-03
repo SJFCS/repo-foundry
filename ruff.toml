@@ -1,0 +1,17 @@
+# Ruff：Python 格式化与自动修复配置。
+# Ruff 会自动读取仓库根目录的 ruff.toml。
+
+line-length = 100
+indent-width = 4
+
+[format]
+# 采用 Ruff 的默认双引号风格；如果不希望改写现有单引号代码，可改为 single。
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+# 格式化 docstring 中的示例代码，避免文档示例逐渐偏离项目风格。
+docstring-code-format = true
+
+[lint]
+# 只启用低争议、可自动修复的规则：语法错误、导入顺序和常见 bug。
+select = [ "E4", "E7", "E9", "F", "I", "B" ]

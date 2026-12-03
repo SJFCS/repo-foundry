@@ -1,0 +1,19 @@
+# Taplo：TOML 格式化配置。
+# Taplo 会自动读取仓库根目录的 taplo.toml。
+
+[formatting]
+# 不按等号对齐，避免一次普通修改导致整段代码产生空白差异。
+align_entries = false
+# 多行数组保留尾随逗号，后续增删元素时 diff 更集中。
+array_trailing_comma = true
+# 短数组保持紧凑；长数组由 column_width 控制展开。
+compact_arrays = false
+compact_inline_tables = false
+column_width = 100
+# 不自动重排键顺序，保持配置文件的语义分组。
+reorder_keys = false
+# 统一使用 2 空格缩进和换行符，方便跨平台协作。
+indent_string = "  "
+indent_tables = false
+indent_entries = false
+trailing_newline = true

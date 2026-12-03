@@ -1,0 +1,11 @@
+# rustfmt：Rust 格式化配置。
+# rustfmt 会自动查找仓库根目录的 rustfmt.toml。
+# 这里只使用 stable 选项，避免要求 nightly toolchain。
+
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Unix"
+reorder_imports = true
+reorder_modules = true
+use_small_heuristics = "Default"

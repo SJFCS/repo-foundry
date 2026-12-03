@@ -1,0 +1,37 @@
+{
+    // Biome 负责 JavaScript、TypeScript、CSS、JSON、JSONC 和 YAML。
+    // 配置放在仓库根目录，Biome、编辑器扩展和 Lefthook 会自动发现。
+    //
+    // Markdown/MDX 由 Prettier + markdownlint-cli2 负责，不在这里重复启用，
+    // 否则三个工具会争抢同一批文件，产生反复改写。
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        // 与仓库现有 JavaScript/TypeScript/JSON 文件保持 4 空格缩进。
+        "indentWidth": 4,
+        "lineWidth": 100,
+        "lineEnding": "lf"
+    },
+    "linter": {
+        "enabled": true,
+        "rules": {
+            // 保留 Biome 官方推荐规则；提交钩子只执行 format，不会因
+            // 历史代码的 lint 提示而阻塞提交。需要更严格检查时可另加 lint 钩子。
+            "recommended": true
+        }
+    },
+    "javascript": {
+        "formatter": {
+            // 与现有 .cjs 文件保持一致：单引号、按需分号、尾随逗号。
+            "quoteStyle": "single",
+            "semicolons": "asNeeded",
+            "trailingCommas": "all",
+            "arrowParentheses": "always"
+        }
+    },
+    "json": {
+        "formatter": {
+            "enabled": true
+        }
+    }
+}

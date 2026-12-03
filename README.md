@@ -158,34 +158,36 @@ git commit -m "docs: add project README"
 <a name="commands"></a>
 <h2 align="center">常用命令</h2>
 
-| 命令                                | 作用                                                          |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `lefthook install`                  | 安装本地 Git 钩子                                             |
-| `./.tools/release.sh`               | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
-| `./.tools/release.sh --no-tui`      | 使用行内输出，适合不支持全屏 TUI 的终端                       |
-| `./.tools/changelog-gen-all.sh`     | 为所有历史语义版本生成 CHANGELOG                              |
-| `./.tools/changelog-view.sh`        | 浏览 CHANGELOG 并创建版本 Tag                                 |
-| `./.tools/issue-github-czg.sh`      | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
-| `node --test .tools/commit/tests`   | 运行提交规则、AI 解析与上下文适配测试                         |
-| `LEFTHOOK_EXCLUDE=czg git commit`   | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
-| `CZG_NO_RULES=1 git commit`         | 临时关闭路径规则自动填充                                      |
+| 命令                              | 作用                                                          |
+| --------------------------------- | ------------------------------------------------------------- |
+| `lefthook install`                | 安装本地 Git 钩子                                             |
+| `./.tools/release.sh`             | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.tools/release.sh --no-tui`    | 使用行内输出，适合不支持全屏 TUI 的终端                       |
+| `./.tools/changelog-gen-all.sh`   | 为所有历史语义版本生成 CHANGELOG                              |
+| `./.tools/changelog-view.sh`      | 浏览 CHANGELOG 并创建版本 Tag                                 |
+| `./.tools/issue-github-czg.sh`    | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
+| `node --test .tools/commit/tests` | 运行提交规则、AI 解析与上下文适配测试                         |
+| `LEFTHOOK_EXCLUDE=czg git commit` | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
+| `CZG_NO_RULES=1 git commit`       | 临时关闭路径规则自动填充                                      |
 
 <a name="configuration"></a>
 <h2 align="center">配置地图</h2>
 
-| 文件                            | 职责                                                   |
-| ------------------------------- | ------------------------------------------------------ |
-| `.tools/commit/policy.cjs`              | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
-| `.tools/commit/resolver.cjs`            | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
-| `.tools/commit/workflow.cjs`            | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
-| `commitlint.config.cjs`                 | commitlint + cz-git 的薄适配入口                       |
-| `.tools/commit/prepare-commit-msg.sh`   | Lefthook 调用的 Bash 环境准备入口                      |
-| `.tools/commit/commit.cjs`              | 唯一的交互式提交入口                                   |
-| `lefthook.yml`                          | 提交钩子的执行顺序与命令配置                           |
-| `.gitleaks.toml`                        | 密钥扫描规则与白名单                                   |
-| `cliff.toml`                            | CHANGELOG 分组、模板、Issue 链接和版本范围             |
-| `.github/workflows/release.yml`         | 版本 Tag 触发的 GitHub Release                         |
-| `.tools/release.sh`                     | 发布状态检查、补全与 GitHub Release 创建               |
+| 文件                                  | 职责                                                   |
+| ------------------------------------- | ------------------------------------------------------ |
+| `.tools/commit/policy.cjs`            | 提交类型、emoji、Scope、Issue 前缀、路径规则与 AI 策略 |
+| `.tools/commit/resolver.cjs`          | 暂存路径匹配、scope 合并、冲突处理与默认值计算         |
+| `.tools/commit/workflow.cjs`          | 环境变量边界、AI 优先级、失败回退与统一提交上下文      |
+| `commitlint.config.cjs`               | commitlint + cz-git 的薄适配入口                       |
+| `.tools/commit/prepare-commit-msg.sh` | Lefthook 调用的 Bash 环境准备入口                      |
+| `.tools/commit/commit.cjs`            | 唯一的交互式提交入口                                   |
+| `lefthook.yml`                        | 提交钩子的执行顺序与命令配置                           |
+| `biome.jsonc`、`.prettierrc.json` 等  | 根目录格式化工具配置                                   |
+| `FORMATTING.md`                       | 格式化流程、依赖安装与注意事项                         |
+| `.gitleaks.toml`                      | 密钥扫描规则与白名单                                   |
+| `cliff.toml`                          | CHANGELOG 分组、模板、Issue 链接和版本范围             |
+| `.github/workflows/release.yml`       | 版本 Tag 触发的 GitHub Release                         |
+| `.tools/release.sh`                   | 发布状态检查、补全与 GitHub Release 创建               |
 
 ### AI 提交摘要（可选）
 
@@ -242,6 +244,15 @@ repo-foundry/
 ├── cliff.toml
 ├── commitlint.config.cjs       # commitlint / cz-git 适配入口
 ├── CONTRIBUTING.md
+├── FORMATTING.md               # 格式化流程与配置说明
+├── biome.jsonc                 # JS / TS / CSS / JSON / YAML
+├── .prettierrc.json            # Markdown / MDX 排版
+├── .prettierignore             # Prettier 忽略规则
+├── .markdownlint-cli2.jsonc    # Markdown lint
+├── .shellcheckrc               # Shell 静态检查
+├── taplo.toml                  # TOML
+├── rustfmt.toml                # Rust
+├── ruff.toml                   # Python
 └── lefthook.yml
 ```
 
@@ -251,6 +262,7 @@ repo-foundry/
 - [版本、Tag 与 GitHub Release](docs/Tag%20与%20GitHub%20Release.md)
 - [git-cliff 配置与工作流](docs/cliff.md)
 - [提交模块（czg + commitlint）](.tools/commit/README.md)
+- [代码与文档格式化](FORMATTING.md)
 - [Lefthook 提交钩子](.tools/commit/lefthook.md)
 - [AI 提交助手](.tools/commit/ai.md)
 - [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)

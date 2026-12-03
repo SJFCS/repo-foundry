@@ -1,0 +1,34 @@
+{
+    // markdownlint-cli2 专门检查 Markdown 结构和风格。
+    // Lefthook 会传入暂存文件，因此这里不写 globs，避免无意中扫描整个仓库；
+    // 手动执行时请在命令行传入 "**/*.md"。
+    "config": {
+        // 先启用全部规则，再关闭会与 Prettier 或本项目文档习惯冲突的规则。
+        "default": true,
+        // 长行由 Prettier 的 printWidth/proseWrap 控制，不在 lint 阶段重复报错。
+        "MD013": false,
+        // CHANGELOG 的不同版本会出现同名小节，只要求同一父标题下不重复。
+        "MD024": {
+            "siblings_only": true
+        },
+        // README 使用 <p>、<a> 等内联 HTML 实现居中布局。
+        "MD033": false,
+        // README 以锚点和 HTML 开头，不能要求首行必须是标题。
+        "MD041": false,
+        // 允许围栏代码块与缩进代码块并存，避免误报历史文档。
+        "MD046": false,
+        // 表格列宽由 Prettier 统一处理，关闭 markdownlint 的列样式修复，
+        // 防止两个工具来回改写同一张表。
+        "MD060": false
+    },
+    "ignores": [
+        "node_modules",
+        "dist",
+        "build",
+        ".next",
+        "coverage",
+        "vendor",
+        "target",
+        ".terraform"
+    ]
+}
