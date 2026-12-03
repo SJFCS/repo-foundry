@@ -1,0 +1,24 @@
+extends: default
+
+yaml-files:
+  - "*.yaml"
+  - "*.yml"
+  - .yamlfmt
+  - .yamllint
+
+rules:
+  comments:
+    min-spaces-from-content: 2    # 只要不少于 2 个空格就合法（兼容任意数量的对齐空格）
+    require-starting-space: true  # # 号后面必须跟一个空格，例如 # 注释内容
+  comments-indentation: disable
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent
+    check-multi-line-strings: false
+  key-duplicates: enable
+  line-length:
+    max: 160  # 调大单行最大长度，防止注释对齐后超出 80 字符报错
+    allow-non-breakable-inline-mappings: true
+  new-lines:
+    type: unix
+  document-start: disable  # K8s 单文件不强制要求写 ---

@@ -22,9 +22,36 @@ pre-commit:
     # JavaScript / TypeScript / CSS / JSON / YAML。
     # Biome 自动读取根目录的 biome.jsonc。
     biome:
-      glob: "*.{js,jsx,ts,tsx,mjs,cjs,css,scss,json,jsonc,yaml,yml}"
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,css,scss,json,jsonc}"
       run: biome format --write {staged_files}
       stage_fixed: true
+
+    yaml-format:
+      glob: "{*.yaml,*.yml,.yamlfmt,.yamllint}"
+      run: yamlfmt {staged_files} && python3 .yaml-comment-align.py {staged_files}
+      stage_fixed: true
+
+    yaml-lint:
+      glob: "{*.yaml,*.yml,.yamlfmt,.yamllint}"
+      run: yamllint {staged_files}
+
+    kubeconform:
+      glob: "*.{yaml,yml}"
+      run: |
+        set --
+        for file in {staged_files}; do
+            if awk '
+                /^[[:space:]]*apiVersion:[[:space:]]*[^[:space:]]/ { api = 1 }
+                /^[[:space:]]*kind:[[:space:]]*[^[:space:]]/ { kind = 1 }
+                END { exit !(api && kind) }
+            ' "$file"; then
+                set -- "$@" "$file"
+            fi
+        done
+        if [ "$#" -gt 0 ]; then
+            kubeconform -strict -summary -ignore-missing-schemas \
+                -cache "${XDG_CACHE_HOME:-$HOME/.cache}/kubeconform" "$@"
+        fi
 
     markdown-format:
       glob: "*.{md,mdx}"
@@ -106,15 +133,14 @@ commit-msg:
   commands:
     commitlint:
       run: commitlint --edit "{1}"
-
-# 可选的提交前检查：
-# - Gitleaks：扫描暂存内容中的密钥（见上方 gitleaks 示例）。
-# - 大文件：阻止超过指定体积的文件进入提交。
-# - 私钥文件：拦截 *.pem、*.key 等敏感扩展名。
-# - 合并标记：阻止包含 <<<<<<<、=======、>>>>>>> 的文件被提交。
-# - 敏感配置：拦截 .env、.npmrc 等本地私有配置文件。
-#
-# 完整测试和类型检查通常放在 pre-push，因为耗时较长，不适合每次提交都执行。
-#
-# 如果新增自动修复命令，记得添加 stage_fixed: true，否则修复结果不会进入
-# 本次提交。不需要修改文件的检查命令（如 shellcheck）不要添加 stage_fixed。
+      # 可选的提交前检查：
+      # - Gitleaks：扫描暂存内容中的密钥（见上方 gitleaks 示例）。
+      # - 大文件：阻止超过指定体积的文件进入提交。
+      # - 私钥文件：拦截 *.pem、*.key 等敏感扩展名。
+      # - 合并标记：阻止包含 <<<<<<<、=======、>>>>>>> 的文件被提交。
+      # - 敏感配置：拦截 .env、.npmrc 等本地私有配置文件。
+      #
+      # 完整测试和类型检查通常放在 pre-push，因为耗时较长，不适合每次提交都执行。
+      #
+      # 如果新增自动修复命令，记得添加 stage_fixed: true，否则修复结果不会进入
+      # 本次提交。不需要修改文件的检查命令（如 shellcheck）不要添加 stage_fixed。

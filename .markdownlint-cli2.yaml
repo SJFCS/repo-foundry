@@ -4,27 +4,27 @@
 # 手动检查时使用：markdownlint-cli2 "**/*.md" "**/*.mdx"
 
 config:
-  default: true # 启用默认规则集。
+  default: true  # 启用默认规则集。
 
-  MD013: false # 默认: true；当前: false，行宽由 Prettier 管理。
+  MD013: false  # 默认: true；当前: false，行宽由 Prettier 管理。
   MD024:
-    siblings_only: true # 默认: false；当前: true，仅限制同级标题重复。
-      # CHANGELOG 的不同版本会出现同名小节，只要求同一父标题下不重复。
-      # 检查同一父标题下、同一层级的兄弟标题是否重复；不同父标题下的同名标题允许。
-      # 触发示例（siblings_only: true 下仍然会报错）：
-      # ## 安装
-      # ### 步骤
-      # ### 步骤
-      # 不触发示例（CHANGELOG 典型场景，允许）：
-      # ## v1.0.0
-      # ### Features
-      # ## v2.0.0
-      # ### Features
-  MD033: false # 默认: true；当前: false，允许内联 HTML。
-  MD041: false # 默认: true；当前: false，不强制首行使用一级标题，比如 README 以锚点和 HTML 开头。
+    siblings_only: true  # 默认: false；当前: true，仅限制同级标题重复。
+    # CHANGELOG 的不同版本会出现同名小节，只要求同一父标题下不重复。
+    # 检查同一父标题下、同一层级的兄弟标题是否重复；不同父标题下的同名标题允许。
+    # 触发示例（siblings_only: true 下仍然会报错）：
+    # ## 安装
+    # ### 步骤
+    # ### 步骤
+    # 不触发示例（CHANGELOG 典型场景，允许）：
+    # ## v1.0.0
+    # ### Features
+    # ## v2.0.0
+    # ### Features
+  MD033: false  # 默认: true；当前: false，允许内联 HTML。
+  MD041: false  # 默认: true；当前: false，不强制首行使用一级标题，比如 README 以锚点和 HTML 开头。
   MD046:
-    style: fenced # 默认: consistent；当前: fenced，只使用“围栏代码块”（```）不允许“缩进代码块”（4 空格缩进）
-  MD060: false # 默认: true；当前: false，表格格式由 Prettier 管理。
+    style: fenced  # 默认: consistent；当前: fenced，只使用“围栏代码块”（```）不允许“缩进代码块”（4 空格缩进）
+  MD060: false  # 默认: true；当前: false，表格格式由 Prettier 管理。
 
 ignores:
   - "**/node_modules/**"

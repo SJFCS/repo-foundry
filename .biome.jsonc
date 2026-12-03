@@ -37,12 +37,5 @@
         "formatter": {
             "enabled": true
         }
-    },
-
-    "yaml": {
-        "formatter": {
-            "enabled": true,
-            "indentWidth": 2
-        }
     }
 }
