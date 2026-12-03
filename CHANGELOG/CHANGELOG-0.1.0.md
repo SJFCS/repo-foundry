@@ -52,6 +52,11 @@ All notable changes to this project will be documented in this file. See [conven
 - [`4bd61b1`](https://github.com/SJFCS/repo_template/commit/4bd61b13e6542b020ac9a9c70e5cd455d081a0b6)  - (**changelog**) 📝 refresh repeated prefix config example - [@SJFCS](https://github.com/SJFCS)
 - [`18b26d4`](https://github.com/SJFCS/repo_template/commit/18b26d40d7895395ecb6870d879467f079e92808)  - (**tool**) 📝 document GitHub changelog metadata - [@SJFCS](https://github.com/SJFCS)
 
+### 🔧 Miscellaneous Chores
+
+- [`c46227d`](https://github.com/SJFCS/repo_template/commit/c46227d501e1cf1aabf0fc8678caf7cf0b27eaae)  - 🔧 initial commit - [@SJFCS](https://github.com/SJFCS)
 
 
+### New Contributors
+- [@SJFCS](https://github.com/SJFCS) made their first contribution
 <!-- markdownlint-disable-file MD033 -->

@@ -158,17 +158,17 @@ git commit -m "docs: add project README"
 <a name="commands"></a>
 <h2 align="center">常用命令</h2>
 
-| 命令                              | 作用                                                          |
-| --------------------------------- | ------------------------------------------------------------- |
-| `lefthook install`                | 安装本地 Git 钩子                                             |
-| `./.tools/release.sh`             | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
-| `./.tools/release.sh --no-tui`    | 使用行内输出，适合不支持全屏 TUI 的终端                       |
-| `./.tools/changelog-gen-all.sh`   | 为所有历史语义版本生成 CHANGELOG                              |
-| `./.tools/changelog-view.sh`      | 浏览 CHANGELOG 并创建版本 Tag                                 |
-| `./.tools/issue-github-czg.sh`    | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
-| `node --test .commitlint-czg/tests` | 运行提交规则、AI 解析与上下文适配测试                     |
-| `LEFTHOOK_EXCLUDE=czg git commit` | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
-| `CZG_NO_RULES=1 git commit`       | 临时关闭路径规则自动填充                                      |
+| 命令                                | 作用                                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `lefthook install`                  | 安装本地 Git 钩子                                             |
+| `./.tools/release.sh`               | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.tools/release.sh --no-tui`      | 使用行内输出，适合不支持全屏 TUI 的终端                       |
+| `./.tools/changelog-gen-all.sh`     | 为所有历史语义版本生成 CHANGELOG                              |
+| `./.tools/changelog-view.sh`        | 浏览 CHANGELOG 并创建版本 Tag                                 |
+| `./.tools/issue-github-czg.sh`      | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
+| `node --test .commitlint-czg/tests` | 运行提交规则、AI 解析与上下文适配测试                         |
+| `LEFTHOOK_EXCLUDE=czg git commit`   | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
+| `CZG_NO_RULES=1 git commit`         | 临时关闭路径规则自动填充                                      |
 
 <a name="configuration"></a>
 <h2 align="center">配置地图</h2>
@@ -224,6 +224,9 @@ repo-foundry/
 │   ├── changelog-view.sh       # 浏览 CHANGELOG 并创建 Tag
 │   └── issue-github-czg.sh     # 从 GitHub Issue 生成提交引用
 ├── .commitlint-czg/
+│   ├── README.md               # 提交模块架构与规则说明
+│   ├── ai.md                   # AI 提交助手与 czg 自定义说明
+│   ├── lefthook.md             # 提交钩子集成说明
 │   ├── commit.cjs              # 唯一提交入口
 │   ├── policy.cjs              # 提交规则的唯一事实来源
 │   ├── context.cjs             # staged files / diff
@@ -247,9 +250,9 @@ repo-foundry/
 
 - [版本、Tag 与 GitHub Release](docs/Tag%20与%20GitHub%20Release.md)
 - [git-cliff 配置与工作流](docs/cliff.md)
-- [czg 与 commitlint](docs/czg+commitlint.md)
-- [Lefthook 钩子](docs/lefthook.md)
-- [AI 提交助手说明](docs/ai.sh.md)
+- [提交模块（czg + commitlint）](.commitlint-czg/README.md)
+- [Lefthook 提交钩子](.commitlint-czg/lefthook.md)
+- [AI 提交助手](.commitlint-czg/ai.md)
 - [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)
 - [参与贡献](CONTRIBUTING.md)
 
@@ -271,3 +274,27 @@ repo-foundry/
 <p align="center">
   <a href="#top">回到顶部 ↑</a>
 </p>
+
+```bash
+brew install gibo
+brew install lefthook
+brew install git-cliff
+npm install -g czg @commitlint/cli
+```
+
+## ai
+
+```bash
+czg \
+--api-key="$BEANCOUNT_AI_API_KEY" \
+--api-endpoint="<https://api.deepseek.com>" \
+--api-model="deepseek-chat"
+
+czg \
+--api-endpoint="<https://api.deepseek.com>" \
+--api-model="deepseek-chat"
+
+CZ_OPENAI_API_KEY="$(bw-field deepseek-key key)" cz
+```
+
+czg break - 启动重大变更模式，在头部添加 ! 标识

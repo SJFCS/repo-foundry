@@ -16,11 +16,7 @@ const context = contextFromEnvironment(process.env, { policy })
 const prompt = createCzgPrompt(policy, context)
 const commitlintConfig = createCommitlintConfig(policy, prompt)
 
-const debugEnabled =
-    process.env.COMMITLINT_DEBUG === '1' ||
-    require.main === module
-
-if (debugEnabled) {
+if (process.env.COMMITLINT_DEBUG === '1') {
     console.error(JSON.stringify(toPromptState(context), null, 2))
 }
 

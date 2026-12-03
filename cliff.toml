@@ -77,16 +77,13 @@ body = """
 {%- endfor -%}
 {%- endif -%}
 
-{% if version %}
-{% if previous.version -%}
+{%- if version and previous.version %}
 ## Links
 
-    **Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
+**Full Changelog**: {{ repo }}/compare/{{ previous.version }}...{{ version }}
 
-    **Historical Changelogs**: {{ repo }}/tree/{{ version }}/CHANGELOG
+**Historical Changelogs**: {{ repo }}/tree/{{ version }}/CHANGELOG{{ "\n" }}
 {%- endif %}
-{%- endif %}
-
 <!-- markdownlint-disable-file MD033 -->
 """
 # A Tera template to be rendered as the changelog's footer.

@@ -1,14 +1,19 @@
 # czg 与 commitlint
 
+相关文档：
+
+- [AI 提交助手与 czg 自定义说明](ai.md)
+- [Lefthook 提交钩子](lefthook.md)
+
 ## 分层
 
 提交逻辑按四层拆分，业务规则只维护一份：
 
-| 层       | 位置                                                               | 职责                                                |
-| -------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| Policy   | `.commitlint-czg/policy.cjs`                                                | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core     | `.commitlint-czg/context.cjs`、`.commitlint-czg/resolver.cjs`                | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow | `.commitlint-czg/workflow.cjs`                                              | 环境变量输入、AI 优先级、失败回退、统一上下文       |
+| 层       | 位置                                                                                 | 职责                                                |
+| -------- | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Policy   | `.commitlint-czg/policy.cjs`                                                         | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
+| Core     | `.commitlint-czg/context.cjs`、`.commitlint-czg/resolver.cjs`                        | 读取 staged 文件、路径匹配、scope 合并、默认值      |
+| Workflow | `.commitlint-czg/workflow.cjs`                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
 | Adapter  | `commitlint.config.cjs`、`.commitlint-czg/czg.cjs`、`.commitlint-czg/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
 
 `.commitlint-czg/commit.cjs` 是唯一交互式提交入口。
