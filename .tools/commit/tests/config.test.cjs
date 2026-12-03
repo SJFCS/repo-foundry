@@ -18,7 +18,7 @@ test('commitlint entry consumes the serialized context', () => {
             CZG_SUBJECT: '修复依赖锁定',
         },
     })
-    const root = path.resolve(__dirname, '../..')
+    const root = path.resolve(__dirname, '../../..')
     const result = spawnSync(
         process.execPath,
         [

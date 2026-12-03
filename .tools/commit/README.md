@@ -11,13 +11,13 @@
 
 | 层       | 位置                                                                                 | 职责                                                |
 | -------- | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| Policy   | `.commitlint-czg/policy.cjs`                                                         | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core     | `.commitlint-czg/context.cjs`、`.commitlint-czg/resolver.cjs`                        | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow | `.commitlint-czg/workflow.cjs`                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
-| Adapter  | `commitlint.config.cjs`、`.commitlint-czg/czg.cjs`、`.commitlint-czg/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
+| Policy   | `.tools/commit/policy.cjs`                                                         | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
+| Core     | `.tools/commit/context.cjs`、`.tools/commit/resolver.cjs`                          | 读取 staged 文件、路径匹配、scope 合并、默认值      |
+| Workflow | `.tools/commit/workflow.cjs`                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
+| Adapter  | `commitlint.config.cjs`、`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs`   | 转换 cz-git 配置并执行 commitlint 校验              |
 
-`.commitlint-czg/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
-`.commitlint-czg/commit.cjs` 负责 AI 摘要与 czg 交互。
+`.tools/commit/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
+`.tools/commit/commit.cjs` 负责 AI 摘要与 czg 交互。
 
 ## 统一上下文
 
@@ -54,13 +54,13 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 
 ## 修改规则
 
-- 类型、emoji、默认 scope、Issue 前缀：`.commitlint-czg/policy.cjs`
-- 暂存路径自动填充：`.commitlint-czg/policy.cjs` 的 `pathRules.rules`
-- 路径匹配或 scope 合并：`.commitlint-czg/resolver.cjs`
-- AI Prompt：`.commitlint-czg/ai/prompt.cjs`
-- AI 返回校验：`.commitlint-czg/ai/parser.cjs`
-- AI、规则和用户覆盖的优先级：`.commitlint-czg/workflow.cjs`
-- czg 提示文案或 commitlint rules：`.commitlint-czg/czg.cjs`、`.commitlint-czg/commitlint.cjs`
+- 类型、emoji、默认 scope、Issue 前缀：`.tools/commit/policy.cjs`
+- 暂存路径自动填充：`.tools/commit/policy.cjs` 的 `pathRules.rules`
+- 路径匹配或 scope 合并：`.tools/commit/resolver.cjs`
+- AI Prompt：`.tools/commit/ai/prompt.cjs`
+- AI 返回校验：`.tools/commit/ai/parser.cjs`
+- AI、规则和用户覆盖的优先级：`.tools/commit/workflow.cjs`
+- czg 提示文案或 commitlint rules：`.tools/commit/czg.cjs`、`.tools/commit/commitlint.cjs`
 
 路径规则字段：
 
@@ -100,5 +100,5 @@ node commitlint.config.cjs
 运行测试：
 
 ```bash
-node --test .commitlint-czg/tests
+node --test .tools/commit/tests
 ```

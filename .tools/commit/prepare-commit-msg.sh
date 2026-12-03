@@ -71,7 +71,7 @@ fi
 # 二、切换到仓库根目录
 # ==============================================================================
 
-# Git 钩子可能从子目录或其他工作目录触发。后续的 .commitlint-czg/commit.cjs
+# Git 钩子可能从子目录或其他工作目录触发。后续的 .tools/commit/commit.cjs
 # 使用仓库根目录相对路径，因此先解析顶层目录并统一切换过去。
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
@@ -339,4 +339,4 @@ fi
 #
 # 该命令是脚本最后一步，其退出码会原样成为 prepare-commit-msg 钩子的结果；
 # 非零状态会阻止 Git 创建提交。
-node ".commitlint-czg/commit.cjs" --hook "$message_file" < /dev/tty
+node ".tools/commit/commit.cjs" --hook "$message_file" < /dev/tty
