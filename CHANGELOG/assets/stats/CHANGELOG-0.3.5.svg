@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="title desc">
   <title id="title">Release statistics for v0.3.5</title>
-  <desc id="desc">v0.3.5 release statistics. 2 commits from 1 contributors. 0 linked issues and 0 breaking changes.</desc>
+  <desc id="desc">v0.3.5 release statistics. 2 commits from 1 contributors. 0 linked issues and 0 breaking changes. 207 additions and 316 deletions across 7 changed files.</desc>
 
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -25,16 +25,19 @@
       <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.05" stroke-width="1"/>
     </pattern>
     <clipPath id="frame">
-      <rect width="1200" height="400" rx="30"/>
+      <rect width="1200" height="410" rx="30"/>
     </clipPath>
     <clipPath id="bar">
-      <rect x="70" y="305" width="688" height="12" rx="6"/>
+      <rect x="70" y="314" width="688" height="12" rx="6"/>
+    </clipPath>
+    <clipPath id="churnBar">
+      <rect x="810" y="336" width="320" height="5" rx="2.5"/>
     </clipPath>
   </defs>
 
   <g clip-path="url(#frame)">
-    <rect width="1200" height="400" fill="url(#bg)"/>
-    <rect width="1200" height="400" fill="url(#grid)"/>
+    <rect width="1200" height="410" fill="url(#bg)"/>
+    <rect width="1200" height="410" fill="url(#grid)"/>
     <circle cx="1130" cy="10" r="250" fill="url(#violetGlow)"/>
     <circle cx="510" cy="400" r="280" fill="url(#cyanGlow)"/>
 
@@ -49,7 +52,7 @@
     </g>
 
     <text x="52" y="105" fill="url(#version)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.5">v0.3.5</text>
-    <text x="56" y="134" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">2026-11-29 · v0.3.4 → v0.3.5 · 21-minute window</text>
+    <text x="56" y="134" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">2026-11-29 · v0.3.4 → v0.3.5 · 21 minutes</text>
     <text x="1146" y="134" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">100% conventional</text>
     <path d="M54 150H1146" stroke="#94a3b8" stroke-opacity="0.14"/>
 
@@ -84,36 +87,38 @@
       </g>
     </g>
 
-    <rect x="54" y="274" width="720" height="74" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
+    <rect x="54" y="274" width="720" height="90" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
       <text x="70" y="294" fill="#64748b" font-size="9.5" letter-spacing="1.15">COMMIT MIX</text>
-      <rect x="70" y="305" width="688" height="12" rx="6" fill="#172033"/>
-      <g clip-path="url(#bar)"><g><title>Documentation: 1 commits</title><rect x="70.00" y="305" width="344.00" height="12" fill="#a78bfa"/></g><g><title>Miscellaneous Chores: 1 commits</title><rect x="414.00" y="305" width="344.00" height="12" fill="#64748b"/></g></g>
-      <circle cx="74" cy="337" r="3.5" fill="#a78bfa"/><text x="84" y="341" fill="#94a3b8" font-size="9.5">Docs 1</text><circle cx="244" cy="337" r="3.5" fill="#64748b"/><text x="254" y="341" fill="#94a3b8" font-size="9.5">Chores 1</text>
+      <rect x="70" y="314" width="688" height="12" rx="6" fill="#172033"/>
+      <g clip-path="url(#bar)"><g><title>Documentation: 1 commits</title><rect x="70.00" y="314" width="344.00" height="12" fill="#a78bfa"/></g><g><title>Miscellaneous Chores: 1 commits</title><rect x="414.00" y="314" width="344.00" height="12" fill="#64748b"/></g></g>
+      <circle cx="74" cy="341" r="3.5" fill="#a78bfa"/><text x="84" y="345" fill="#94a3b8" font-size="9.5">Docs 1</text><circle cx="244" cy="341" r="3.5" fill="#64748b"/><text x="254" y="345" fill="#94a3b8" font-size="9.5">Chores 1</text>
     </g>
 
-    <rect x="794" y="274" width="352" height="74" rx="16" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      <text x="810" y="294" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHURN</text>
-      <text x="810" y="316" fill="#34d399" font-size="15.00" font-weight="650">+207</text>
-      <text x="852.12" y="316" fill="#64748b" font-size="15.00" font-weight="650">/</text>
-      <text x="867.15" y="316" fill="#fb7185" font-size="15.00" font-weight="650">−316</text>
-      <text x="915.27" y="316" fill="#475569" font-size="15.00" font-weight="650">│</text>
-      <text x="936.30" y="316" fill="#64748b" font-size="13.50" font-weight="650">net <tspan fill="#fb7185">−109</tspan></text>
-      <text x="810" y="335" fill="#64748b" font-size="9">additions</text>
-      <text x="867.15" y="335" fill="#64748b" font-size="9">deletions</text>
-      <text x="1130" y="316" text-anchor="end" fill="#e2e8f0" font-size="15" font-weight="650">7</text>
-      <text x="1130" y="335" text-anchor="end" fill="#64748b" font-size="9">files</text>
+    <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+      <rect x="794" y="274" width="352" height="90" rx="12" fill="#0c1729" stroke="#94a3b8" stroke-opacity="0.13"/>
+      <text x="810" y="291" fill="#8b949e" font-size="9" font-weight="600" letter-spacing="0.72">CODE CHANGES</text>
+      <text x="1130" y="291" text-anchor="end" fill="#8b949e" font-size="9">7 files changed</text>
+      <text x="810" y="322" fill="#3fb950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22.00" font-weight="700" letter-spacing="-0.5">+207</text>
+      <text x="867.98" y="322" fill="#484f58" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18.04" font-weight="700">/</text>
+      <text x="886.22" y="322" fill="#f85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22.00" font-weight="700" letter-spacing="-0.5">−316</text>
+      <text x="1130" y="322" text-anchor="end" fill="#8b949e" font-size="7.5" font-weight="600" letter-spacing="0.55">NET <tspan fill="#f85149" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18.70" font-weight="700" letter-spacing="-0.4">−109</tspan></text>
+      <rect x="810" y="336" width="320" height="5" rx="2.5" fill="#161b22"/>
+      <g clip-path="url(#churnBar)"><rect x="810" y="336" width="125.86" height="5" fill="#3fb950"/><rect x="937.86" y="336" width="192.14" height="5" fill="#f85149"/></g>
+      <circle cx="812.8" cy="349.8" r="2.5" fill="#3fb950"/>
+      <text x="821.2" y="353" fill="#8b949e" font-size="8.5">39.6% additions</text>
+      <circle cx="1056.70" cy="349.8" r="2.5" fill="#f85149"/>
+      <text x="1130" y="353" text-anchor="end" fill="#8b949e" font-size="8.5">60.4% deletions</text>
     </g>
 
-    <path d="M54 362H1146" stroke="#94a3b8" stroke-opacity="0.12"/>
+    <path d="M54 370H1146" stroke="#94a3b8" stroke-opacity="0.12"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">
       <a href="https://github.com/SJFCS/repo_template">
-        <text x="54" y="380" fill="#64748b">github.com/SJFCS/repo_template</text>
+        <text x="54" y="388" fill="#64748b">github.com/SJFCS/repo_template</text>
       </a>
-      <text x="1146" y="380" text-anchor="end" fill="#475569">This changelog is powered by SJFCS/repo-foundry.</text>
+      <text x="1146" y="388" text-anchor="end" fill="#475569">This changelog is powered by SJFCS/repo-foundry.</text>
     </g>
   </g>
 
-  <rect x="0.75" y="0.75" width="1198.5" height="398.5" rx="29.25" fill="none" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1.5"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="408.5" rx="29.25" fill="none" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1.5"/>
 </svg>

@@ -251,52 +251,85 @@ function statusLayout(label) {
 
 function churnLayout(stats) {
     const startX = 810
-    const rightEdge = 1130
-    const slashGap = 6
-    const dividerGap = 12
-    const labelGap = 8
-    const valueFontSize = 15
-    const netFontSize = 13.5
+    const netX = 1006
+    const netGap = 12
+    const slashGap = 5
+    const valueFontSize = 22
     const glyphRatio = 0.602
     const additions = `+${formatNumber(stats.additions)}`
     const deletions = `−${formatNumber(stats.deletions)}`
-    const net = `net ${formatSigned(stats.net)}`
-    const files = formatNumber(stats.files)
     const textWidth = (value, fontSize) => [...value].length * fontSize * glyphRatio
-    const rightWidth = Math.max(textWidth(files, valueFontSize), textWidth('files', 9))
-    const available = Math.max(120, rightEdge - rightWidth - 16 - startX)
-    const fixedGaps = slashGap * 2 + dividerGap * 2
-    const glyphWidth =
+    const available = netX - netGap - startX
+    const naturalWidth =
         textWidth(additions, valueFontSize) +
         textWidth('/', valueFontSize) +
         textWidth(deletions, valueFontSize) +
-        textWidth('│', valueFontSize) +
-        textWidth(net, netFontSize)
-    const scale = Math.min(1, (available - fixedGaps) / glyphWidth)
+        slashGap * 2
+    const scale = Math.min(1, available / naturalWidth)
     const valueSize = valueFontSize * scale
-    const netSize = netFontSize * scale
     const additionsWidth = textWidth(additions, valueSize)
     const slashWidth = textWidth('/', valueSize)
-    const deletionsX = Math.max(
-        startX + additionsWidth + slashWidth + slashGap * 2,
-        startX + textWidth('additions', 9) + labelGap,
-    )
-    const slashX =
-        startX +
-        additionsWidth +
-        Math.max(slashGap, (deletionsX - startX - additionsWidth - slashWidth) / 2)
-    const dividerX = deletionsX + textWidth(deletions, valueSize) + dividerGap
-    const netX = dividerX + textWidth('│', valueSize) + dividerGap
+    const slashX = startX + additionsWidth + slashGap
+    const deletionsX = slashX + slashWidth + slashGap
 
     return {
-        deletionsLabelX: deletionsX.toFixed(2),
         deletionsX: deletionsX.toFixed(2),
-        dividerX: dividerX.toFixed(2),
-        netFontSize: netSize.toFixed(2),
-        netX: netX.toFixed(2),
+        netFontSize: (valueSize * 0.85).toFixed(2),
+        slashFontSize: (valueSize * 0.82).toFixed(2),
         slashX: slashX.toFixed(2),
         valueFontSize: valueSize.toFixed(2),
     }
+}
+
+function renderChurnBar(stats) {
+    const additions = stats.additions
+    const deletions = stats.deletions
+    const total = additions + deletions
+    const barWidth = 320
+    const gap = additions > 0 && deletions > 0 ? 2 : 0
+
+    if (total === 0) {
+        return '<rect x="810" y="336" width="320" height="5" fill="#30363d"/>'
+    }
+
+    const fillWidth = barWidth - gap
+    const additionsWidth = fillWidth * (additions / total)
+    const deletionsWidth = fillWidth - additionsWidth
+    const segments = []
+
+    if (additions > 0) {
+        segments.push(
+            `<rect x="810" y="336" width="${additionsWidth.toFixed(2)}" height="5" fill="#3fb950"/>`,
+        )
+    }
+    if (deletions > 0) {
+        segments.push(
+            `<rect x="${(810 + additionsWidth + gap).toFixed(2)}" y="336" width="${deletionsWidth.toFixed(2)}" height="5" fill="#f85149"/>`,
+        )
+    }
+
+    return segments.join('')
+}
+
+function churnPercentages(stats) {
+    const total = stats.additions + stats.deletions
+    const additions = total ? (stats.additions / total) * 100 : 0
+    const deletions = total ? 100 - additions : 0
+    const deletionsLabel = `${deletions.toFixed(1)}% deletions`
+    const glyphRatio = 0.52
+    const fontSize = 8.5
+    const dotGap = 7
+    const deletionsDotX = 1130 - [...deletionsLabel].length * fontSize * glyphRatio - dotGap
+
+    return {
+        additions: `${additions.toFixed(1)}% additions`,
+        deletions: deletionsLabel,
+        deletionsDotX: deletionsDotX.toFixed(2),
+    }
+}
+
+function formatDuration(value, unit) {
+    return `${value} ${unit}${value === 1 ? '' : 's'}`
 }
 
 function releaseWindow(statistics, release, timestamp) {
@@ -305,18 +338,18 @@ function releaseWindow(statistics, release, timestamp) {
     if (previousTimestamp && timestamp >= previousTimestamp) {
         const elapsed = timestamp - previousTimestamp
         if (elapsed >= 24 * 60 * 60) {
-            return `${days || Math.ceil(elapsed / (24 * 60 * 60))}-day window`
+            return formatDuration(days || Math.ceil(elapsed / (24 * 60 * 60)), 'day')
         }
 
         const minutes = Math.round(elapsed / 60)
         if (minutes < 60) {
-            return `${Math.max(1, minutes)}-minute window`
+            return formatDuration(Math.max(1, minutes), 'minute')
         }
 
-        return `${Math.round(elapsed / (60 * 60))}-hour window`
+        return formatDuration(Math.round(elapsed / (60 * 60)), 'hour')
     }
 
-    return days > 0 ? `${days}-day window` : 'single-day window'
+    return days > 0 ? formatDuration(days, 'day') : 'same day'
 }
 
 function collectStats(release, version, options) {
@@ -397,8 +430,8 @@ function renderComposition(groups) {
 
     if (total === 0) {
         return {
-            bar: '<rect x="70" y="305" width="688" height="12" fill="#334155"/>',
-            legend: '<circle cx="74" cy="337" r="3.5" fill="#64748b"/><text x="85" y="341" fill="#94a3b8" font-size="10.5">no commits</text>',
+            bar: '<rect x="70" y="314" width="688" height="12" fill="#334155"/>',
+            legend: '<circle cx="74" cy="341" r="3.5" fill="#64748b"/><text x="85" y="345" fill="#94a3b8" font-size="10.5">no commits</text>',
         }
     }
 
@@ -419,7 +452,7 @@ function renderComposition(groups) {
             const width = (group.count / total) * barWidth
             const x = 70 + offset
             offset += width
-            return `<g><title>${escapeXml(group.label)}: ${group.count} commits</title><rect x="${x.toFixed(2)}" y="305" width="${width.toFixed(2)}" height="12" fill="${groupColor(group.label)}"/></g>`
+            return `<g><title>${escapeXml(group.label)}: ${group.count} commits</title><rect x="${x.toFixed(2)}" y="314" width="${width.toFixed(2)}" height="12" fill="${groupColor(group.label)}"/></g>`
         })
         .join('')
 
@@ -429,13 +462,13 @@ function renderComposition(groups) {
         .reduce((sum, group) => sum + group.count, 0)
     const legendItems = legendGroups.map((group, index) => {
         const x = 74 + index * 170
-        return `<circle cx="${x}" cy="337" r="3.5" fill="${groupColor(group.label)}"/><text x="${x + 10}" y="341" fill="#94a3b8" font-size="9.5">${escapeXml(legendLabel(group.label))} ${group.count}</text>`
+        return `<circle cx="${x}" cy="341" r="3.5" fill="${groupColor(group.label)}"/><text x="${x + 10}" y="345" fill="#94a3b8" font-size="9.5">${escapeXml(legendLabel(group.label))} ${group.count}</text>`
     })
 
     if (extraCount > 0) {
         const x = 74 + legendGroups.length * 170
         legendItems.push(
-            `<circle cx="${x}" cy="337" r="3.5" fill="${groupColor('Other')}"/><text x="${x + 10}" y="341" fill="#94a3b8" font-size="9.5">+${extraCount} other</text>`,
+            `<circle cx="${x}" cy="341" r="3.5" fill="${groupColor('Other')}"/><text x="${x + 10}" y="345" fill="#94a3b8" font-size="9.5">+${extraCount} other</text>`,
         )
     }
 
@@ -445,6 +478,7 @@ function renderComposition(groups) {
 function renderSvg(template, stats) {
     const composition = renderComposition(stats.groupRows)
     const churn = churnLayout(stats)
+    const churnPercent = churnPercentages(stats)
     const repository = repositoryUrl()
     const repositoryDisplay = repository.replace(/^https?:\/\//, '').replace(/\.git$/, '')
     const statusLayoutValues = statusLayout(stats.status.label)
@@ -459,17 +493,21 @@ function renderSvg(template, stats) {
         `${stats.displayVersion} release statistics.`,
         `${stats.commits} commits from ${stats.contributors} contributors.`,
         `${stats.issueRefs} linked issues and ${stats.breaking} breaking changes.`,
+        `${formatNumber(stats.additions)} additions and ${formatNumber(stats.deletions)} deletions across ${formatNumber(stats.files)} changed files.`,
     ].join(' ')
     const replacements = {
         A11Y_DESC: escapeXml(a11y),
         ADDITIONS: formatNumber(stats.additions),
         BREAKING: formatNumber(stats.breaking),
         BREAKING_COLOR: stats.breaking > 0 ? '#fb7185' : '#34d399',
+        CHURN_ADDITIONS_PERCENT: churnPercent.additions,
+        CHURN_BAR: renderChurnBar(stats),
+        CHURN_DELETIONS_PERCENT: churnPercent.deletions,
+        CHURN_DELETIONS_DOT_X: churnPercent.deletionsDotX,
         CHURN_DELETIONS_X: churn.deletionsX,
-        CHURN_DELETIONS_LABEL_X: churn.deletionsLabelX,
-        CHURN_DIVIDER_X: churn.dividerX,
+        CHURN_FILES_TEXT: `${formatNumber(stats.files)} ${stats.files === 1 ? 'file' : 'files'} changed`,
         CHURN_NET_FONT_SIZE: churn.netFontSize,
-        CHURN_NET_X: churn.netX,
+        CHURN_SLASH_FONT_SIZE: churn.slashFontSize,
         CHURN_SLASH_X: churn.slashX,
         CHURN_VALUE_FONT_SIZE: churn.valueFontSize,
         COMMITS: formatNumber(stats.commits),
@@ -479,10 +517,9 @@ function renderSvg(template, stats) {
         CONVENTIONAL: `${stats.conventionalPercent}%`,
         DAYS_TEXT: stats.windowText,
         DELETIONS: formatNumber(stats.deletions),
-        FILES: formatNumber(stats.files),
         ISSUES: formatNumber(stats.issueRefs),
         NET: formatSigned(stats.net),
-        NET_COLOR: stats.net > 0 ? '#34d399' : stats.net < 0 ? '#fb7185' : '#94a3b8',
+        NET_COLOR: stats.net > 0 ? '#3fb950' : stats.net < 0 ? '#f85149' : '#8b949e',
         PREVIOUS_RANGE: escapeXml(range),
         RELEASE_DATE: escapeXml(stats.isUnreleased ? 'Unreleased' : stats.releaseDate),
         REPO_DISPLAY: escapeXml(repositoryDisplay),
