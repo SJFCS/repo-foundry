@@ -81,9 +81,11 @@ function readArgs(argv) {
                 options.embed = resolve(ROOT_DIR, nextValue())
                 break
             case '-h':
-            case '--help':
+            case '--help': {
                 printHelp()
                 process.exit(0)
+                break
+            }
             default:
                 throw new Error(`Unknown argument: ${arg}`)
         }
@@ -190,7 +192,7 @@ function formatSigned(value) {
 
 function cleanGroupName(value) {
     const label = String(value ?? 'Other')
-        .replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '')
+        .replace(/^(?:\p{Extended_Pictographic}|\uFE0F|\s)+/u, '')
         .replace(/\s+/g, ' ')
         .trim()
     return label || 'Other'
@@ -355,7 +357,7 @@ function releaseWindow(statistics, release, timestamp) {
     return days > 0 ? formatDuration(days, 'day') : 'same day'
 }
 
-function collectStats(release, version, options) {
+function collectStats(release, options) {
     const commits = release.commits ?? []
     const statistics = release.statistics ?? {}
     const groups = new Map()
