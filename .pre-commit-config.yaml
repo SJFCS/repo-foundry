@@ -44,19 +44,6 @@ priorities:
 repos:
   - repo: local
     hooks:
-      - id: czg
-        name: czg
-        entry: bash .report-foundry/commit/prepare-commit-msg.sh
-        language: system
-        stages: [prepare-commit-msg]
-        always_run: true
-        priority: 0
-        # 保持默认 pass_filenames: true
-  # ============================================================
-  # 本机 CLI 工具：统一由 Homebrew 管理。
-  # ============================================================
-  - repo: local
-    hooks:
       # ----------------------------------------------------------
       # JavaScript / TypeScript / CSS / JSON / YAML / Markdown
       # ----------------------------------------------------------
@@ -67,6 +54,19 @@ repos:
         files: '\.(js|jsx|ts|tsx|mjs|cjs|css|scss|json|jsonc|yaml|yml|md)$'
         priority: format
         stage_fixed: true
+  - repo: local
+    hooks:
+      - id: czg
+        name: czg
+        entry: bash .report-foundry/commit/prepare-commit-msg.sh
+        language: system
+        stages: [prepare-commit-msg]
+        always_run: true
+        priority: 0
+        # 默认 pass_filenames: true，将提交信息文件路径传给脚本
+      # ============================================================
+      # 本机 CLI 工具：统一由 Homebrew 管理。
+      # ============================================================
 
       # MDX：等待 Biome 支持后再迁移。
       - id: markdown-format
