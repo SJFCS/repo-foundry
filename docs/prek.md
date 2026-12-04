@@ -7,6 +7,21 @@ prek 对Monorepo支持功能比较多 lefthook按照目录配置也很清晰，�
 Lefthook+mise+pre-commit=prek ，但显然prek目前无法做到
 从配置灵活性上我更喜欢Lefthook
 
+## 当前用法
+
+项目不再维护独立的 `.pre-commit-config.yaml`。prek 的内置 Hook 清单内嵌在
+`.lefthook.yaml` 的 `PREK_BUILTIN_CONFIG` 中，由 Lefthook 调用一次
+`prek run` 执行全部内置 Hook，并通过 `/dev/stdin` 把配置传给 prek。
+
+手动运行全部内置检查：
+
+```bash
+lefthook run pre-commit --command prek
+```
+
+由于没有独立的 pre-commit 配置文件，不能直接在仓库根目录裸跑
+`prek run end-of-file-fixer`；需要先由 Lefthook 注入 `PREK_BUILTIN_CONFIG`。
+
 | 维度               | prek 0.6.0                                                      | Lefthook                                       | 长板                     |
 | ------------------ | --------------------------------------------------------------- | ---------------------------------------------- | ------------------------ |
 | 核心定位           | Hook 框架、工具环境管理器                                       | 通用 Git Hook 编排器                           | 定位不同                 |

@@ -65,7 +65,7 @@
 - `lefthook` 编排 `prepare-commit-msg` 与 `commit-msg`。
 - `czg` 提供交互式提交界面，路径规则可自动填入 `type` 与 `scope`。
 - `commitlint` 校验最终提交信息，阻止格式漂移。
-- `gitleaks` 在支持的源码文件上执行密钥扫描；可在 `lefthook.yml` 中扩展范围。
+- `gitleaks` 在支持的源码文件上执行密钥扫描；可在 `.lefthook.yaml` 中扩展范围。
 
 推荐提交格式：
 
@@ -119,14 +119,14 @@ Tag 会自动触发 `.github/workflows/release.yml`，生成 GitHub Release。
 macOS 示例：
 
 ```bash
-brew install lefthook gitleaks git-cliff gh node
+brew install lefthook prek gitleaks git-cliff gh node
 npm install --global @commitlint/cli czg
 ```
 
 确认命令可用：
 
 ```bash
-for cmd in git lefthook gitleaks git-cliff gh node commitlint czg; do
+for cmd in git lefthook prek gitleaks git-cliff gh node commitlint czg; do
   command -v "$cmd" >/dev/null || echo "missing: $cmd"
 done
 ```
@@ -192,7 +192,7 @@ git commit -m "docs: add project README"
 | `.commitlintrc.cjs`                             | commitlint + cz-git 的薄适配入口                       |
 | `.report-foundry/commit/prepare-commit-msg.sh`  | Lefthook 调用的 Bash 环境准备入口                      |
 | `.report-foundry/commit/commit.cjs`             | 唯一的交互式提交入口                                   |
-| `lefthook.yml`                                  | 提交钩子的执行顺序与命令配置                           |
+| `.lefthook.yaml`                                | 提交钩子的执行顺序、命令配置与内嵌 prek 检查清单       |
 | `biome.jsonc`、`.prettierrc.json` 等            | 根目录格式化工具配置                                   |
 | `FORMATTING.md`                                 | 格式化流程、依赖安装与注意事项                         |
 | `.gitleaks.toml`                                | 密钥扫描规则与白名单                                   |
@@ -271,7 +271,7 @@ repo-foundry/
 ├── taplo.toml                  # TOML
 ├── rustfmt.toml                # Rust
 ├── ruff.toml                   # Python
-└── lefthook.yml
+└── .lefthook.yaml
 ```
 
 <a name="docs"></a>

@@ -13,6 +13,9 @@
 # LEFTHOOK_EXCLUDE=biome git commit
 #
 
+# 只输出失败信息，成功和跳过保持静默。
+# output: false
+
 # 记得添加 stage_fixed: true，否则修复结果不会进入
 # 格式化器采用“就地修复”模式；stage_fixed 会把修复结果重新加入暂存区。
 # 如果文件只暂存了一部分，修复后会把整个文件加入暂存区，提交前请确认差异。
@@ -22,6 +25,42 @@ pre-commit:
   # Ruff format 与 Ruff check 同时改写文件而互相覆盖。
   parallel: false
   commands:
+    # ----------------------------------------------------------
+    # prek 内置检查
+    # ----------------------------------------------------------
+    # prek run 必须读取钩子配置。为避免再维护独立的
+    # .pre-commit-config.yaml，下面把最小配置内嵌到
+    # PREK_BUILTIN_CONFIG，并通过 /dev/stdin 传给 prek。
+    # 所有 Hook 一次性交给 prek，避免为每个检查单独启动进程。
+    # --hide-status passed,skipped：成功和跳过不输出，只显示失败。
+    prek:
+      env:
+        PREK_BUILTIN_CONFIG: |
+          repos:
+            - repo: builtin
+              hooks:
+                # 阻止超过 1 MiB 的文件进入提交。
+                - id: check-added-large-files
+                  args: [--maxkb=1024]
+                # 可执行文件必须带有 shebang。
+                - id: check-executables-have-shebangs
+                # 带 shebang 的脚本必须设置可执行位。
+                - id: check-shebang-scripts-are-executable                
+                # 拒绝 Windows 非法文件名（如 CON、NUL、结尾空格等）。
+                - id: check-illegal-windows-names
+                # 阻止包含冲突标记的文件进入提交。
+                - id: check-merge-conflict
+                  args: [--assume-in-merge]
+                # 阻止指向不存在目标的符号链接。
+                - id: check-symlinks
+                # 阻止符号链接被替换成普通文件。
+                - id: destroyed-symlinks
+                # 移除 UTF-8 BOM，统一文本文件编码。
+                - id: fix-byte-order-marker
+                # 空文件保持为空，非空文件以恰好一个换行符结束。
+                - id: end-of-file-fixer
+      run: printf '%s\n' "$PREK_BUILTIN_CONFIG" | prek run --config /dev/stdin --hide-status passed,skipped --show-diff-on-failure --files {staged_files}
+
     # JavaScript / TypeScript / CSS / JSON / YAML。
     # Biome 自动读取根目录的 biome.jsonc。
     biome:
@@ -105,16 +144,6 @@ pre-commit:
     gitleaks:
       # 扫描暂存区
       run: gitleaks git --pre-commit --staged   --verbose --redact
-
-    # # - 大文件：阻止超过指定体积的文件进入提交。
-    # check-large-files:
-    #   run: pre-commit run check-added-large-files --files {staged_files}
-    # # - 合并标记：阻止包含 <<<<<<<、=======、>>>>>>> 的文件被提交。
-    # check-merge-conflict:
-    #   run: pre-commit run check-merge-conflict --files {staged_files}
-
-    # checks:
-    #   run: prek run --files {staged_files}
 
 prepare-commit-msg:
   commands:

@@ -1,6 +1,6 @@
 # 代码与文档格式化
 
-格式化配置使用各工具的标准文件名并放在仓库根目录，由 `lefthook.yml` 的
+格式化配置使用各工具的标准文件名并放在仓库根目录，由 `.lefthook.yaml` 的
 `pre-commit` 钩子调用。编辑器插件、CI 和开发者直接运行工具时会读取同一份配置。
 钩子只处理本次暂存的文件，并在工具改写文件后自动重新加入暂存区。
 
@@ -20,7 +20,7 @@
 | Python              | Ruff                         | `ruff.toml`                                                       | 格式化并自动修复低风险规则       |
 
 Markdown 的 Prettier 与 markdownlint-cli2 必须按顺序执行；Ruff 的 format 与 check
-也必须按顺序执行。`lefthook.yml` 已通过 `parallel: false` 保证同一批命令串行运行，
+也必须按顺序执行。`.lefthook.yaml` 已通过 `parallel: false` 保证同一批命令串行运行，
 避免两个工具同时改写同一个文件。MDX 包含 JSX 语法，markdownlint 无法可靠解析，
 因此只由 Prettier 处理。
 
@@ -75,14 +75,14 @@ Go、Terraform、shfmt 没有独立的配置文件：
 
 - gofmt 和 goimports 使用 Go 语言标准格式。
 - terraform fmt 使用 Terraform 的规范格式。
-- shfmt 的缩进、case 分支和重定向风格直接写在 `lefthook.yml` 中。
+- shfmt 的缩进、case 分支和重定向风格直接写在 `.lefthook.yaml` 中。
 
 ## 安装依赖
 
 macOS 示例：
 
 ```bash
-brew install lefthook node go shfmt shellcheck taplo terraform rustup ruff
+brew install lefthook prek node go shfmt shellcheck taplo terraform rustup ruff
 npm install --global @biomejs/biome prettier markdownlint-cli2
 go install golang.org/x/tools/cmd/goimports@latest
 rustup component add rustfmt
@@ -91,7 +91,7 @@ rustup component add rustfmt
 确认命令可用：
 
 ```bash
-for cmd in lefthook biome prettier markdownlint-cli2 gofmt goimports \
+for cmd in lefthook prek biome prettier markdownlint-cli2 gofmt goimports \
   shfmt shellcheck taplo terraform rustfmt ruff; do
   command -v "$cmd" >/dev/null || echo "missing: $cmd"
 done
@@ -130,7 +130,7 @@ LEFTHOOK_EXCLUDE=biome,markdown-lint git commit
 
 - `stage_fixed: true` 会把格式化后的文件重新加入暂存区。如果文件只暂存了一部分，
   修复后会把整个文件加入暂存区，提交前请检查 `git diff --cached`。
-- 无扩展名的 Shell 脚本不会命中 `*.sh`、`*.bash` 规则；需要时在 `lefthook.yml`
+- 无扩展名的 Shell 脚本不会命中 `*.sh`、`*.bash` 规则；需要时在 `.lefthook.yaml`
   中补充 `files` 条件。
 - `terraform fmt` 只负责格式，不执行 `terraform validate`。
 - 根目录配置是唯一事实来源；子项目如需独立规则，应在对应目录放置工具支持的配置，
