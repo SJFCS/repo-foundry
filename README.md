@@ -92,7 +92,7 @@ docs: refresh repository guide
 
 已存在的 CHANGELOG 会保留正文，只补齐对应版本的统计 SVG 和图卡。
 
-每个版本的统计卡由 `CHANGELOG/assets/templates/release-stats.svg` 渲染为独立的
+每个版本的统计卡由 `CHANGELOG/assets/release-stats-template.svg` 渲染为独立的
 `CHANGELOG/assets/stats/CHANGELOG-<version>.svg`。数据来自 `git-cliff --context`，
 不需要手工修改图形：
 

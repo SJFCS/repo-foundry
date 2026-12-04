@@ -4,7 +4,7 @@
 
 # [通用排版]
 printWidth: 100 # 单行最大打印宽度，超出时根据语法结构决定是否换行。
-tabWidth: 4 # 每级缩进使用 4 个空格。
+tabWidth: 2 # 每级缩进使用 2 个空格。
 useTabs: false # 使用空格缩进，不使用 Tab。
 endOfLine: lf # 统一使用 LF 换行符，保持跨平台一致性。
 

@@ -1,18 +1,18 @@
 只处理 v0.1.0 之后、v0.2.0 之前的提交。
-git cliff --offline \
---config cliff.toml \
---tag v0.2.0 \
+git cliff --offline\
+--config cliff.toml\
+--tag v0.2.0\
 "v0.1.0..v0.2.0" > CHANGELOG/CHANGELOG-0.2.0.md
 
-git cliff --offline \
---config cliff.toml \
+git cliff --offline\
+--config cliff.toml\
 --tag v0.2.0
 
 筛选 git-cliff 认为哪些 tag 是“有效 tag”。这里写死了只匹配 v0.1.0 这一个 tag。
-git cliff --offline \
---config cliff.toml \
---tag-pattern '^v0\.1\.0$' \
---latest \
+git cliff --offline\
+--config cliff.toml\
+--tag-pattern '^v0\.1\.0$'\
+--latest\
 --tag v0.1.0 > CHANGELOG/CHANGELOG-0.1.0.md
 
 --latest：表示从最新的 tag 开始处理提交。因为 --tag-pattern 已经把可识别的 tag 限定为 v0.1.0，所以 --latest 实际上就把 v0.1.0 当成了“最新 tag”，从而只处理与 v0.1.0 相关的提交。
@@ -58,7 +58,7 @@ node .report-foundry/changelog/changelog-stats.mjs \
   --range v3.4.0..v3.5.0
 ```
 
-模板在 `CHANGELOG/assets/templates/release-stats.svg`，输出在
+模板在 `CHANGELOG/assets/release-stats-template.svg`，输出在
 `CHANGELOG/assets/stats/CHANGELOG-<version>.svg`。`changelog-gen-all.sh` 和
 `release.sh` 会自动执行这一步。
 

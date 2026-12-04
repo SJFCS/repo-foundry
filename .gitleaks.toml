@@ -1,56 +1,15 @@
-# 避免在源代码文件中直接添加 #gitleaks:allow 注释，你可以将相关规则放到 gitleaks 的配置文件 .gitleaks.toml 中
-[[rules]]
-id          = "allow-token"
-description = "Allow token"
-regex       = "abcdef\\.0123456789abcdef"
-
-# gitleaks configuration for the beancount-io monorepo.
-# Extends the built-in ruleset; only adds narrowly-scoped allowlists for known
-# non-secrets. Never allowlist a whole directory or disable a rule globally.
-
 [extend]
-useDefault = true
+  useDefault = true
 
-# Sample/example JWTs used as fixtures in unit tests are not real credentials.
-# Scoped to the `jwt` rule AND test-file paths — a real AWS key, private key, or
-# generic secret in a test file is still caught.
-[[allowlists]]
-description = "JWT fixtures in unit tests"
-targetRules = [ "jwt" ]
-paths = [
-  '''.*\.test\.tsx?$''',
-  '''.*(^|/)__tests__/.*''',
-]
+  # [[allowlists]]
+  #   description = "Allow known non-secret token pattern"
+  #   regexes = [
+  #     '''abcdef\.0123456789abcdef''',
+  #   ]
 
-# Docs that show `curl -H "Authorization: Bearer YOUR_TOKEN"` use placeholder
-# tokens, not real credentials. Scoped to the `curl-auth-header` rule AND
-# Markdown files — a real key elsewhere is still caught.
-[[allowlists]]
-description = "Auth-header placeholders in Markdown docs"
-targetRules = [ "curl-auth-header" ]
-paths = [
-  '''.*\.md$''',
-]
-
-# Email/Gitea test fixtures use synthetic tokens (e.g. abc-123_XYZ.456,
-# abc123def456...) that trigger generic-api-key on entropy alone.
-# Scoped to that rule AND test/HTML paths — real secrets elsewhere still caught.
-[[allowlists]]
-description = "test fixtures - generic-api-key in email/Gitea tests"
-targetRules = [ "generic-api-key" ]
-paths = [
-  '''.*__tests__/.*''',
-  '''.*\.html$''',
-]
-
-# The generated REST client copies the OpenAPI spec's documentation examples
-# (`akey_…` / `bcio_…` sample identifiers — the spec itself carries the same
-# strings without tripping the JSON-shaped scan) into Python docstrings.
-# Scoped to those exact example values AND the generated-client path — a real
-# key in a generated file is still caught.
-[[allowlists]]
-description = "Spec documentation examples in the generated REST client"
-targetRules = [ "generic-api-key" ]
-condition   = "AND"
-paths       = [ '''cli/src/cli/api/rest_client/.*\.py$''' ]
-regexes     = [ '''(akey|bcio)_7wXzK9mN''' ]
+  # [[allowlists]]
+  # description = "Known non-secret token in specific files"
+  # targetRules = [ "generic-api-key" ]                      # 换成实际会误报的规则 id
+  # condition = "AND"
+  # paths = [ '''.*\.md$''' ]                                # 换成实际出现的文件范围
+  # regexes = [ '''abcdef\.0123456789abcdef''' ]

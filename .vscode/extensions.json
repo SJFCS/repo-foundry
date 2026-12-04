@@ -1,0 +1,61 @@
+{
+  // VS Code 推荐扩展清单，使用 JSONC 格式，允许注释。
+  // 目标：插件直接读取仓库根目录的 dotfile，不在 VS Code 中复制格式化规则。
+  // 打开工作区后，按 VS Code 提示安装即可；规则仍以根目录配置为准。
+  "recommendations": [
+    // JS / TS / JSX / TSX、CSS / SCSS、JSON / JSONC。
+    // 自动读取根目录 .biome.jsonc；YAML 不交给 Biome，见下方 yamlfmt。
+    "biomejs.biome",
+
+    // Markdown / MDX 排版。
+    // 自动读取 .prettierrc.yaml 和 .prettierignore，只用于 Markdown/MDX，
+    // 避免与 Biome 争抢 JS / TS / CSS / JSON。
+    "esbenp.prettier-vscode",
+
+    // Markdown 结构检查与自动修复。
+    // 自动读取 .markdownlint-cli2.yaml；默认格式化器仍应选择 Prettier。
+    "davidanson.vscode-markdownlint",
+
+    // YAML 格式化。
+    // 调用系统 yamlfmt，以工作区为 cwd，自动读取根目录 .yamlfmt。
+    // 依赖本机已安装 yamlfmt；钩子额外执行的 yaml-align.py 没有对应扩展，
+    // 因此提交时仍由 Lefthook 负责最终注释对齐。
+    "bluebrown.yamlfmt",
+
+    // TOML。
+    // 使用 Taplo，自动发现工作区根目录的 .taplo.toml。
+    "tamasfe.even-better-toml",
+
+    // Python。
+    // 自动读取 .ruff.toml，同时提供 Ruff format 和 Ruff check。
+    "charliermarsh.ruff",
+
+    // Rust。
+    // 通过 rust-analyzer 调用 rustfmt，自动读取 .rustfmt.toml。
+    "rust-lang.rust-analyzer",
+
+    // Shell 格式化。
+    // shfmt 扩展优先读取 .editorconfig 中的 shfmt 选项；仓库当前把等价参数
+    // 写在 .lefthook.yaml。若希望保存时完全一致，应补充 .editorconfig：
+    // indent_size = 2、switch_case_indent = true、binary_next_line = true。
+    "mkhl.shfmt",
+
+    // Shell 静态检查。
+    // 自动读取根目录 .shellcheckrc。
+    "timonwong.shellcheck",
+
+    // Go。
+    // Go 没有对应的项目 dotfile；扩展默认使用 gopls/gofmt，本仓库钩子使用
+    // goimports。若要保存结果与钩子完全一致，需在工作区设置
+    // "go.formatTool": "goimports"（Go 是唯一的非零配置例外）。
+    "golang.go",
+
+    // Terraform / HCL。
+    // 调用 terraform fmt，使用 Terraform 标准格式，没有项目级 dotfile。
+    "hashicorp.terraform"
+  ],
+  "unwantedRecommendations": [
+    // 会和 mkhl.shfmt 同时接管 shellscript，容易产生双格式化器。
+    "foxundermoon.shell-format"
+  ]
+}

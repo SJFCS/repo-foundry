@@ -1,9 +1,0 @@
-line_ending: lf
-formatter:
-  type: basic
-  indent: 2
-  pad_line_comments: 2          # 保留行内注释间距
-  retain_line_breaks: true      # 保留 K8s 不同资源块之间的空行
-  scan_folded_as_literal: true  # 防止 ConfigMap 中的 | 或 > 多行文本被乱改
-  trim_trailing_whitespace: true
-  eof_newline: true

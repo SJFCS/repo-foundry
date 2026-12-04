@@ -1,4 +1,4 @@
-'use strict'
+"use strict";
 
 /**
  * commitlint + czg 适配入口。
@@ -7,17 +7,17 @@
  * 此文件只负责把统一上下文转换为 commitlint 和 cz-git 所需的格式。
  */
 
-const policy = require('./.report-foundry/commit/policy.cjs')
-const { createCommitlintConfig } = require('./.report-foundry/commit/commitlint.cjs')
-const { createCzgPrompt, toPromptState } = require('./.report-foundry/commit/czg.cjs')
-const { contextFromEnvironment } = require('./.report-foundry/commit/workflow.cjs')
+const policy = require("./.report-foundry/commit/policy.cjs");
+const { createCommitlintConfig } = require("./.report-foundry/commit/commitlint.cjs");
+const { createCzgPrompt, toPromptState } = require("./.report-foundry/commit/czg.cjs");
+const { contextFromEnvironment } = require("./.report-foundry/commit/workflow.cjs");
 
-const context = contextFromEnvironment(process.env, { policy })
-const prompt = createCzgPrompt(policy, context)
-const commitlintConfig = createCommitlintConfig(policy, prompt)
+const context = contextFromEnvironment(process.env, { policy });
+const prompt = createCzgPrompt(policy, context);
+const commitlintConfig = createCommitlintConfig(policy, prompt);
 
-if (process.env.COMMITLINT_DEBUG === '1') {
-    console.error(JSON.stringify(toPromptState(context), null, 2))
+if (process.env.COMMITLINT_DEBUG === "1") {
+  console.error(JSON.stringify(toPromptState(context), null, 2));
 }
 
-module.exports = commitlintConfig
+module.exports = commitlintConfig;

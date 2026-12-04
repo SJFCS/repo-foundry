@@ -1,4 +1,7 @@
-.vscode/
+# 忽略个人编辑器状态，但保留团队共享的推荐插件清单。
+.vscode/*
+!.vscode/extensions.json
+
 **/**/charts/
 
 *.img
