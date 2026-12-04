@@ -13,3 +13,4 @@ config:
     style: fenced # 默认: consistent；当前: fenced，只使用“围栏代码块”（```）不允许“缩进代码块”（4 空格缩进）
   MD060: false # 默认: true；当前: false，表格格式由 Prettier 管理。
   asdasdsadsdsad: asdasdasdas
+  asdasdasdadad: 121211
