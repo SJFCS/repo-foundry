@@ -73,3 +73,8 @@ npm install prettier
 npm run build
 kubectl get pods```````
 ````````
+
+sadjsid
+asdas
+
+sads
