@@ -277,12 +277,12 @@ repo-foundry/
 <a name="docs"></a>
 <h2 align="center">延伸阅读</h2>
 
-- [版本、Tag 与 GitHub Release](docs/Tag%20与%20GitHub%20Release.md)
+- [版本、Tag 与 GitHub Release](<docs/Tag 与 GitHub Release.md>)
 - [git-cliff 配置与工作流](docs/cliff.md)
-- [提交模块（czg + commitlint）](.report-foundry/commit/README.md)
+- [提交模块（czg + commitlint）](./.report-foundry/commit/README.md)
 - [代码与文档格式化](FORMATTING.md)
-- [Lefthook 提交钩子](.report-foundry/commit/lefthook.md)
-- [AI 提交助手](.report-foundry/commit/ai.md)
+- [Lefthook 提交钩子](./.report-foundry/commit/lefthook.md)
+- [AI 提交助手](./.report-foundry/commit/ai.md)
 - [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)
 - [参与贡献](CONTRIBUTING.md)
 

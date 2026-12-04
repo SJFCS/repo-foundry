@@ -1,0 +1,9 @@
+[tools]
+  # 你的工具版本定义
+
+[tasks.setup]
+  description = "Initialize development environment"
+  run = [
+    "mise install",
+    "lefthook install",
+  ]
