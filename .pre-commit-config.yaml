@@ -51,29 +51,42 @@ repos:
         name: Biome
         entry: biome check --write
         language: system
-        files: '\.(js|jsx|ts|tsx|mjs|cjs|css|scss|json|jsonc|yaml|yml|md)$'
+        files: '\.(js|jsx|ts|tsx|mjs|cjs|css|scss|json|jsonc|yaml|yml)$'
         priority: format
         stage_fixed: true
+      # - id: czg
+      #   name: Interactive Commit
+      #   entry: czg --hook
+      #   language: system
+      #   stage_fixed: true
   - repo: local
     hooks:
       - id: czg
-        name: czg
-        entry: bash .report-foundry/commit/prepare-commit-msg.sh
+        name: Interactive Commit
+        entry: bash .report-foundry/czg-hook.sh
         language: system
         stages: [prepare-commit-msg]
         always_run: true
-        priority: 0
-        # 默认 pass_filenames: true，将提交信息文件路径传给脚本
+      # - repo: local
+      #   hooks:
+      #     - id: czg
+      #       name: czg
+      #       entry: bash .report-foundry/commit/prepare-commit-msg.sh
+      #       language: system
+      #       stages: [prepare-commit-msg]
+      #       always_run: true
+      #       priority: 0
+      # 默认 pass_filenames: true，将提交信息文件路径传给脚本
       # ============================================================
       # 本机 CLI 工具：统一由 Homebrew 管理。
       # ============================================================
 
-      # MDX：等待 Biome 支持后再迁移。
+      # Markdown / MDX：Prettier + 本地中文排版插件。
       - id: markdown-format
-        name: Prettier MDX
+        name: Prettier Markdown
         entry: prettier --write
         language: system
-        files: '\.mdx$'
+        files: '\.(md|mdx)$'
         priority: format
         stage_fixed: true
 
