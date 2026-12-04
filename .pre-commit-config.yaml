@@ -1,0 +1,206 @@
+# prek 配置
+#
+# 安装 Git Hooks：
+# prek install --prepare-hooks
+#
+# 只检查当前暂存文件：
+# prek run
+#
+# 检查整个仓库：
+# prek run --all-files
+#
+# 临时跳过某个 Hook：
+# PREK_SKIP=biome git commit
+#
+# 临时跳过多个 Hook：
+# PREK_SKIP=biome,ruff-format git commit
+#
+# 临时跳过所有 Git Hooks：
+# git -c core.hooksPath=/dev/null commit
+#
+# prek 缓存：
+# 默认 ~/.cache/prek
+#
+# stage_fixed:
+# 让格式化修复进入本次提交。
+# 支持部分暂存文件，保护未暂存的修改。
+
+default_install_hook_types:
+  - pre-commit
+  - prepare-commit-msg
+  - commit-msg
+
+# 未显式指定 stages 的 Hook 默认只在 pre-commit 执行。
+default_stages:
+  - pre-commit
+
+# 数字越小越早执行。
+# 相同优先级可以并行执行。
+priorities:
+  format: 0
+  lint: 10
+  security: 20
+
+repos:
+  - repo: local
+    hooks:
+      - id: czg
+        name: czg
+        entry: bash .report-foundry/commit/prepare-commit-msg.sh
+        language: system
+        stages: [prepare-commit-msg]
+        always_run: true
+        priority: 0
+        # 保持默认 pass_filenames: true
+  # ============================================================
+  # 本机 CLI 工具：统一由 Homebrew 管理。
+  # ============================================================
+  - repo: local
+    hooks:
+      # ----------------------------------------------------------
+      # JavaScript / TypeScript / CSS / JSON / YAML / Markdown
+      # ----------------------------------------------------------
+      - id: biome
+        name: Biome
+        entry: biome check --write
+        language: system
+        files: '\.(js|jsx|ts|tsx|mjs|cjs|css|scss|json|jsonc|yaml|yml|md)$'
+        priority: format
+        stage_fixed: true
+
+      # MDX：等待 Biome 支持后再迁移。
+      - id: markdown-format
+        name: Prettier MDX
+        entry: prettier --write
+        language: system
+        files: '\.mdx$'
+        priority: format
+        stage_fixed: true
+
+      # markdownlint 不理解 MDX 中的 JSX。
+      - id: markdown-lint
+        name: Markdown Lint
+        entry: markdownlint-cli2 --fix
+        language: system
+        files: '\.md$'
+        priority: lint
+        stage_fixed: true
+
+      # ----------------------------------------------------------
+      # Go
+      # ----------------------------------------------------------
+      - id: go-imports
+        name: Go Imports
+        entry: goimports -w
+        language: system
+        files: '\.go$'
+        priority: format
+        stage_fixed: true
+
+      # ----------------------------------------------------------
+      # Shell
+      # ----------------------------------------------------------
+      - id: shell-format
+        name: Shell Format
+        entry: shfmt -w -i 2 -ci -bn
+        language: system
+        files: '\.(sh|bash)$'
+        priority: format
+        stage_fixed: true
+
+      - id: shell-lint
+        name: ShellCheck
+        entry: shellcheck
+        language: system
+        files: '\.(sh|bash)$'
+        priority: lint
+
+      # ----------------------------------------------------------
+      # TOML
+      # ----------------------------------------------------------
+      - id: toml-format
+        name: Taplo
+        entry: taplo fmt
+        language: system
+        files: '\.toml$'
+        priority: format
+        stage_fixed: true
+
+      # ----------------------------------------------------------
+      # Terraform / HCL
+      # ----------------------------------------------------------
+      - id: terraform-format
+        name: Terraform Format
+        entry: terraform fmt
+        language: system
+        files: '\.(tf|tfvars|hcl)$'
+        priority: format
+        stage_fixed: true
+
+      # ----------------------------------------------------------
+      # Python
+      # ----------------------------------------------------------
+      - id: ruff-format
+        name: Ruff Format
+        entry: ruff format
+        language: system
+        files: '\.(py|pyi)$'
+        priority: format
+        stage_fixed: true
+
+      - id: ruff-check
+        name: Ruff Check
+        entry: ruff check --fix
+        language: system
+        files: '\.(py|pyi)$'
+        priority: lint
+        stage_fixed: true
+
+      # ----------------------------------------------------------
+      # Secret 扫描
+      # ----------------------------------------------------------
+      - id: gitleaks
+        name: Gitleaks
+        entry: gitleaks git --pre-commit --staged --verbose --redact
+        language: system
+        pass_filenames: false
+        always_run: true
+        priority: security
+
+  # ============================================================
+  # prek 内置 Rust Hooks。
+  # 不需要安装 Python pre-commit 或 pre-commit-hooks。
+  # ============================================================
+  - repo: builtin
+    hooks:
+      # 新增或修改的文件超过 1 MiB 时阻止提交。
+      - id: check-added-large-files
+        args:
+          - --maxkb=1024
+          - --enforce-all
+        stages: [pre-commit]
+        priority: lint
+
+      # 即使不处于 Git merge/rebase 状态，也扫描冲突标记。
+      - id: check-merge-conflict
+        args:
+          - --assume-in-merge
+        stages: [pre-commit]
+        priority: lint
+
+  # ============================================================
+  # Commit Message
+  # ============================================================
+  - repo: local
+    hooks:
+      # commitlint：
+      # 使用 prek 自动准备独立 Node 环境。
+      - id: commitlint
+        name: Commitlint
+        entry: commitlint --edit
+        language: node
+        additional_dependencies:
+          - "@commitlint/cli"
+        stages: [commit-msg]
+        always_run: true
+        priority: lint

@@ -113,6 +113,9 @@ pre-commit:
     # check-merge-conflict:
     #   run: pre-commit run check-merge-conflict --files {staged_files}
 
+    # checks:
+    #   run: prek run --files {staged_files}
+
 prepare-commit-msg:
   commands:
     czg:
