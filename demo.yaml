@@ -14,3 +14,4 @@ config:
   MD060: false # 默认: true；当前: false，表格格式由 Prettier 管理。
   asdasdsadsdsad: asdasdasdas
   asdasdasdadad: 121211
+  asdasdasdadad2: 1212112
