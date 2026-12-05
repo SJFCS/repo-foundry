@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resumable Gum release flow: Tag -> Changelog -> Commit -> Push -> GitHub Release.
+# Resumable release flow: Tag -> Changelog -> Commit -> Push -> GitHub Release.
 set -euo pipefail
 
 AUTO=0
@@ -24,6 +24,7 @@ UI_PID=""
 UI_STATUS=""
 UI_STATUS_H=0
 UI_PROGRESS="准备发布..."
+UI_PROMPT=""
 UI_SPIN=0
 SPIN=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
 CHECK_REF=""
@@ -42,7 +43,8 @@ usage() {
   -y, --yes          跳过逐步确认
   -h, --help         显示帮助
 
-终端中使用 gum；非交互环境只创建本地 annotated Tag。中断后重跑会补全缺失步骤。
+终端使用原生 Shell 面板与日志；非交互环境只创建本地 annotated Tag。
+中断后重跑会补全缺失步骤。
 EOF
 }
 
@@ -57,9 +59,36 @@ ui_enter() {
   UI_ACTIVE=1
 }
 
+ui_box() {
+  local title="$1" width=0 line fill
+  shift
+  for line in "$@"; do
+    ((${#line} > width)) && width=${#line}
+  done
+  if ((${#title} + 1 > width)); then
+    width=$((${#title} + 1))
+  fi
+  fill=$(printf '%*s' "$((width - ${#title} - 1))" '')
+  fill="${fill// /─}"
+  printf '╭─ %s %s╮\n' "$title" "$fill"
+  for line in "$@"; do
+    printf '│ %-*s │\n' "$width" "$line"
+  done
+  fill=$(printf '%*s' "$((width + 2))" '')
+  fill="${fill// /─}"
+  printf '╰%s╯\n' "$fill"
+}
+
+ui_set_status() {
+  local title="$1"
+  shift
+  UI_STATUS=$(ui_box "$title" "$@")
+  UI_STATUS_H=$(printf '%s\n' "$UI_STATUS" | awk 'END { print NR }')
+}
+
 render_ui() {
   ((UI_ACTIVE)) || return 0
-  local size rows cols log_h rule logs="" line count=0
+  local size rows cols log_h rule logs="" line count=0 prompt
   size=$(stty size <&2 2>/dev/null || true)
   rows="${size%% *}"
   cols="${size##* }"
@@ -87,7 +116,12 @@ render_ui() {
     printf '\033[K\n' >&2
     count=$((count + 1))
   done
-  printf '  %s\033[J' "$rule" >&2
+  if [[ -n "$UI_PROMPT" ]]; then
+    prompt="${UI_PROMPT:0:cols-2}"
+    printf '\r  %s\033[K\033[?25h' "$prompt" >&2
+  else
+    printf '  %s\033[J\033[?25l' "$rule" >&2
+  fi
 }
 
 ui_start() {
@@ -95,10 +129,8 @@ ui_start() {
   LOG_FILE=$(mktemp "${TMPDIR:-/tmp}/release-new-ui.XXXXXX")
   TMP+=("$LOG_FILE")
   ui_enter
-  UI_STATUS=$(gum style --border double --padding '0 2' \
-    'Release Console' "$(repo_name) · ${BRANCH:-detached HEAD} · HEAD $HEAD") \
-    || UI_STATUS='Release Console'
-  UI_STATUS_H=$(printf '%s\n' "$UI_STATUS" | awk 'END { print NR }')
+  ui_set_status 'Release Console' \
+    "$(repo_name) · ${BRANCH:-detached HEAD} · HEAD $HEAD"
   UI_PROGRESS='○ 准备发布...'
   render_ui
 }
@@ -224,11 +256,14 @@ confirm() {
   fi
   if ((UI)); then
     local rc=0
-    ui_leave
-    gum confirm --default --affirmative 执行 --negative 暂停 "$prompt" || rc=$?
-    ui_enter
+    UI_PROMPT="$prompt [Y/n] "
     render_ui
-    return "$rc"
+    IFS= read -r answer || rc=$?
+    UI_PROMPT=""
+    render_ui
+    ((rc == 0)) || return "$rc"
+    [[ "$answer" != n && "$answer" != N ]]
+    return
   fi
   printf '%s [Y/n] ' "$prompt" >&2
   IFS= read -r answer || return 1
@@ -239,12 +274,13 @@ ask_version() {
   local default="$1" result=""
   if ((UI)); then
     local rc=0
-    ui_leave
-    result=$(gum input --prompt 'Release version > ' --value "$default" \
-      --header '输入 vX.Y.Z，按 Enter 确认') || rc=$?
-    ui_enter
+    UI_PROMPT="Release version [$default]: "
+    render_ui
+    IFS= read -r result || rc=$?
+    UI_PROMPT=""
     render_ui
     ((rc == 0)) || die "已取消。"
+    result="${result:-$default}"
   else
     printf 'Release version [%s]: ' "$default" >&2
     IFS= read -r result || die "已取消。"
@@ -406,9 +442,7 @@ status() {
     "Release   $release"
   )
   if ((UI)); then
-    UI_STATUS=$(gum style --border rounded --padding '0 1' "${rows[@]}") \
-      || UI_STATUS=$(printf '%s\n' "${rows[@]}")
-    UI_STATUS_H=$(printf '%s\n' "$UI_STATUS" | awk 'END { print NR }')
+    ui_set_status 'Release Console' "${rows[@]}"
     UI_PROGRESS='○ 等待下一步...'
     render_ui
   else
@@ -504,7 +538,6 @@ if ((INTERACTIVE)) && [[ ! -t 0 ]]; then
 fi
 [[ ! -t 0 ]] || INTERACTIVE=1
 if ((INTERACTIVE)) && [[ "${TERM:-}" != dumb ]]; then
-  need gum
   UI=1
 fi
 
