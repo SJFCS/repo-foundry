@@ -26,6 +26,10 @@
   "aqua:hashicorp/terraform"            = "latest"
   "aqua:astral-sh/ruff"                 = "latest"
 
+  # Scripts Tools
+  "aqua:junegunn/fzf"      = "latest"
+  "aqua:charmbracelet/gum" = "latest"
+
 # mise run setup
 [tasks.setup]
   description = "Initialize development environment"
