@@ -131,6 +131,8 @@ czg ai -N=3 -M="gpt-4o-mini"
 
 ## CHANGELOG 与发布
 
+![repo-foundry release console](docs/assets/changelog-release-example.svg)
+
 推荐使用可恢复的发布控制台：
 
 ```bash
@@ -147,6 +149,10 @@ lefthook run release -- --no-tui v3.8.0
 
 发布脚本按 `Tag → Changelog → Version commit → Push → GitHub Release` 检查；
 再次运行时只补全仍然缺失的步骤。
+
+每次发布还会生成对应的版本统计卡：
+
+![repo-foundry release statistics](docs/assets/churn-long-11.svg)
 
 其他常用入口：
 
