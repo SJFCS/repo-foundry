@@ -34,7 +34,7 @@ pre-commit:
                 - id: destroyed-symlinks
       run: |
         printf '%s\n' "$PREK_BUILTIN_CONFIG" |
-          prek run \
+          mise exec -- prek run \
             --config /dev/stdin \
             --hide-status passed,skipped \
             --show-diff-on-failure \
@@ -49,12 +49,12 @@ pre-commit:
         parallel: true
         jobs:
           # ------------------------------------------------------
-          # JavaScript / TypeScript / CSS / JSON
+          # JavaScript / TypeScript / CSS / JSON / YAML / Markdown / MDX(biom2.7)
           # ------------------------------------------------------
           - name: biome
             glob: "*.{js,jsx,ts,tsx,mjs,cjs,css,scss,json,jsonc,yaml,yml}"
             stage_fixed: true
-            run: biome check --write {staged_files}
+            run: mise exec -- biome check --write {staged_files}
 
           # ------------------------------------------------------
           # Kubernetes Manifest
@@ -81,7 +81,7 @@ pre-commit:
               done
 
               if [ "$#" -gt 0 ]; then
-                kubeconform \
+                mise exec -- kubeconform \
                   -strict \
                   -summary \
                   -ignore-missing-schemas \
@@ -95,7 +95,7 @@ pre-commit:
           - name: mdx-format
             glob: "*.mdx"
             stage_fixed: true
-            run: prettier --write {staged_files}
+            run: mise exec -- prettier --write {staged_files}
 
           # ------------------------------------------------------
           # Markdown
@@ -106,11 +106,16 @@ pre-commit:
               jobs:
                 - name: markdown-format
                   stage_fixed: true
-                  run: biome check --write {staged_files}
+                  run: mise exec -- biome check --write {staged_files}
+
+                # https://github.com/lxl66566/zhfmt
+                - name: zhfmt
+                  stage_fixed: true
+                  run: mise exec -- zhfmt {staged_files}
 
                 - name: markdown-lint
                   stage_fixed: true
-                  run: markdownlint-cli2 --fix {staged_files}
+                  run: mise exec -- markdownlint-cli2 --fix {staged_files}
 
           # ------------------------------------------------------
           # Go
@@ -118,7 +123,7 @@ pre-commit:
           - name: go-imports
             glob: "*.go"
             stage_fixed: true
-            run: goimports -w {staged_files}
+            run: mise exec -- goimports -w {staged_files}
 
           # ------------------------------------------------------
           # Shell
@@ -129,10 +134,10 @@ pre-commit:
               jobs:
                 - name: shell-format
                   stage_fixed: true
-                  run: shfmt --write --indent 2 --case-indent --binary-next-line {staged_files}
+                  run: mise exec -- shfmt --write --indent 2 --case-indent --binary-next-line {staged_files}
 
                 - name: shell-lint
-                  run: shellcheck {staged_files}
+                  run: mise exec -- shellcheck {staged_files}
 
           # ------------------------------------------------------
           # TOML
@@ -140,7 +145,7 @@ pre-commit:
           - name: toml-format
             glob: "*.toml"
             stage_fixed: true
-            run: taplo fmt {staged_files}
+            run: mise exec -- taplo fmt {staged_files}
 
           # ------------------------------------------------------
           # Terraform
@@ -148,7 +153,7 @@ pre-commit:
           - name: terraform-format
             glob: "*.{tf,tfvars}"
             stage_fixed: true
-            run: terraform fmt {staged_files}
+            run: mise exec -- terraform fmt {staged_files}
 
           # ------------------------------------------------------
           # Python
@@ -159,17 +164,17 @@ pre-commit:
               jobs:
                 - name: python-format
                   stage_fixed: true
-                  run: ruff format {staged_files}
+                  run: mise exec -- ruff format {staged_files}
 
                 - name: python-lint
                   stage_fixed: true
-                  run: ruff check --fix {staged_files}
+                  run: mise exec -- ruff check --fix {staged_files}
 
     # ============================================================
     # 3. 最终暂存区安全扫描
     # ============================================================
     - name: gitleaks
-      run: gitleaks git --pre-commit --staged --verbose --redact
+      run: mise exec -- gitleaks git --pre-commit --staged --verbose --redact
 
 prepare-commit-msg:
   commands:
@@ -180,4 +185,4 @@ prepare-commit-msg:
 commit-msg:
   commands:
     commitlint:
-      run: commitlint --edit "{1}"
+      run: mise exec -- commitlint --edit "{1}"

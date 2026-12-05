@@ -1,11 +1,11 @@
 # 调研 Prek
 
-lefthook支持stage_fixed 但一直有些小问题
+lefthook 支持 stage_fixed 但一直有些小问题
 stage_fixed: prek 0.6.0 引入支持 看起来安全性能好一些
 prek 没有 Lefthook 的 interactive: true 配置项，强依赖，所以无法使用这个工具只能观望
-prek 对Monorepo支持功能比较多 lefthook按照目录配置也很清晰，单prek支持Workspace
-Lefthook+mise+pre-commit=prek ，但显然prek目前无法做到
-从配置灵活性上我更喜欢Lefthook
+prek 对 Monorepo 支持功能比较多 lefthook 按照目录配置也很清晰，单 prek 支持 Workspace
+Lefthook+mise+pre-commit=prek ，但显然 prek 目前无法做到
+从配置灵活性上我更喜欢 Lefthook
 
 ## 当前用法
 

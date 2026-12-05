@@ -69,7 +69,7 @@ CHANGELOG 中的图片使用 `raw.githubusercontent.com/.../main/CHANGELOG/asset
 地址。这样做是因为 GitHub Release 的 Markdown 不保证解析仓库相对路径；同时每个版本
 使用独立文件名，历史统计不会被下一版覆盖。
 
-keepachangelog.toml：采用Keep a Changelog 格式的变更日志。
+keepachangelog.toml：采用 Keep a Changelog 格式的变更日志。
 github.toml：GitHub 格式的变更日志。
 github-keepachangelog.toml：前两种格式的结合。
 gitlab.toml：专为 GitLab Releases 定制的发布说明格式。
@@ -78,5 +78,5 @@ detailed.toml：包含指向提交记录链接的变更日志。
 minimal.toml：最简变更日志。
 scoped.toml：变更日志及其提交记录按其作用域分组。
 scopesorted.toml：变更日志，提交记录按范围分组，并按组排序。
-cocogitto.toml：类似于cocogitto 格式的变更日志。
+cocogitto.toml：类似于 cocogitto 格式的变更日志。
 unconventional.toml：非常规提交的变更日志。

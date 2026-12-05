@@ -1,0 +1,35 @@
+# ============================================================
+# init tools
+# ============================================================
+
+[tools]
+  # Git Hooks/Security/Commit/
+  "aqua:evilmartians/lefthook" = "latest"
+  "aqua:j178/prek"             = "latest"
+  "aqua:gitleaks/gitleaks"     = "latest"
+  "npm:czg"                    = "latest"
+  "npm:@commitlint/cli"        = "latest"
+
+  # JavaScript / TypeScript / CSS / JSON / YAML / Markdown / MDX(biom2.7)
+  "npm:@biomejs/biome"     = "latest"
+  "npm:prettier"           = "latest"
+  "npm:markdownlint-cli2"  = "latest"
+  "github:lxl66566/zhfmt"  = "latest"
+  "aqua:yannh/kubeconform" = "latest"
+
+  # Go/Shell/TOML/Terraform/Python
+  "go:golang.org/x/tools/cmd/goimports" = "latest"
+  "aqua:mvdan/sh"                       = "latest"
+  "aqua:koalaman/shellcheck"            = "latest"
+  "aqua:tamasfe/taplo"                  = "latest"
+  "aqua:hashicorp/terraform"            = "latest"
+  "aqua:astral-sh/ruff"                 = "latest"
+
+# mise run setup
+[tasks.setup]
+  description = "Initialize development environment"
+  run = [
+    "mise install",
+    "mise -E devops install",
+    "lefthook install",
+  ]
