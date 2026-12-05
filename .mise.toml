@@ -33,4 +33,5 @@
     "mise install",
     "mise -E devops install",
     "lefthook install",
+    "git config --local core.editor cat", # 跳过编辑器，只针对当前 Git 仓库生效 
   ]
