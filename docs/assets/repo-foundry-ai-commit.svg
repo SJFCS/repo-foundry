@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
   <title id="title">AI-assisted commits and standardized commit conventions
   </title>
   <desc id="desc">AI may suggest type, scope and subject, while repository policy and commitlint enforce the final format. The card lists the standard commit types, emoji and type-specific scope examples, and explains that scopes are customizable.
@@ -21,10 +21,13 @@
     <clipPath id="typeCardClip">
       <rect x="628" y="180" width="520" height="556" rx="20"/>
     </clipPath>
+    <clipPath id="canvasClip">
+      <rect width="1200" height="760" rx="30"/>
+    </clipPath>
   </defs>
-  <rect x="-1" y="-1" width="1202" height="802" fill="#07111f" shape-rendering="crispEdges"/>
-  <g>
-    <rect width="1200" height="800" fill="url(#grid)"/>
+  <g clip-path="url(#canvasClip)">
+    <rect width="1200" height="760" fill="#07111f"/>
+    <rect width="1200" height="760" fill="url(#grid)"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
       <rect x="52" y="38" width="190" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
       <circle cx="69" cy="52" r="3.5" fill="#34d399"/>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="566" viewBox="0 0 1000 566" role="img" aria-labelledby="title desc">
   <title id="title">repo-foundry release console example
   </title>
   <desc id="desc">Example release console showing version, tag, changelog, version commit, push and GitHub release states, with recovery guidance.
@@ -12,10 +12,13 @@
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
       <path d="M40 0V40H0" fill="none" stroke="#94a3b8" stroke-opacity="0.045" stroke-width="1"/>
     </pattern>
+    <clipPath id="canvasClip">
+      <rect width="1000" height="566" rx="30"/>
+    </clipPath>
   </defs>
-  <rect x="-1" y="-1" width="1202" height="642" fill="#07111f" shape-rendering="crispEdges"/>
-  <g>
-    <rect width="1200" height="640" fill="url(#grid)"/>
+  <g clip-path="url(#canvasClip)">
+    <rect width="1000" height="566" fill="#07111f"/>
+    <rect width="1000" height="566" fill="url(#grid)"/>
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
       <rect x="52" y="38" width="190" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
       <circle cx="69" cy="52" r="3.5" fill="#34d399"/>
@@ -27,84 +30,76 @@
     <text x="52" y="147" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5">Check every state first. Execute only what is missing.
     </text>
     <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-      <rect x="52" y="180" width="1096" height="388" rx="20" fill="#0d1b2f" stroke="#94a3b8" stroke-opacity="0.18"/>
-      <rect x="52" y="180" width="1096" height="44" rx="20" fill="#111e33"/>
-      <rect x="52" y="204" width="1096" height="20" fill="#111e33"/>
+      <rect x="52" y="180" width="896" height="356" rx="20" fill="#0d1b2f" stroke="#94a3b8" stroke-opacity="0.18"/>
+      <rect x="52" y="180" width="896" height="44" rx="20" fill="#111e33"/>
+      <rect x="52" y="204" width="896" height="20" fill="#111e33"/>
       <circle cx="74" cy="202" r="4.5" fill="#fb7185"/>
       <circle cx="90" cy="202" r="4.5" fill="#fbbf24"/>
       <circle cx="106" cy="202" r="4.5" fill="#34d399"/>
-      <text x="1124" y="207" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" letter-spacing="1">v3.8.0 / main
+      <text x="922" y="207" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" letter-spacing="1">v3.8.0 / main
       </text>
       <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
         <text x="78" y="257" fill="#64748b" font-size="12">$
         </text>
         <text x="96" y="257" fill="#e2e8f0" font-size="13">lefthook run release v3.8.0
         </text>
-        <path d="M78 276H1122" stroke="#94a3b8" stroke-opacity="0.14"/>
+        <path d="M78 276H922" stroke="#94a3b8" stroke-opacity="0.14"/>
         <g>
-          <rect x="78" y="292" width="194" height="104" rx="13" fill="#102038" stroke="#34d399" stroke-opacity="0.14"/>
-          <text x="94" y="316" fill="#64748b" font-size="9.5" letter-spacing="1.15">TAG
+          <text x="94" y="306" fill="#64748b" font-size="9.5" letter-spacing="1.15">TAG
           </text>
-          <text x="94" y="342" fill="#a5f3fc" font-size="12">v3.8.0
+          <text x="190" y="306" fill="#a5f3fc" font-size="12.5">v3.8.0
           </text>
-          <circle cx="96" cy="377" r="2.5" fill="#34d399"/>
-          <text x="104" y="381" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+          <rect x="860" y="288" width="62" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="891" y="306" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.55">READY
           </text>
         </g>
+        <path d="M78 320H922" stroke="#94a3b8" stroke-opacity="0.10"/>
         <g>
-          <rect x="290" y="292" width="194" height="104" rx="13" fill="#102038" stroke="#34d399" stroke-opacity="0.14"/>
-          <text x="306" y="316" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHANGELOG
+          <text x="94" y="346" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHANGELOG
           </text>
-          <text x="306" y="342" fill="#e2e8f0" font-size="12">CHANGELOG-3.8.0.md
+          <text x="190" y="346" fill="#e2e8f0" font-size="12.5">CHANGELOG-3.8.0.md
           </text>
-          <circle cx="308" cy="377" r="2.5" fill="#34d399"/>
-          <text x="316" y="381" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+          <rect x="860" y="328" width="62" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="891" y="346" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.55">READY
           </text>
         </g>
+        <path d="M78 360H922" stroke="#94a3b8" stroke-opacity="0.10"/>
         <g>
-          <rect x="502" y="292" width="194" height="104" rx="13" fill="#102038" stroke="#34d399" stroke-opacity="0.14"/>
-          <text x="518" y="316" fill="#64748b" font-size="9.5" letter-spacing="1.15">VERSION
+          <text x="94" y="386" fill="#64748b" font-size="9.5" letter-spacing="1.15">VERSION
           </text>
-          <text x="518" y="338" fill="#e2e8f0" font-size="11">chore(version)
+          <text x="190" y="386" fill="#e2e8f0" font-size="11.5">chore(version): 🎉 bump to v3.8.0
           </text>
-          <text x="518" y="356" fill="#e2e8f0" font-size="11">🎉 bump to v3.8.0
-          </text>
-          <circle cx="520" cy="377" r="2.5" fill="#34d399"/>
-          <text x="528" y="381" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+          <rect x="860" y="368" width="62" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="891" y="386" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.55">READY
           </text>
         </g>
+        <path d="M78 400H922" stroke="#94a3b8" stroke-opacity="0.10"/>
         <g>
-          <rect x="714" y="292" width="194" height="104" rx="13" fill="#102038" stroke="#34d399" stroke-opacity="0.14"/>
-          <text x="730" y="316" fill="#64748b" font-size="9.5" letter-spacing="1.15">PUSH
+          <text x="94" y="426" fill="#64748b" font-size="9.5" letter-spacing="1.15">PUSH
           </text>
-          <text x="730" y="342" fill="#e2e8f0" font-size="12">main + v3.8.0
+          <text x="190" y="426" fill="#e2e8f0" font-size="12.5">main + v3.8.0
           </text>
-          <circle cx="732" cy="377" r="2.5" fill="#34d399"/>
-          <text x="740" y="381" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+          <rect x="860" y="408" width="62" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="891" y="426" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.55">READY
           </text>
         </g>
+        <path d="M78 440H922" stroke="#94a3b8" stroke-opacity="0.10"/>
         <g>
-          <rect x="926" y="292" width="194" height="104" rx="13" fill="#102038" stroke="#34d399" stroke-opacity="0.14"/>
-          <text x="942" y="316" fill="#64748b" font-size="9.5" letter-spacing="1.15">RELEASE
+          <text x="94" y="466" fill="#64748b" font-size="9.5" letter-spacing="1.15">RELEASE
           </text>
-          <text x="942" y="342" fill="#e2e8f0" font-size="12">GitHub Release v3.8.0
+          <text x="190" y="466" fill="#e2e8f0" font-size="12.5">GitHub Release v3.8.0
           </text>
-          <circle cx="944" cy="377" r="2.5" fill="#34d399"/>
-          <text x="952" y="381" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+          <rect x="860" y="448" width="62" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="891" y="466" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.55">READY
           </text>
         </g>
-        <path d="M78 420H1122" stroke="#94a3b8" stroke-opacity="0.14"/>
-        <circle cx="84" cy="446" r="3.5" fill="#34d399"/>
-        <text x="96" y="450" fill="#cbd5e1" font-size="11">All release states complete.
+        <path d="M78 480H922" stroke="#94a3b8" stroke-opacity="0.14"/>
+        <circle cx="84" cy="508" r="3.5" fill="#34d399"/>
+        <text x="96" y="512" fill="#cbd5e1" font-size="11">All release states complete.
         </text>
-        <text x="1122" y="450" text-anchor="end" fill="#475569" font-size="9.5">rerun only fills missing steps
+        <text x="922" y="512" text-anchor="end" fill="#475569" font-size="9.5">Pause, fail, or exit safely. Rerun resumes.
         </text>
       </g>
-      <rect x="78" y="480" width="1044" height="60" rx="12" fill="#111d35" stroke="#8b5cf6" stroke-opacity="0.20"/>
-      <text x="94" y="500" fill="#c4b5fd" font-size="10" font-weight="650" letter-spacing="0.85">RECOVERY
-      </text>
-      <text x="94" y="520" fill="#94a3b8" font-size="10.5">Pause, fail, or exit safely. Run again to continue.
-      </text>
     </g>
   </g>
 </svg>

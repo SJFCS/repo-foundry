@@ -135,17 +135,12 @@ czg ai -N=3 -M="gpt-4o-mini"
 
 推荐使用可恢复的发布控制台：
 
-```bash
-lefthook run release
-```
-
-指定版本或使用行内输出：
-
-```bash
-lefthook run release v3.8.0
-lefthook run release -- -y v3.8.0
-lefthook run release -- --no-tui v3.8.0
-```
+| 场景         | 命令                                      |
+| ------------ | ----------------------------------------- |
+| 自动推断版本 | `lefthook run release`                    |
+| 指定版本     | `lefthook run release v3.8.0`             |
+| 跳过逐步确认 | `lefthook run release -- -y v3.8.0`       |
+| 行内输出     | `lefthook run release -- --no-tui v3.8.0` |
 
 发布脚本按 `Tag → Changelog → Version commit → Push → GitHub Release` 检查；
 再次运行时只补全仍然缺失的步骤。
