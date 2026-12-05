@@ -23,6 +23,9 @@ lefthook run release v3.8.0
 # 不使用全屏 TUI，适合远程终端、日志或无交互环境
 lefthook run release -- --no-tui v3.8.0
 
+# 包装器未把 stdin 接到终端时，强制从 /dev/tty 接管输入
+lefthook run release -- --interactive v3.8.0
+
 # 直接调用脚本也可以
 ./.report-foundry/changelog/release.sh
 ./.report-foundry/changelog/release.sh v3.8.0
@@ -32,6 +35,10 @@ lefthook run release -- --no-tui v3.8.0
 `lefthook run release` 使用 `interactive: true`，因此全屏 TUI 的输入和终端输出保持正常。
 版本号是普通位置参数，可以直接放在 `release` 后面；`--no-tui` 等选项会被 Lefthook
 当作自身参数解析，所以必须放在 `--` 之后。
+
+`--interactive` 只适用于仍有控制终端的环境，例如编辑器任务或包装脚本。CI、SSH 命令
+执行器或没有 `/dev/tty` 的沙箱无法凭空创建交互终端，此时应使用非交互模式，或先在本地
+终端补全发布步骤。
 
 运行前确认：
 

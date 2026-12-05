@@ -6,7 +6,7 @@
 # 维护: Songjinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./tools/tag-create.sh [--tui|--no-tui] [tag 版本]
+#   ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [tag 版本]
 #
 # 说明:
 #   交互式终端默认使用纯 Bash 全屏界面；--no-tui 可回退到行内输出。
@@ -17,6 +17,7 @@
 #   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
 #   创建工作区变更之外的 Tag 前，仍要求工作区干净。
 #   非交互环境（stdin 不是终端）下只创建本地 Tag，不推送、不提交 changelog、不发布。
+#   --interactive 可在 stdin 不是终端但仍有控制终端时，从 /dev/tty 接管输入。
 #
 # 示例:
 #   ./tools/tag-create.sh
@@ -53,6 +54,7 @@ C_DIM=""
 C_BOLD=""
 
 tui_requested=0
+interactive_requested=0
 tui_enabled=0
 tui_log_file=""
 tui_last_error=""
@@ -772,13 +774,16 @@ SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
 usage() {
   cat <<'EOF'
 用法:
-  ./tools/tag-create.sh [--tui|--no-tui] [tag 版本]
-  ./tools/tag-create.sh --help
+  ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [tag 版本]
+  ./.report-foundry/changelog/release.sh --help
 
 界面:
   默认在交互式终端使用全屏 TUI；stderr 不是终端时自动回退到行内输出
   --tui      强制使用全屏 TUI（需要交互式终端）
   --no-tui   使用原有的行内输出
+  --interactive
+             即使 stdin 不是终端，也尝试从 /dev/tty 接管输入
+             适用于 Lefthook、IDE 或包装器启动但仍存在控制终端的场景
 
 交互模式:
   Enter  使用默认选项
@@ -892,11 +897,14 @@ while (($# > 0)); do
     --no-tui)
       tui_requested=-1
       ;;
+    -i | --interactive)
+      interactive_requested=1
+      ;;
     --)
       shift
       while (($# > 0)); do
         if ((have_version_arg)); then
-          die '用法: ./tools/tag-create.sh [--tui|--no-tui] [版本]；使用 --help 查看交互说明'
+          die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [版本]；使用 --help 查看交互说明'
         fi
         version_arg="$1"
         have_version_arg=1
@@ -909,7 +917,7 @@ while (($# > 0)); do
       ;;
     *)
       if ((have_version_arg)); then
-        die '用法: ./tools/tag-create.sh [--tui|--no-tui] [版本]；使用 --help 查看交互说明'
+        die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [版本]；使用 --help 查看交互说明'
       fi
       version_arg="$1"
       have_version_arg=1
@@ -927,6 +935,12 @@ cd "$ROOT_DIR"
 
 git rev-parse --verify --quiet HEAD >/dev/null \
   || die '仓库还没有任何提交，无法创建 Tag。'
+
+if ((interactive_requested)) && [[ ! -t 0 ]]; then
+  if ! exec 0</dev/tty; then
+    die '--interactive 需要可用的控制终端（/dev/tty）；CI 或无 TTY 环境请继续使用非交互模式。'
+  fi
+fi
 
 interactive=0
 if [[ -t 0 ]]; then
