@@ -2,7 +2,7 @@
 
 相关文档：
 
-- [AI 提交摘要](../../README.md#ai-提交摘要可选)
+- [AI 提交与规范](../../docs/ai-commit.md)
 - [Lefthook 提交钩子](../../docs/lefthook.md)
 
 ## 分层

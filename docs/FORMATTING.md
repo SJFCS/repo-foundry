@@ -56,8 +56,8 @@ Prettier 从仓库根目录执行时会自动加载 `.prettierrc.yaml`，Lefthoo
 
 - `MD013`：长行由 Prettier 控制。
 - `MD024`：允许不同版本下出现同名小节，例如 CHANGELOG 的 Features。
-- `MD033`：README 使用内联 HTML 实现横幅和居中布局。
-- `MD041`：README 以锚点开头，不要求首行必须是标题。
+- `MD033`：允许历史文档继续使用必要的内联 HTML。
+- `MD041`：不强制每个文档的首行必须是标题。
 - `MD046`：兼容历史文档中的代码块写法。
 - `MD060`：表格列样式交给 Prettier，避免两个工具来回修改。
 
@@ -78,20 +78,20 @@ Go、Terraform、shfmt 没有独立的配置文件：
 
 ## 安装依赖
 
-macOS 示例：
+仓库内推荐直接使用 mise：
 
 ```bash
-brew install lefthook prek node go shfmt shellcheck taplo terraform rustup ruff
-npm install --global @biomejs/biome prettier markdownlint-cli2
-go install golang.org/x/tools/cmd/goimports@latest
-rustup component add rustfmt
+mise trust
+mise run setup
 ```
 
-确认命令可用：
+`mise run setup` 会安装 `.mise.toml` 与 `.mise.devops.toml` 中声明的工具，写入
+shell 激活区块，并执行 `lefthook install`。需要手工排查某个工具时，可以确认命令是否
+可用：
 
 ```bash
-for cmd in lefthook prek biome prettier markdownlint-cli2 gofmt goimports \
-  shfmt shellcheck taplo terraform rustfmt ruff; do
+for cmd in lefthook prek biome prettier markdownlint-cli2 git-cliff czg commitlint \
+  goimports shfmt shellcheck taplo terraform ruff; do
   command -v "$cmd" >/dev/null || echo "missing: $cmd"
 done
 ```

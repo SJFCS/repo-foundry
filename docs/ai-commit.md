@@ -1,0 +1,173 @@
+# AI 提交与规范
+
+![AI-assisted commit and commit conventions](assets/repo-foundry-ai-commit.svg)
+
+repo-foundry 把 AI 放在“生成建议”的位置，而不是放在“决定规则”的位置。类型、emoji、
+scope、路径规则和最终校验都由仓库配置负责；AI 失败时，普通提交仍然可以完成。
+
+## 提交消息格式
+
+```text
+<type>(<scope>): <gitmoji> <subject>
+```
+
+示例：
+
+```text
+feat(api): ✨ add health endpoint
+fix(ui): 🐛 handle empty response
+chore(🤖 ci): 🔧 update workflow
+docs: 📝 refresh repository guide
+```
+
+- `type` 必填，来自 `policy.cjs`。
+- `scope` 可选；多个 scope 使用逗号分隔。
+- emoji 位于类型之后、subject 之前。
+- 破坏性变更在 type 或 scope 后加 `!`，也可以在正文写 `BREAKING CHANGE`。
+
+## AI 摘要如何参与提交
+
+1. `prepare-commit-msg.sh` 准备可用的模型密钥。
+2. `commit.cjs` 读取暂存文件和差异。
+3. `workflow.cjs` 先用路径规则计算 type、scope 和候选值。
+4. AI 根据差异建议 type、scope 和 subject。
+5. 规则、AI 建议和用户覆盖按优先级合并成统一上下文。
+6. czg 展示最终答案并允许人工确认。
+7. commitlint 在 `commit-msg` 阶段做最后一次格式校验。
+
+AI 输入有差异长度和 subject 长度限制，完整实现位于
+`.report-foundry/commit/ai/`。
+
+## 配置 OpenAI 或 ChatGPT 兼容接口
+
+下面的例子使用 OpenAI 的 ChatGPT API（`/v1/chat/completions`）和 `gpt-4o-mini` 模型：
+
+```bash
+export OPENAI_API_KEY="sk-..."
+
+czg \
+  --api-key="$OPENAI_API_KEY" \
+  --api-endpoint="https://api.openai.com/v1" \
+  --api-model="gpt-4o-mini"
+```
+
+运行一次后，czg 会把 API 参数写入本地配置。仓库的 AI 适配层会读取其中的
+`openAIToken`、`apiEndpoint` 和 `apiModel`，因此不需要再维护一份重复配置。
+
+如果只想在本次会话中使用原生 czg AI：
+
+```bash
+czg ai -N=3 -M="gpt-4o-mini"
+```
+
+`-N` 表示返回多个候选，`-M` 表示本次使用的模型；不带参数时读取本地 czg 配置。
+
+> 不要把真实 API Key 写进 README、提交记录或脚本。命令中使用环境变量，避免密钥出现在
+> shell history 和终端截图中。
+
+## 本仓库的 AI 密钥来源
+
+交互式 `git commit` 由 `.report-foundry/commit/prepare-commit-msg.sh` 启动。默认流程会尝试
+从 Bitwarden 的 `deepseek-key` 条目读取密钥并注入 `CZ_OPENAI_API_KEY`。
+
+如果 Bitwarden 未配置、解锁失败或条目不存在，脚本不会阻断提交，而是退回普通 czg 模式。
+如果已经提供 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。也可以直接这样启动提交：
+
+```bash
+CZ_OPENAI_API_KEY="$OPENAI_API_KEY" git commit
+```
+
+或者显式关闭 AI：
+
+```bash
+CZG_NO_AI=1 git commit
+```
+
+Git 本身不认识 `--no-ai`；需要交给 `commit.cjs` 的参数时，应直接运行
+`node .report-foundry/commit/commit.cjs --no-ai`，而不是把该参数传给 `git commit`。
+
+## type 与 emoji
+
+类型和 emoji 的唯一事实来源是
+[.report-foundry/commit/policy.cjs](../.report-foundry/commit/policy.cjs)。
+
+| type       | emoji | 用途                         |
+| ---------- | ----- | ---------------------------- |
+| `feat`     | ✨    | 新增功能                     |
+| `fix`      | 🐛    | 修复缺陷                     |
+| `docs`     | 📝    | 文档变更                     |
+| `perf`     | ⚡️    | 性能优化                     |
+| `refactor` | 💡    | 重构，不修复缺陷也不新增功能 |
+| `style`    | 💄    | 不影响逻辑的格式调整         |
+| `revert`   | ⏪    | 回滚之前的提交               |
+| `test`     | ✅    | 新增或修正测试               |
+| `chore`    | 🔧    | 杂项维护                     |
+
+## scope
+
+通用 scope：
+
+| scope   | 用途            |
+| ------- | --------------- |
+| `api`   | API、接口或协议 |
+| `ui`    | 界面和交互      |
+| `utils` | 通用工具        |
+
+按类型提供的补充 scope：
+
+| type    | scope                                                          |
+| ------- | -------------------------------------------------------------- |
+| `chore` | `📦 packaging`、`🤖 ci`、`📝 logging`、`📦 deps`、`🔖 version` |
+| `test`  | `e2eTest`、`unitTest`                                          |
+| `docs`  | 默认不要求 scope                                               |
+
+暂存路径也会参与 scope 计算，例如 `.github/**` 和 `.lefthook.yaml` 会触发
+`chore(🤖 ci)`，依赖锁文件会触发 `chore(📦 deps)`。具体规则在 `policy.cjs` 的
+`pathRules.rules` 中维护。
+
+## 常用覆盖
+
+```bash
+# 手动指定类型和 scope
+CZG_TYPE=docs CZG_SCOPE=api git commit
+
+# 预填 subject 和正文
+CZG_SUBJECT="更新文档" CZG_BODY="补充详细说明" git commit
+
+# 标记破坏性变更
+CZG_MARK_BREAKING=1 git commit
+
+# 关闭路径规则自动填充
+CZG_NO_RULES=1 git commit
+
+# 让 AI 优先决定 type 或 scope
+CZG_AI_TYPE_PRIORITY=ai git commit
+CZG_AI_SCOPE_PRIORITY=ai git commit
+```
+
+其他常用参数：
+
+| 变量                      | 作用                             |
+| ------------------------- | -------------------------------- |
+| `CZG_AI_FAST=0`           | 保留更多人工确认问题             |
+| `CZG_AI_BILINGUAL=0`      | 关闭双语 subject                 |
+| `CZG_AI_MANUAL_TYPE=1`    | 即使 AI 已选类型，也保留类型选择 |
+| `CZG_NO_SPINNER=1`        | 关闭等待动画                     |
+| `CZG_ISSUES="closes #12"` | 预填 Issue 引用                  |
+
+## 排障
+
+查看当前暂存区解析结果：
+
+```bash
+node .commitlintrc.cjs
+```
+
+运行提交模块测试：
+
+```bash
+node --test .report-foundry/commit/tests
+```
+
+更多模块边界和规则字段见
+[.report-foundry/commit/README.md](../.report-foundry/commit/README.md)。

@@ -233,52 +233,53 @@ run_with_spinner() {
 #   -w：只把密码本身写到 stdout，便于命令替换直接接收。
 #
 # 读取结果不会写入临时文件，也不会出现在命令行参数中。
-# 如果 Keychain 中没有该项、用户拒绝授权或读取失败，则给出可操作提示并退出。
 #
-# 此时直接退出是正确的：用户显式依赖 Bitwarden 提交流程，
-# 无法获取主密码时应让用户修复凭据，而不是静默使用普通模式。
-unlock_password=$(run_with_spinner \
-  "正在读取 Bitwarden 凭据..." \
-  "已读取 Bitwarden 凭据" \
-  "读取 Bitwarden 凭据失败" \
-  /usr/bin/security find-generic-password \
-  -a "${USER:?}" \
-  -s bw-duriantouch \
-  -w) || {
-  printf 'bw: 无法读取 Keychain 中的 Bitwarden 主密码（未设置或未授权）。\n' >&2
-  printf 'bw: 首次使用请运行 bw-set-password。\n' >&2
-  exit 1
-}
+# 如果调用方已经提供 CZ_OPENAI_API_KEY，或通过 CZG_NO_AI=1 显式关闭 AI，
+# 则跳过 Bitwarden，避免覆盖已有配置或引入不必要的凭据依赖。
+if [[ -z "${CZ_OPENAI_API_KEY:-}" && ${CZG_NO_AI:-0} != 1 ]]; then
+  if unlock_password=$(run_with_spinner \
+    "正在读取 Bitwarden 凭据..." \
+    "已读取 Bitwarden 凭据" \
+    "读取 Bitwarden 凭据失败" \
+    /usr/bin/security find-generic-password \
+    -a "${USER:?}" \
+    -s bw-duriantouch \
+    -w); then
 
-# ==============================================================================
-# 五、使用主密码解锁 Bitwarden
-# ==============================================================================
+    # ==========================================================================
+    # 五、使用主密码解锁 Bitwarden
+    # ==========================================================================
 
-# 解锁命令不套 spinner，保留 Bitwarden 原生输出，避免覆盖以下信息：
-#
-#   - 主密码错误等错误提示；
-#   - 2FA、设备验证或其他交互式提示；
-#   - CLI 版本升级和安全警告。
-#
-# `printf '%s'` 不会追加换行，确保主密码按原样送入标准输入。
-# `--passwordfile /dev/stdin` 让 bw 从 stdin 读取密码，避免密码出现在进程参数中。
-# `--raw` 只输出 BW_SESSION 会话字符串，不附带“解锁成功”等说明文字。
-#
-# 解锁失败不终止提交，而是继续执行；后续会跳过 AI Key 读取，
-# 由 commit.cjs 自动回退到普通 czg 模式。
-if session=$(printf '%s' "$unlock_password" \
-  | command bw unlock \
-    --raw \
-    --passwordfile /dev/stdin); then
+    # 解锁命令不套 spinner，保留 Bitwarden 原生输出，避免覆盖以下信息：
+    #
+    #   - 主密码错误等错误提示；
+    #   - 2FA、设备验证或其他交互式提示；
+    #   - CLI 版本升级和安全警告。
+    #
+    # `printf '%s'` 不会追加换行，确保主密码按原样送入标准输入。
+    # `--passwordfile /dev/stdin` 让 bw 从 stdin 读取密码，避免密码出现在进程参数中。
+    # `--raw` 只输出 BW_SESSION 会话字符串，不附带“解锁成功”等说明文字。
+    #
+    # 解锁失败不终止提交，而是继续执行；后续会跳过 AI Key 读取，
+    # 由 commit.cjs 自动回退到普通 czg 模式。
+    if session=$(printf '%s' "$unlock_password" \
+      | command bw unlock \
+        --raw \
+        --passwordfile /dev/stdin); then
 
-  # 只导出到当前脚本及其子进程，不写入 shell 启动文件或持久化配置。
-  export BW_SESSION="$session"
-else
-  printf 'bw: 解锁失败，使用普通提交模式。\n' >&2
+      # 只导出到当前脚本及其子进程，不写入 shell 启动文件或持久化配置。
+      export BW_SESSION="$session"
+    else
+      printf 'bw: 解锁失败，使用普通提交模式。\n' >&2
+    fi
+
+    # 主密码已在解锁命令中使用完毕，会话值也已导出；立即清理局部敏感变量。
+    unset unlock_password session
+  else
+    printf 'bw: 无法读取 Keychain 中的 Bitwarden 主密码（未设置或未授权）。\n' >&2
+    printf 'bw: 如需使用 Bitwarden，请先运行 bw-set-password；本次使用普通提交模式。\n' >&2
+  fi
 fi
-
-# 主密码已在解锁命令中使用完毕，会话值也已导出；立即清理局部敏感变量。
-unset unlock_password session
 
 # ==============================================================================
 # 六、从 Bitwarden 读取 AI Key

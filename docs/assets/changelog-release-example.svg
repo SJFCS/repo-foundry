@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="title desc">
+  <title id="title">repo-foundry release console example
+  </title>
+  <desc id="desc">Example release console showing version, tag, changelog, version commit, push and GitHub release states, with command modes and preflight checks.
+  </desc>
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#a5f3fc"/>
+      <stop offset="1" stop-color="#c4b5fd"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0V40H0" fill="none" stroke="#94a3b8" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <clipPath id="commandCardClip">
+      <rect x="756" y="180" width="392" height="388" rx="20"/>
+    </clipPath>
+  </defs>
+  <rect x="-1" y="-1" width="1202" height="642" fill="#07111f" shape-rendering="crispEdges"/>
+  <g>
+    <rect width="1200" height="640" fill="url(#grid)"/>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+      <rect x="52" y="38" width="190" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
+      <circle cx="69" cy="52" r="3.5" fill="#34d399"/>
+      <text x="81" y="56.5" fill="#94a3b8" font-size="10" letter-spacing="1.55">RELEASE CONSOLE
+      </text>
+    </g>
+    <text x="50" y="114" fill="url(#brand)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="38" font-weight="740" letter-spacing="-1.2">A release you can resume.
+    </text>
+    <text x="52" y="147" fill="#94a3b8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5">Check every state first. Execute only what is missing.
+    </text>
+    <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+      <rect x="52" y="180" width="680" height="388" rx="20" fill="#0d1b2f" stroke="#94a3b8" stroke-opacity="0.18"/>
+      <rect x="52" y="180" width="680" height="44" rx="20" fill="#111e33"/>
+      <rect x="52" y="204" width="680" height="20" fill="#111e33"/>
+      <circle cx="74" cy="202" r="4.5" fill="#fb7185"/>
+      <circle cx="90" cy="202" r="4.5" fill="#fbbf24"/>
+      <circle cx="106" cy="202" r="4.5" fill="#34d399"/>
+      <text x="708" y="207" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" letter-spacing="1">v3.8.0 / main
+      </text>
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+        <text x="78" y="257" fill="#64748b" font-size="12">$
+        </text>
+        <text x="96" y="257" fill="#e2e8f0" font-size="13">./.report-foundry/changelog/release.sh v3.8.0
+        </text>
+        <path d="M78 276H706" stroke="#94a3b8" stroke-opacity="0.14"/>
+        <text x="78" y="303" fill="#64748b" font-size="9.5" letter-spacing="1.15">TAG
+        </text>
+        <text x="206" y="303" fill="#a5f3fc" font-size="12.5">v3.8.0
+        </text>
+        <rect x="630" y="286" width="76" height="23" rx="11.5" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+        <text x="668" y="302" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+        </text>
+        <text x="78" y="337" fill="#64748b" font-size="9.5" letter-spacing="1.15">CHANGELOG
+        </text>
+        <text x="206" y="337" fill="#e2e8f0" font-size="12.5">CHANGELOG-3.8.0.md
+        </text>
+        <text x="602" y="337" text-anchor="end" fill="#64748b" font-size="10.5">12 commits
+        </text>
+        <rect x="630" y="320" width="76" height="23" rx="11.5" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+        <text x="668" y="336" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+        </text>
+        <text x="78" y="371" fill="#64748b" font-size="9.5" letter-spacing="1.15">VERSION
+        </text>
+        <text x="206" y="371" fill="#e2e8f0" font-size="12.5">chore(version): bump to v3.8.0
+        </text>
+        <rect x="630" y="354" width="76" height="23" rx="11.5" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+        <text x="668" y="370" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+        </text>
+        <text x="78" y="405" fill="#64748b" font-size="9.5" letter-spacing="1.15">PUSH
+        </text>
+        <text x="206" y="405" fill="#e2e8f0" font-size="12.5">main + v3.8.0
+        </text>
+        <rect x="630" y="388" width="76" height="23" rx="11.5" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+        <text x="668" y="404" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+        </text>
+        <text x="78" y="439" fill="#64748b" font-size="9.5" letter-spacing="1.15">RELEASE
+        </text>
+        <text x="206" y="439" fill="#e2e8f0" font-size="12.5">GitHub Release v3.8.0
+        </text>
+        <rect x="630" y="422" width="76" height="23" rx="11.5" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+        <text x="668" y="438" text-anchor="middle" fill="#6ee7b7" font-size="9.5" letter-spacing="0.7">READY
+        </text>
+        <path d="M78 462H706" stroke="#94a3b8" stroke-opacity="0.14"/>
+        <circle cx="84" cy="490" r="3.5" fill="#34d399"/>
+        <text x="96" y="494" fill="#cbd5e1" font-size="11">All release states complete.
+        </text>
+        <text x="706" y="494" text-anchor="end" fill="#475569" font-size="9.5">rerun only fills missing steps
+        </text>
+        <rect x="78" y="516" width="628" height="30" rx="10" fill="#0a1628" stroke="#22d3ee" stroke-opacity="0.12"/>
+        <text x="92" y="536" fill="#64748b" font-size="10.5">$ ./.report-foundry/changelog/release.sh --no-tui v3.8.0
+        </text>
+        <text x="692" y="536" text-anchor="end" fill="#475569" font-size="9.5">plain output
+        </text>
+      </g>
+    </g>
+    <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+      <rect x="756" y="180" width="392" height="388" rx="20" fill="#0d1b2f" stroke="#94a3b8" stroke-opacity="0.17"/>
+      <g clip-path="url(#commandCardClip)">
+        <rect x="756" y="180" width="392" height="4" fill="#8b5cf6"/>
+      </g>
+      <circle cx="780" cy="211" r="3.5" fill="#a78bfa"/>
+      <text x="792" y="215" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.15">COMMAND MODES
+      </text>
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">
+        <text x="780" y="248" fill="#a5f3fc">release.sh
+        </text>
+        <text x="884" y="248" fill="#64748b">infer version, open TUI
+        </text>
+        <text x="780" y="278" fill="#a5f3fc">release.sh vX.Y.Z
+        </text>
+        <text x="914" y="278" fill="#64748b">choose version
+        </text>
+        <text x="780" y="308" fill="#a5f3fc">release.sh --no-tui
+        </text>
+        <text x="928" y="308" fill="#64748b">plain output
+        </text>
+        <text x="780" y="338" fill="#a5f3fc">release.sh --help
+        </text>
+        <text x="914" y="338" fill="#64748b">show usage
+        </text>
+      </g>
+      <path d="M780 360H1124" stroke="#94a3b8" stroke-opacity="0.12"/>
+      <circle cx="780" cy="382" r="3.5" fill="#34d399"/>
+      <text x="792" y="386" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.15">PREFLIGHT
+      </text>
+      <g font-size="11.5" fill="#cbd5e1">
+        <path d="M781 403l3 3 6-6" fill="none" stroke="#34d399" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="799" y="408">git status --short --branch
+        </text>
+        <path d="M781 430l3 3 6-6" fill="none" stroke="#34d399" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="799" y="435">git remote -v
+        </text>
+        <path d="M781 457l3 3 6-6" fill="none" stroke="#34d399" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="799" y="462">gh auth status
+        </text>
+      </g>
+      <rect x="780" y="488" width="344" height="54" rx="12" fill="#111d35" stroke="#8b5cf6" stroke-opacity="0.20"/>
+      <text x="796" y="510" fill="#c4b5fd" font-size="10" font-weight="650" letter-spacing="0.85">RECOVERY
+      </text>
+      <text x="796" y="529" fill="#94a3b8" font-size="10.5">Pause, fail, or exit safely. Run again to continue.
+      </text>
+    </g>
+  </g>
+</svg>

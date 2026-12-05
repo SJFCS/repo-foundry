@@ -1,13 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
-  <title id="title">repo-foundry — repository engineering starter</title>
-  <desc id="desc">repo-foundry, also named Qicang, turns conventional commits, changelogs and releases into a repository's default workflow.</desc>
-
+  <title id="title">repo-foundry repository engineering starter
+  </title>
+  <desc id="desc">repo-foundry turns conventional commits, versioned changelogs and resumable releases into one maintainable repository workflow. The right panel shows the three Lefthook Git hook stages.
+  </desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#07111f"/>
-      <stop offset="0.55" stop-color="#0a1628"/>
-      <stop offset="1" stop-color="#11152a"/>
-    </linearGradient>
     <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#f8fafc"/>
       <stop offset="0.52" stop-color="#a5f3fc"/>
@@ -17,96 +13,118 @@
       <stop offset="0" stop-color="#0d1b2f" stop-opacity="0.98"/>
       <stop offset="1" stop-color="#0a1324" stop-opacity="0.98"/>
     </linearGradient>
-    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="0.5" stop-color="#8b5cf6"/>
-      <stop offset="1" stop-color="#34d399"/>
-    </linearGradient>
-    <radialGradient id="cyanGlow">
-      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="violetGlow">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.20"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.055" stroke-width="1"/>
+      <path d="M40 0V40H0" fill="none" stroke="#94a3b8" stroke-opacity="0.055" stroke-width="1"/>
     </pattern>
-    <clipPath id="frame">
-      <rect width="1200" height="420" rx="32"/>
-    </clipPath>
   </defs>
-
-  <g clip-path="url(#frame)">
-    <rect width="1200" height="420" fill="url(#bg)"/>
+  <rect x="-1" y="-1" width="1202" height="422" fill="#07111f" shape-rendering="crispEdges"/>
+  <g>
     <rect width="1200" height="420" fill="url(#grid)"/>
-    <circle cx="1160" cy="20" r="280" fill="url(#violetGlow)"/>
-    <circle cx="565" cy="420" r="300" fill="url(#cyanGlow)"/>
-    <rect x="0" y="0" width="5" height="420" fill="url(#rail)"/>
-
-    <g transform="translate(84 72)">
-      <rect width="62" height="62" rx="17" fill="#0b1628" stroke="#22d3ee" stroke-opacity="0.55"/>
-      <path d="M18 20h27M18 31h27M18 42h18" fill="none" stroke="#a5f3fc" stroke-width="2.6" stroke-linecap="round"/>
-      <circle cx="51" cy="20" r="3.5" fill="#22d3ee"/>
-      <circle cx="51" cy="31" r="3.5" fill="#8b5cf6"/>
-      <circle cx="42" cy="42" r="3.5" fill="#34d399"/>
-      <path d="M18 20h22a11 11 0 0 1 11 11" fill="none" stroke="#a5f3fc" stroke-opacity="0.45" stroke-width="1.5"/>
+    <g transform="translate(64 56)">
+      <rect width="58" height="58" rx="16" fill="#0b1628" stroke="#22d3ee" stroke-opacity="0.55"/>
+      <path d="M16 18h26M16 29h26M16 40h17" fill="none" stroke="#a5f3fc" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="49" cy="18" r="3.4" fill="#22d3ee"/>
+      <circle cx="49" cy="29" r="3.4" fill="#8b5cf6"/>
+      <circle cx="40" cy="40" r="3.4" fill="#34d399"/>
+      <path d="M16 18h22a11 11 0 0 1 11 11" fill="none" stroke="#a5f3fc" stroke-opacity="0.42" stroke-width="1.5"/>
     </g>
-
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      <rect x="84" y="158" width="292" height="31" rx="15.5" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
-      <circle cx="103" cy="173.5" r="4" fill="#34d399"/>
-      <text x="117" y="178" fill="#94a3b8" font-size="11.5" letter-spacing="1.65">REPOSITORY ENGINEERING STARTER</text>
+      <rect x="138" y="71" width="246" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.24"/>
+      <circle cx="155" cy="85" r="3.5" fill="#34d399"/>
+      <text x="167" y="89.5" fill="#94a3b8" font-size="10" letter-spacing="1.55">REPOSITORY FOUNDATION
+      </text>
     </g>
-
-    <text x="82" y="255" fill="url(#brand)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="68" font-weight="750" letter-spacing="-2.4">repo-foundry</text>
-    <text x="84" y="302" fill="#dbeafe" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="27" font-weight="600">启仓 · 让规范交付成为默认能力</text>
-
-    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#94a3b8">
-      <circle cx="90" cy="338" r="3.5" fill="#22d3ee"/>
-      <text x="102" y="343">conventional commits</text>
-      <circle cx="283" cy="338" r="3.5" fill="#8b5cf6"/>
-      <text x="295" y="343">living changelog</text>
-      <circle cx="458" cy="338" r="3.5" fill="#34d399"/>
-      <text x="470" y="343">repeatable release</text>
+    <text x="61" y="178" fill="url(#brand)" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="68" font-weight="750" letter-spacing="-2.4">repo-foundry
+    </text>
+    <text x="64" y="221" fill="#dbeafe" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.25">Ship the repository, not the setup.
+    </text>
+    <g fill="#94a3b8" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5">
+      <text x="64" y="257">Conventional commits, versioned history and resumable releases
+      </text>
+      <text x="64" y="279">become one maintainable default for every new repository.
+      </text>
     </g>
-
-    <g transform="translate(704 74)">
-      <rect width="412" height="272" rx="20" fill="url(#panel)" stroke="#94a3b8" stroke-opacity="0.18"/>
-      <rect x="0" y="0" width="412" height="44" rx="20" fill="#111e33"/>
-      <rect x="0" y="24" width="412" height="20" fill="#111e33"/>
+    <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+      <g>
+        <rect x="64" y="309" width="168" height="58" rx="14" fill="#0d1b2f" stroke="#22d3ee" stroke-opacity="0.20"/>
+        <circle cx="82" cy="327" r="3.5" fill="#22d3ee"/>
+        <text x="94" y="331" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.1">COMMIT
+        </text>
+        <text x="82" y="351" fill="#e2e8f0" font-size="13" font-weight="600">typed history
+        </text>
+      </g>
+      <g>
+        <rect x="244" y="309" width="168" height="58" rx="14" fill="#0d1b2f" stroke="#8b5cf6" stroke-opacity="0.22"/>
+        <circle cx="262" cy="327" r="3.5" fill="#a78bfa"/>
+        <text x="274" y="331" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.1">CHANGELOG
+        </text>
+        <text x="262" y="351" fill="#e2e8f0" font-size="13" font-weight="600">generated
+        </text>
+      </g>
+      <g>
+        <rect x="424" y="309" width="168" height="58" rx="14" fill="#0d1b2f" stroke="#34d399" stroke-opacity="0.22"/>
+        <circle cx="442" cy="327" r="3.5" fill="#34d399"/>
+        <text x="454" y="331" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.1">RELEASE
+        </text>
+        <text x="442" y="351" fill="#e2e8f0" font-size="13" font-weight="600">resumable
+        </text>
+      </g>
+    </g>
+    <g transform="translate(636 54)">
+      <rect width="500" height="312" rx="20" fill="url(#panel)" stroke="#94a3b8" stroke-opacity="0.18"/>
+      <rect x="0" y="0" width="500" height="44" rx="20" fill="#111e33"/>
+      <rect x="0" y="24" width="500" height="20" fill="#111e33"/>
       <circle cx="22" cy="22" r="4.5" fill="#fb7185"/>
       <circle cx="38" cy="22" r="4.5" fill="#fbbf24"/>
       <circle cx="54" cy="22" r="4.5" fill="#34d399"/>
-      <text x="390" y="27" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" letter-spacing="1">RELEASE CONSOLE</text>
-
-      <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-        <text x="28" y="82" fill="#64748b" font-size="12">$</text>
-        <text x="45" y="82" fill="#e2e8f0" font-size="14">./.report-foundry/changelog/release.sh</text>
-        <path d="M28 102h356" stroke="#94a3b8" stroke-opacity="0.14"/>
-
-        <text x="28" y="132" fill="#64748b" font-size="10.5" letter-spacing="1.25">COMMIT</text>
-        <text x="134" y="132" fill="#e2e8f0" font-size="13">chore: polish README</text>
-
-        <text x="28" y="164" fill="#64748b" font-size="10.5" letter-spacing="1.25">CHANGELOG</text>
-        <text x="134" y="164" fill="#e2e8f0" font-size="13">CHANGELOG-3.5.0.md</text>
-
-        <text x="28" y="196" fill="#64748b" font-size="10.5" letter-spacing="1.25">TAG</text>
-        <text x="134" y="196" fill="#a5f3fc" font-size="13">v3.5.0</text>
-
-        <text x="28" y="228" fill="#64748b" font-size="10.5" letter-spacing="1.25">RELEASE</text>
-        <circle cx="139" cy="223.5" r="6" fill="#34d399" fill-opacity="0.18"/>
-        <path d="M136 223.5l2.1 2.1 4-4.2" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="152" y="228" fill="#6ee7b7" font-size="13">published</text>
-
-        <rect x="28" y="243" width="356" height="1" fill="#94a3b8" fill-opacity="0.14"/>
-        <circle cx="34" cy="259" r="3" fill="#34d399"/>
-        <text x="45" y="263" fill="#94a3b8" font-size="11">5 / 5 steps complete</text>
-        <text x="384" y="263" text-anchor="end" fill="#475569" font-size="10">main</text>
+      <text x="476" y="27" text-anchor="end" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" letter-spacing="1.1">LEFTHOOK / GIT HOOK STAGES
+      </text>
+      <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        <g>
+          <rect x="26" y="69" width="32" height="32" rx="10" fill="#22d3ee" fill-opacity="0.11" stroke="#22d3ee" stroke-opacity="0.40"/>
+          <text x="42" y="89" text-anchor="middle" fill="#a5f3fc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">01
+          </text>
+          <text x="74" y="83" fill="#f8fafc" font-size="17" font-weight="700">pre-commit
+          </text>
+          <text x="74" y="101" fill="#94a3b8" font-size="11.5">prek guards · formatters · Gitleaks
+          </text>
+          <rect x="392" y="69" width="78" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="431" y="85" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" letter-spacing="0.8">STAGED
+          </text>
+          <path d="M26 124H474" stroke="#94a3b8" stroke-opacity="0.12"/>
+        </g>
+        <g>
+          <rect x="26" y="146" width="32" height="32" rx="10" fill="#8b5cf6" fill-opacity="0.12" stroke="#8b5cf6" stroke-opacity="0.42"/>
+          <text x="42" y="166" text-anchor="middle" fill="#ddd6fe" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">02
+          </text>
+          <text x="74" y="160" fill="#f8fafc" font-size="17" font-weight="700">prepare-commit-msg
+          </text>
+          <text x="74" y="178" fill="#94a3b8" font-size="11.5">path rules · AI summary · czg
+          </text>
+          <rect x="392" y="146" width="78" height="24" rx="12" fill="#1b1838" stroke="#8b5cf6" stroke-opacity="0.30"/>
+          <text x="431" y="162" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" letter-spacing="0.8">DRAFT
+          </text>
+          <path d="M26 201H474" stroke="#94a3b8" stroke-opacity="0.12"/>
+        </g>
+        <g>
+          <rect x="26" y="223" width="32" height="32" rx="10" fill="#34d399" fill-opacity="0.11" stroke="#34d399" stroke-opacity="0.40"/>
+          <text x="42" y="243" text-anchor="middle" fill="#a7f3d0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700">03
+          </text>
+          <text x="74" y="237" fill="#f8fafc" font-size="17" font-weight="700">commit-msg
+          </text>
+          <text x="74" y="255" fill="#94a3b8" font-size="11.5">commitlint policy boundary
+          </text>
+          <rect x="392" y="223" width="78" height="24" rx="12" fill="#102a28" stroke="#34d399" stroke-opacity="0.28"/>
+          <text x="431" y="239" text-anchor="middle" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" letter-spacing="0.8">FINAL
+          </text>
+        </g>
       </g>
+      <path d="M26 278H474" stroke="#94a3b8" stroke-opacity="0.12"/>
+      <circle cx="32" cy="294" r="3" fill="#22d3ee"/>
+      <text x="43" y="298" fill="#64748b" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="10.5">one Lefthook config · three Git hook stages · no hidden scripts
+      </text>
+      <text x="474" y="298" text-anchor="end" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">.lefthook.yaml
+      </text>
     </g>
   </g>
-
-  <rect x="0.75" y="0.75" width="1198.5" height="418.5" rx="31.25" fill="none" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="1.5"/>
 </svg>
