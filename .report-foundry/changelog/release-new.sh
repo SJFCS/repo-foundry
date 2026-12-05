@@ -59,20 +59,38 @@ ui_enter() {
   UI_ACTIVE=1
 }
 
+ui_width() {
+  local text="$1" char i width=0
+  for ((i = 0; i < ${#text}; i += 1)); do
+    char="${text:i:1}"
+    if [[ "$char" == [[:ascii:]] ]]; then
+      width=$((width + 1))
+    elif [[ "$char" == "·" ]]; then
+      width=$((width + 1))
+    else
+      width=$((width + 2))
+    fi
+  done
+  printf '%s' "$width"
+}
+
 ui_box() {
-  local title="$1" width=0 line fill
+  local title="$1" width=0 line line_width title_width fill
   shift
   for line in "$@"; do
-    ((${#line} > width)) && width=${#line}
+    line_width=$(ui_width "$line")
+    ((line_width > width)) && width=$line_width
   done
-  if ((${#title} + 1 > width)); then
-    width=$((${#title} + 1))
+  title_width=$(ui_width "$title")
+  if ((title_width + 1 > width)); then
+    width=$((title_width + 1))
   fi
-  fill=$(printf '%*s' "$((width - ${#title} - 1))" '')
+  fill=$(printf '%*s' "$((width - title_width - 1))" '')
   fill="${fill// /─}"
   printf '╭─ %s %s╮\n' "$title" "$fill"
   for line in "$@"; do
-    printf '│ %-*s │\n' "$width" "$line"
+    line_width=$(ui_width "$line")
+    printf '│ %s%*s │\n' "$line" "$((width - line_width))" ''
   done
   fill=$(printf '%*s' "$((width + 2))" '')
   fill="${fill// /─}"
