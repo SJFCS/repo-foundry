@@ -1,229 +1,147 @@
 #!/usr/bin/env bash
-# ---------------------------------------------------------------------------
-# 脚本: tag-create.sh
-# 版本: 2.1.0
-# 日期: 2026-11-30
-# 维护: Songjinfeng <song.jinfeng@outlook.com>
-#
-# 用法:
-#   ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [tag 版本]
-#
-# 说明:
-#   交互式终端默认使用纯 Bash 全屏界面；--no-tui 可回退到行内输出。
-#   未传版本时，使用 git-cliff 根据 Conventional Commits 推断下一个版本并预填。
-#   交互模式会循环检查 Tag、changelog、GitHub Release：
-#     发现一个缺失项，就询问一次是否补上；执行后重新检查，直到没有缺失项。
-#   某一步中断后，再次运行会从仍然缺失的步骤继续，不会要求从头开始。
-#   输入支持 vX.Y.Z 或 X.Y.Z，包括预发布版本和构建元数据。
-#   创建工作区变更之外的 Tag 前，仍要求工作区干净。
-#   非交互环境（stdin 不是终端）下只创建本地 Tag，不推送、不提交 changelog、不发布。
-#   --interactive 可在 stdin 不是终端但仍有控制终端时，从 /dev/tty 接管输入。
-#
-# 示例:
-#   ./tools/tag-create.sh
-#   ./tools/tag-create.sh v0.3.2
-#
-# 依赖:
-#   git
-#   git-cliff（推断版本和生成 changelog 时需要）
-#   gh（查询/创建 GitHub Release，以及 git-cliff 查询 GitHub 元数据时需要）
-# ---------------------------------------------------------------------------
+# Resumable release console: Tag -> Changelog -> Commit -> Push -> GitHub Release.
 
 set -euo pipefail
 
-# macOS 自动切换 Homebrew Bash
 if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
   BREW_BASH="$(brew --prefix bash)/bin/bash"
-
   if [[ -x "$BREW_BASH" && "$BASH" != "$BREW_BASH" ]]; then
     exec "$BREW_BASH" "$0" "$@"
   fi
 fi
 
-# ---------------------------------------------------------------------------
-# 输出：脚本自身消息着色；TUI 清洗外部控制码，行内模式保留原样
-# ---------------------------------------------------------------------------
+START_TIME=$SECONDS
+ROOT=""
+BRANCH=""
+HEAD_SHA=""
+VERSION_ARG=""
+VERSION=""
+CURRENT_REF=""
+CURRENT_VERSION=""
+COMMITS_SINCE=0
+TAG=""
+LOCAL_REF=""
+DIRTY_RESUME=0
+REMOTE_STATE=2
+CHANGELOG_STATE=0
+RELEASE_STATE=2
+PUSH_PENDING=1
+REMOTE_CACHE_TAG=""
+REMOTE_CACHE_STATE=""
+RELEASE_CACHE_TAG=""
+RELEASE_CACHE_STATE=""
+FLOW_VERSION_RESULT=""
 
-C_RESET=""
-C_INFO=""
-C_SUCCESS=""
-C_WARN=""
-C_ERROR=""
-C_PROMPT=""
-C_DIM=""
-C_BOLD=""
+UI_MODE="plain"
+UI_TUI_ACTIVE=0
+UI_RENDER_SUSPENDED=0
+UI_LOG_FILE=""
+UI_TMP_FILES=()
+UI_TEMP_FILE=""
+UI_SAVED_STTY=""
+UI_TERM_ROWS=24
+UI_TERM_COLS=80
+UI_CHILD_PID=""
+UI_RUNNING_TASK=""
+UI_AUTO=0
+UI_SPIN_INDEX=0
+UI_SPINNER=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+UI_RENDER_LINES=()
+UI_PROMPT_KIND="NEXT"
+UI_PROMPT_TEXT=""
+UI_INPUT=""
+UI_CURRENT_STEP="准备发布"
+UI_KEY=""
+UI_C_RESET=""
+UI_C_DIM=""
+UI_C_CURRENT=""
+UI_C_DONE=""
+UI_C_SKIP=""
+UI_C_ERROR=""
 
-tui_requested=0
-interactive_requested=0
-tui_enabled=0
-tui_log_file=""
-tui_last_error=""
-tui_last_warning=""
-tui_last_success=""
-tui_exit_message=""
-tui_exit_kind="i"
-tui_prompt=""
-tui_active_task=""
-tui_current_step="准备发布"
-tui_spin_index=0
-tui_release_label="Release Console"
-tui_repo_line=""
-tui_tag_mark="·"
-tui_tag_color=""
-tui_tag_text="等待版本"
-tui_log_mark="·"
-tui_log_color=""
-tui_log_text="等待版本"
-tui_branch_mark="·"
-tui_branch_color=""
-tui_branch_text="等待版本"
-tui_commit_mark="·"
-tui_commit_color=""
-tui_commit_text="等待版本"
-tui_release_mark="·"
-tui_release_color=""
-tui_release_text="等待版本"
-tui_done=0
-tui_auto_running=0
-tui_prompt_default="N"
-tui_cols=80
-tui_lines=24
-tui_tty_initialized=0
-tui_saved_stty=""
-tui_key=""
-tui_input=""
-next_version_result=""
+TASK_IDS=()
+TASK_LABELS=()
+TASK_DETAILS=()
+TASK_STATES=()
+TASK_INDEX=-1
+GIT_KEYS=()
+GIT_VALUES=()
 
-if [[ -t 2 && -z "${NO_COLOR+x}" ]]; then
-  C_RESET=$'\033[0m'
-  C_INFO=$'\033[36m'
-  C_SUCCESS=$'\033[32m'
-  C_WARN=$'\033[33m'
-  C_ERROR=$'\033[31m'
-  C_PROMPT=$'\033[1;36m'
-  C_DIM=$'\033[2m'
-  C_BOLD=$'\033[1m'
-fi
-
-repository_label() {
-  local url
-
-  url=$(git remote get-url origin 2>/dev/null || true)
-  if [[ -z "$url" ]]; then
-    basename "$ROOT_DIR"
-    return
-  fi
-
-  url="${url%.git}"
-  url="${url%/}"
-  case "$url" in
-    *://*)
-      url="${url#*://}"
-      url="${url#*/}"
-      ;;
-    *:*) url="${url#*:}" ;;
-    *) url=$(basename "$url") ;;
-  esac
-
-  printf '%s\n' "${url:-local}"
+ui_color_init() {
+  [[ -t 2 && -z "${NO_COLOR+x}" ]] || return 0
+  UI_C_RESET=$'\033[0m'
+  UI_C_DIM=$'\033[2m'
+  UI_C_CURRENT=$'\033[36m'
+  UI_C_DONE=$'\033[32m'
+  UI_C_SKIP=$'\033[33m'
+  UI_C_ERROR=$'\033[31m'
 }
 
-tui_repeat() {
+ui_repeat() {
   local char="$1" count="$2" output="" index
-
   for ((index = 0; index < count; index += 1)); do
     output+="$char"
   done
-
   printf '%s' "$output"
 }
 
-tui_text_width() {
-  local rest="$1" char width=0 char_width
+ui_char_width() {
+  case "$1" in
+    ✓ | ○ | · | ▶ | ■ | … | → | ← | ↑ | ↓ | ⠋ | ⠙ | ⠹ | ⠸ | ⠼ | ⠴ | ⠦ | ⠧ | ⠇ | ⠏ | ╭ | ╮ | ╰ | ╯ | │ | ─ | ┌ | ┐ | └ | ┘)
+      UI_CHAR_WIDTH=1
+      ;;
+    [[:ascii:]]) UI_CHAR_WIDTH=1 ;;
+    *) UI_CHAR_WIDTH=2 ;;
+  esac
+}
 
+ui_text_width() {
+  local rest="$1" char width=0
   while [[ -n "$rest" ]]; do
     char="${rest:0:1}"
     rest="${rest:1}"
-    case "$char" in
-      ✓ | ○ | · | ▶ | … | → | ← | ↑ | ↓ | ⠋ | ⠙ | ⠹ | ⠸ | ⠼ | ⠴ | ⠦ | ⠧ | ⠇ | ⠏ | ╭ | ╮ | ╰ | ╯ | │ | ─ | ┌ | ┐ | └ | ┘)
-        char_width=1
-        ;;
-      [[:ascii:]])
-        char_width=1
-        ;;
-      *)
-        char_width=2
-        ;;
-    esac
-    width=$((width + char_width))
+    ui_char_width "$char"
+    width=$((width + UI_CHAR_WIDTH))
   done
-
   printf '%s' "$width"
 }
 
-tui_clip() {
-  local rest="$1" max="$2" output="" char char_width width=0
-
+ui_text_clip() {
+  local rest="$1" max="$2" output="" char width=0
   ((max > 0)) || return 0
-
   while [[ -n "$rest" ]]; do
     char="${rest:0:1}"
     rest="${rest:1}"
-    case "$char" in
-      ✓ | ○ | · | ▶ | … | → | ← | ↑ | ↓ | ⠋ | ⠙ | ⠹ | ⠸ | ⠼ | ⠴ | ⠦ | ⠧ | ⠇ | ⠏ | ╭ | ╮ | ╰ | ╯ | │ | ─ | ┌ | ┐ | └ | ┘)
-        char_width=1
-        ;;
-      [[:ascii:]])
-        char_width=1
-        ;;
-      *)
-        char_width=2
-        ;;
-    esac
-
-    if ((width + char_width > max)); then
-      if ((width < max)); then
-        output+='…'
-      else
-        output="${output%?}"
-        output+='…'
-      fi
+    ui_char_width "$char"
+    if ((width + UI_CHAR_WIDTH > max)); then
+      ((width + 1 <= max)) && output+='…'
       break
     fi
-
     output+="$char"
-    width=$((width + char_width))
+    width=$((width + UI_CHAR_WIDTH))
   done
-
   printf '%s' "$output"
 }
 
-tui_fit() {
-  local text clip width padding
-
-  text="$1"
-  clip=$(tui_clip "$text" "$2")
-  width=$(tui_text_width "$clip")
-  padding=$(($2 - width))
+ui_text_fit() {
+  local text="$1" width="$2" clipped clipped_width padding
+  clipped=$(ui_text_clip "$text" "$width")
+  clipped_width=$(ui_text_width "$clipped")
+  padding=$((width - clipped_width))
   ((padding >= 0)) || padding=0
-
-  printf '%s' "$clip"
-  printf '%*s' "$padding" ''
+  printf '%s%*s' "$clipped" "$padding" ''
 }
 
-tui_sanitize_text() {
-  local text="$1" before="" rest="" csi_re='^\[[0-9;:?]*[ -/]*[@-~]'
-
+ui_text_clean() {
+  local text="$1" before rest csi_re='^\[[0-9;:?]*[ -/]*[@-~]'
   text="${text//$'\r'/}"
   text="${text//$'\t'/  }"
   text="${text//$'\b'/}"
   text="${text//$'\v'/ }"
   text="${text//$'\f'/ }"
-
   while [[ "$text" == *$'\033'* ]]; do
     before="${text%%$'\033'*}"
     rest="${text#*$'\033'}"
-
     if [[ "$rest" == "["* ]]; then
       if [[ "$rest" =~ $csi_re ]]; then
         rest="${rest:${#BASH_REMATCH[0]}}"
@@ -240,1727 +158,1362 @@ tui_sanitize_text() {
       fi
     elif [[ "$rest" == "("* || "$rest" == ")"* || "$rest" == "*"* || "$rest" == "+"* ]]; then
       rest="${rest:2}"
-    elif [[ -n "$rest" ]]; then
+    else
       rest="${rest:1}"
     fi
-
     text="$before$rest"
   done
-
   printf '%s' "$text"
 }
 
-tui_task_row() {
-  local inner_width="$1" number="$2" mark="$3" color="$4" label="$5"
-  local detail="$6" state="$7" state_color="${8:-$color}"
-  local prefix="  $number  " prefix_width label_cell state_cell state_width=8
-  local detail_width clipped clipped_width gap
-
-  prefix_width=$(tui_text_width "$prefix")
-  label_cell=$(tui_fit "$label" 10)
-  state_cell=$(tui_fit "$state" "$state_width")
-  detail_width=$((inner_width - prefix_width - 2 - 11 - state_width - 2))
-  ((detail_width >= 3)) || detail_width=3
-  clipped=$(tui_clip "$detail" "$detail_width")
-  clipped_width=$(tui_text_width "$clipped")
-  gap=$((inner_width - prefix_width - 2 - 11 - clipped_width - state_width - 1))
-  ((gap >= 1)) || gap=1
-
-  printf '%s%s%s' "$C_DIM" "$prefix" "$C_RESET"
-  printf '%s%s%s ' "$color" "$mark" "$C_RESET"
-  printf '%s%s%s ' "$C_DIM" "$label_cell" "$C_RESET"
-  printf '%s' "$clipped"
-  printf '%*s' "$gap" ''
-  printf '%s%s%s ' "$state_color" "$state_cell" "$C_RESET"
-}
-
-tui_term_size() {
-  local size rows cols
-
+ui_term_size() {
+  local size
   if [[ -t 2 ]]; then
     size=$(stty size <&2 2>/dev/null || true)
     if [[ "$size" =~ ^([0-9]+)[[:space:]]+([0-9]+)$ ]]; then
-      rows="${BASH_REMATCH[1]}"
-      cols="${BASH_REMATCH[2]}"
-      [[ "$rows" =~ ^[0-9]+$ ]] && tui_lines="$rows"
-      [[ "$cols" =~ ^[0-9]+$ ]] && tui_cols="$cols"
+      UI_TERM_ROWS="${BASH_REMATCH[1]}"
+      UI_TERM_COLS="${BASH_REMATCH[2]}"
     fi
   fi
-
-  ((tui_cols >= 20)) || tui_cols=80
-  ((tui_lines >= 10)) || tui_lines=24
+  ((UI_TERM_ROWS >= 10)) || UI_TERM_ROWS=24
+  ((UI_TERM_COLS >= 20)) || UI_TERM_COLS=80
 }
 
-tui_activate_task() {
-  ((tui_enabled)) || return 0
-  tui_active_task="$1"
-  tui_render
+ui_make_temp() {
+  UI_TEMP_FILE=$(mktemp "${TMPDIR:-/tmp}/release-$1.XXXXXX")
+  UI_TMP_FILES+=("$UI_TEMP_FILE")
 }
 
-tui_log() {
-  local kind="${1:-i}"
-
-  shift || true
-  [[ -n "$tui_log_file" ]] || return 0
-  printf '\001%s%s\n' "$kind" "$*" >>"$tui_log_file"
+ui_log_open() {
+  [[ -n "$UI_LOG_FILE" ]] && return 0
+  ui_make_temp log
+  UI_LOG_FILE="$UI_TEMP_FILE"
 }
 
-tui_read_key() {
-  local saved extra attempt=0 status=0
+ui_touch() {
+  ((UI_TUI_ACTIVE)) || return 0
+  ((UI_RENDER_SUSPENDED)) && return 0
+  [[ "$(type -t ui_render 2>/dev/null)" == "function" ]] || return 0
+  ui_render
+}
 
-  tui_key=""
-  saved=$(stty -g <&2 2>/dev/null) || return 1
+ui_suspend_render() {
+  UI_RENDER_SUSPENDED=1
+}
 
-  if ! stty -echo -icanon min 1 time 0 <&2 2>/dev/null; then
-    return 1
+ui_resume_render() {
+  UI_RENDER_SUSPENDED=0
+  ui_touch
+}
+
+ui_enter() {
+  ((UI_TUI_ACTIVE)) && return 0
+  UI_SAVED_STTY=$(stty -g <&2 2>/dev/null || true)
+  printf '\033[?1049h\033[?25l\033[?7l\033[H\033[2J' >&2
+  UI_TUI_ACTIVE=1
+}
+
+ui_leave() {
+  ((UI_TUI_ACTIVE)) || return 0
+  UI_TUI_ACTIVE=0
+  [[ -z "$UI_SAVED_STTY" ]] || stty "$UI_SAVED_STTY" <&2 2>/dev/null || true
+  printf '\033[?25h\033[?7h\033[?1049l' >&2
+}
+
+ui_cleanup() {
+  local file
+  ui_leave
+  for file in ${UI_TMP_FILES[@]+"${UI_TMP_FILES[@]}"}; do
+    [[ ! -e "$file" ]] || rm -f -- "$file"
+  done
+  UI_TMP_FILES=()
+}
+
+ui_show_result() {
+  local kind="$1" text="$2" color="$UI_C_CURRENT" mark="·"
+  case "$kind" in
+    done)
+      color="$UI_C_DONE"
+      mark="✓"
+      ;;
+    skip | stopped)
+      color="$UI_C_SKIP"
+      mark="!"
+      ;;
+    error)
+      color="$UI_C_ERROR"
+      mark="✗"
+      ;;
+  esac
+  printf '%s%s %s%s\n' "$color" "$mark" "$text" "$UI_C_RESET" >&2
+}
+
+task_find() {
+  local needle="$1" index
+  for ((index = 0; index < ${#TASK_IDS[@]}; index += 1)); do
+    if [[ "${TASK_IDS[index]}" == "$needle" ]]; then
+      TASK_INDEX=$index
+      return 0
+    fi
+  done
+  TASK_INDEX=-1
+  return 1
+}
+
+task_define() {
+  local id="$1" label="$2" detail="${3:-}"
+  if task_find "$id"; then
+    TASK_LABELS[TASK_INDEX]="$label"
+    [[ -z "$detail" ]] || TASK_DETAILS[TASK_INDEX]="$detail"
+    return 0
   fi
+  TASK_IDS+=("$id")
+  TASK_LABELS+=("$label")
+  TASK_DETAILS+=("$detail")
+  TASK_STATES+=("pending")
+}
 
-  IFS= read -r -s -n 1 tui_key || status=$?
-  stty "$saved" <&2 2>/dev/null || true
-  ((status == 0)) || return "$status"
+task_set() {
+  local id="$1" state="$2" detail="${3:-}" index
+  task_find "$id" || {
+    task_define "$id" "$id" "$detail"
+    task_find "$id" || return 1
+  }
+  index=$TASK_INDEX
+  TASK_STATES[index]="$state"
+  [[ -z "$detail" ]] || TASK_DETAILS[index]="$detail"
+  case "$state" in
+    running)
+      UI_RUNNING_TASK="$id"
+      UI_CURRENT_STEP="${TASK_LABELS[index]} · ${TASK_DETAILS[index]}"
+      ;;
+    done)
+      [[ "$UI_RUNNING_TASK" == "$id" ]] && UI_RUNNING_TASK=""
+      UI_CURRENT_STEP="${TASK_LABELS[index]} · 完成"
+      ;;
+    stopped | skipped | failed)
+      [[ "$UI_RUNNING_TASK" == "$id" ]] && UI_RUNNING_TASK=""
+      UI_CURRENT_STEP="${TASK_LABELS[index]} · ${TASK_DETAILS[index]}"
+      ;;
+  esac
+  ui_touch
+}
 
-  if [[ "$tui_key" == $'\033' ]]; then
-    while ((attempt < 8)); do
-      IFS= read -r -s -n 1 -t 0.01 extra || break
-      tui_key+="$extra"
-      attempt=$((attempt + 1))
+task_start() {
+  task_set "$1" running "${2:-}"
+}
+
+task_progress() {
+  local id="$1" detail="$2"
+  task_find "$id" || return 1
+  TASK_DETAILS[TASK_INDEX]="$detail"
+  [[ "$id" == "$UI_RUNNING_TASK" ]] && UI_CURRENT_STEP="${TASK_LABELS[TASK_INDEX]} · $detail"
+  ui_touch
+}
+
+task_done() {
+  task_set "$1" 'done' "${2:-}"
+}
+
+task_stop() {
+  task_set "$1" stopped "${2:-操作已停止}"
+}
+
+task_skip() {
+  task_set "$1" skipped "${2:-用户跳过}"
+}
+
+task_fail() {
+  task_set "$1" failed "${2:-执行失败}"
+}
+
+task_reset() {
+  TASK_IDS=()
+  TASK_LABELS=()
+  TASK_DETAILS=()
+  TASK_STATES=()
+  TASK_INDEX=-1
+  UI_RUNNING_TASK=""
+  UI_CURRENT_STEP="准备发布"
+  git_view_reset
+}
+
+task_prepare_release_tasks() {
+  task_reset
+  task_define tag "Tag" "等待检查"
+  task_define changelog "Changelog" "等待检查"
+  task_define commit "Commit" "等待检查"
+  task_define push "Push" "等待检查"
+  task_define release "Release" "等待检查"
+}
+
+git_view_reset() {
+  GIT_KEYS=(repo branch upstream worktree)
+  GIT_VALUES=("" "" "" "")
+}
+
+git_view_set() {
+  local key="$1" value="$2" index
+  for ((index = 0; index < ${#GIT_KEYS[@]}; index += 1)); do
+    if [[ "${GIT_KEYS[index]}" == "$key" ]]; then
+      GIT_VALUES[index]="$value"
+      return 0
+    fi
+  done
+  GIT_KEYS+=("$key")
+  GIT_VALUES+=("$value")
+}
+
+ui_section_line() {
+  local title=" $1 " width="$2" title_width fill
+  title_width=$(ui_text_width "$title")
+  fill=$((width - title_width))
+  ((fill >= 0)) || fill=0
+  printf '%s%s%s%s' "$UI_C_DIM" "$title" "$(ui_repeat '─' "$fill")" "$UI_C_RESET"
+}
+
+ui_task_line() {
+  local number="$1" index="$2" width="$3"
+  local state="${TASK_STATES[index]}" label="${TASK_LABELS[index]}" detail="${TASK_DETAILS[index]}"
+  local mark="·" color="$UI_C_DIM" state_text="WAIT" state_color="$UI_C_DIM"
+  local label_width label_cell detail_width detail_cell prefix
+  case "$state" in
+    running)
+      mark="${UI_SPINNER[$((UI_SPIN_INDEX % ${#UI_SPINNER[@]}))]}"
+      color="$UI_C_CURRENT"
+      state_text="RUN"
+      state_color="$UI_C_CURRENT"
+      ;;
+    done)
+      mark="✓"
+      color="$UI_C_DONE"
+      state_text="DONE"
+      state_color="$UI_C_DONE"
+      ;;
+    skipped)
+      mark="-"
+      color="$UI_C_SKIP"
+      state_text="SKIP"
+      state_color="$UI_C_SKIP"
+      ;;
+    stopped)
+      mark="!"
+      color="$UI_C_SKIP"
+      state_text="STOP"
+      state_color="$UI_C_SKIP"
+      ;;
+    failed)
+      mark="✗"
+      color="$UI_C_ERROR"
+      state_text="FAIL"
+      state_color="$UI_C_ERROR"
+      ;;
+  esac
+  if ((width >= 54)); then
+    label_width=12
+  elif ((width >= 38)); then
+    label_width=8
+  else
+    label_width=0
+  fi
+  printf -v prefix '%02d  ' "$number"
+  if ((label_width > 0)); then
+    detail_width=$((width - 12 - label_width))
+    label_cell=$(ui_text_fit "$label" "$label_width")
+  else
+    detail_width=$((width - 11))
+  fi
+  ((detail_width >= 1)) || detail_width=1
+  detail_cell=$(ui_text_fit "$detail" "$detail_width")
+  printf '%s%s%s' "$UI_C_DIM" "$prefix" "$UI_C_RESET"
+  printf '%s%s%s ' "$color" "$mark" "$UI_C_RESET"
+  if ((label_width > 0)); then
+    printf '%s ' "$label_cell"
+  fi
+  printf '%s%s%s ' "$UI_C_DIM" "$detail_cell" "$UI_C_RESET"
+  printf '%s%s%s' "$state_color" "$state_text" "$UI_C_RESET"
+}
+
+ui_git_line() {
+  local key="$1" value="$2" width="$3" label_width=8 value_width label_cell value_cell
+  value_width=$((width - 9))
+  ((value_width >= 1)) || value_width=1
+  label_cell=$(ui_text_fit "$key" "$label_width")
+  value_cell=$(ui_text_fit "$value" "$value_width")
+  printf '%s%s%s %s' "$UI_C_DIM" "$label_cell" "$UI_C_RESET" "$value_cell"
+}
+
+ui_load_log_tail() {
+  local height="$1" width="$2" start index line
+  local -a lines=()
+  [[ -n "$UI_LOG_FILE" && -r "$UI_LOG_FILE" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    lines+=("$(ui_text_clean "$line")")
+  done < <(tail -n "$((height * 3 + 4))" "$UI_LOG_FILE" 2>/dev/null | tr '\r' '\n')
+  start=$((${#lines[@]} - height))
+  ((start >= 0)) || start=0
+  for ((index = start; index < ${#lines[@]}; index += 1)); do
+    UI_RENDER_LINES+=("$(ui_text_fit "  ${lines[index]}" "$width")")
+  done
+}
+
+ui_render() {
+  ((UI_TUI_ACTIVE)) || return 0
+
+  local width height margin indent index line count bottom_lines log_height filler
+  local show_git=1 show_log=1 keys action
+
+  ui_term_size
+  height=$UI_TERM_ROWS
+  width=$((UI_TERM_COLS - 4))
+  ((width > 110)) && width=110
+  ((width >= 20)) || width=20
+  margin=$(((UI_TERM_COLS - width) / 2))
+  ((margin >= 0)) || margin=0
+  printf -v indent '%*s' "$margin" ''
+
+  ((height < 14)) && show_git=0
+  ((height < 20)) && show_log=0
+
+  UI_RENDER_LINES=()
+  line=$(ui_text_fit "CURRENT  $UI_CURRENT_STEP" "$width")
+  UI_RENDER_LINES+=("$UI_C_CURRENT$line$UI_C_RESET")
+  UI_RENDER_LINES+=("$(ui_section_line TASKS "$width")")
+
+  for ((index = 0; index < ${#TASK_IDS[@]}; index += 1)); do
+    UI_RENDER_LINES+=("$(ui_task_line "$((index + 1))" "$index" "$width")")
+  done
+
+  if ((show_git)); then
+    UI_RENDER_LINES+=("$(ui_section_line GIT "$width")")
+    for ((index = 0; index < ${#GIT_KEYS[@]}; index += 1)); do
+      UI_RENDER_LINES+=("$(ui_git_line "${GIT_KEYS[index]}" "${GIT_VALUES[index]}" "$width")")
     done
   fi
 
-  return 0
-}
+  case "$UI_PROMPT_KIND" in
+    ACTION | INPUT) bottom_lines=3 ;;
+    *) bottom_lines=2 ;;
+  esac
+  ((height < 20 && UI_PROMPT_KIND != "NEXT")) && bottom_lines=2
 
-tui_render() {
-  ((tui_enabled)) || return 0
-
-  local output="" margin="" content="" plain="" text="" color="" kind="" row=""
-  local frame_width inner_width cell_width left_margin log_height log_count log_start index
-  local top_title log_title fill spinner footer
-  local version_label display_tag task_tag_detail task_log_detail
-  local task_commit_detail task_push_detail task_release_detail
-  local tag_mark tag_color changelog_mark changelog_color
-  local commit_mark commit_color push_mark push_color release_mark release_color
-  local tag_state_color changelog_state_color commit_state_color
-  local push_state_color release_state_color
-  local -a log_lines=()
-
-  tui_term_size
-  frame_width=$((tui_cols - 2))
-  ((frame_width > 104)) && frame_width=104
-  ((frame_width >= 20)) || frame_width=20
-  inner_width=$((frame_width - 2))
-  cell_width=$((inner_width - 1))
-  ((cell_width >= 1)) || cell_width=1
-  left_margin=$(((tui_cols - frame_width) / 2))
-  ((left_margin >= 0)) || left_margin=0
-  printf -v margin '%*s' "$left_margin" ''
-
-  spinner="${SPINNER_FRAMES[$((tui_spin_index % ${#SPINNER_FRAMES[@]}))]}"
-  top_title="─ $tui_release_label "
-  fill=$((inner_width - $(tui_text_width "$top_title")))
-  ((fill >= 0)) || fill=0
-  output+="$margin$C_DIM╭─ $C_RESET$C_BOLD$tui_release_label$C_RESET$C_DIM $(tui_repeat '─' "$fill")╮$C_RESET"$'\n'
-
-  plain="  $tui_repo_line"
-  content=$(tui_fit "$plain" "$cell_width")
-  output+="$margin$C_DIM│$C_RESET$C_DIM$content $C_RESET$C_DIM│$C_RESET"$'\n'
-
-  if [[ -n "${version:-}" ]]; then
-    version_label="v$version"
-  else
-    version_label='待选择'
-  fi
-  plain="  Version $version_label"
-  content=$(tui_fit "$plain" "$cell_width")
-  output+="$margin$C_DIM│$C_RESET$C_BOLD$content $C_RESET$C_DIM│$C_RESET"$'\n'
-
-  content=$(tui_fit '' "$cell_width")
-  output+="$margin$C_DIM│$C_RESET$content $C_DIM│$C_RESET"$'\n'
-
-  display_tag="${target_tag:-}"
-
-  if [[ -n "$version_label" && "$version_label" != "待选择" ]]; then
-    [[ -n "$display_tag" ]] || display_tag="v${version:-?}"
-    task_tag_detail="$display_tag @ $commit"
-    task_log_detail="$(notes_path "$version")"
-    task_commit_detail="chore(version): 🎉 bump to $display_tag"
-    task_release_detail="GitHub Release $display_tag"
-  else
-    task_tag_detail='annotated tag @ 当前 HEAD'
-    task_log_detail='CHANGELOG/CHANGELOG-<version>.md'
-    task_commit_detail='chore(version): 🎉 bump to <tag>'
-    task_release_detail='GitHub Release <tag>'
+  if ((show_log)); then
+    UI_RENDER_LINES+=("$(ui_section_line LOG "$width")")
+    log_height=$((height - ${#UI_RENDER_LINES[@]} - bottom_lines))
+    ((log_height > 10)) && log_height=10
+    ((log_height >= 0)) || log_height=0
+    if ((log_height > 0)); then
+      ui_load_log_tail "$log_height" "$width"
+    fi
   fi
 
-  if [[ -n "$branch" ]]; then
-    task_push_detail="$branch → origin/$branch"
+  filler=$((height - ${#UI_RENDER_LINES[@]} - bottom_lines))
+  while ((filler > 0)); do
+    UI_RENDER_LINES+=("")
+    filler=$((filler - 1))
+  done
+
+  UI_RENDER_LINES+=("$(ui_section_line NEXT "$width")")
+  if ((width >= 58)); then
+    keys="Enter 执行 · s 跳过 · a 全部 · q 退出"
+  elif ((width >= 40)); then
+    keys="Enter 执行 · s 跳过 · q 退出"
   else
-    task_push_detail='detached HEAD'
+    keys="Enter 执行 · s 跳过"
   fi
 
-  tag_mark="$tui_tag_mark"
-  tag_color="$tui_tag_color"
-  tag_state_color="$tui_tag_color"
-  changelog_mark="$tui_log_mark"
-  changelog_color="$tui_log_color"
-  changelog_state_color="$tui_log_color"
-  commit_mark="$tui_commit_mark"
-  commit_color="$tui_commit_color"
-  commit_state_color="$tui_commit_color"
-  push_mark="$tui_branch_mark"
-  push_color="$tui_branch_color"
-  push_state_color="$tui_branch_color"
-  release_mark="$tui_release_mark"
-  release_color="$tui_release_color"
-  release_state_color="$tui_release_color"
-
-  case "$tui_active_task" in
-    tag)
-      tag_mark="$spinner"
-      tag_color="$C_PROMPT"
+  case "$UI_PROMPT_KIND" in
+    ACTION)
+      action=$(ui_text_fit "ACTION  $UI_PROMPT_TEXT" "$width")
+      UI_RENDER_LINES+=("$UI_C_CURRENT$action$UI_C_RESET")
+      if ((bottom_lines == 3)); then
+        UI_RENDER_LINES+=("$UI_C_DIM$(ui_text_fit "KEYS    $keys" "$width")$UI_C_RESET")
+      fi
       ;;
-    changelog)
-      changelog_mark="$spinner"
-      changelog_color="$C_PROMPT"
+    INPUT)
+      action=$(ui_text_fit "INPUT   $UI_PROMPT_TEXT" "$width")
+      UI_RENDER_LINES+=("$UI_C_CURRENT$action$UI_C_RESET")
+      if ((bottom_lines == 3)); then
+        UI_RENDER_LINES+=("$UI_C_DIM$(ui_text_fit "KEYS    Enter 确认 · Backspace 删除" "$width")$UI_C_RESET")
+      fi
       ;;
-    commit)
-      commit_mark="$spinner"
-      commit_color="$C_PROMPT"
+    DONE)
+      UI_RENDER_LINES+=("$UI_C_DONE$(ui_text_fit "DONE    $UI_PROMPT_TEXT" "$width")$UI_C_RESET")
       ;;
-    push)
-      push_mark="$spinner"
-      push_color="$C_PROMPT"
-      ;;
-    release)
-      release_mark="$spinner"
-      release_color="$C_PROMPT"
+    *)
+      if ((UI_AUTO)); then
+        UI_RENDER_LINES+=("$UI_C_DIM$(ui_text_fit "NEXT    自动执行中 · Ctrl-C 中断" "$width")$UI_C_RESET")
+      else
+        UI_RENDER_LINES+=("$UI_C_DIM$(ui_text_fit "NEXT    $keys" "$width")$UI_C_RESET")
+      fi
       ;;
   esac
 
-  row=$(tui_task_row "$inner_width" 1 "$tag_mark" "$tag_color" \
-    'Tag' "$task_tag_detail" "$tui_tag_text" "$tag_state_color")
-  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
+  printf '\033[H' >&2
+  for line in ${UI_RENDER_LINES[@]+"${UI_RENDER_LINES[@]}"}; do
+    printf '%s%s\033[K\n' "$indent" "$line" >&2
+  done
+  printf '\033[J\033[?25l' >&2
+}
 
-  row=$(tui_task_row "$inner_width" 2 "$changelog_mark" "$changelog_color" \
-    'Changelog' "$task_log_detail" "$tui_log_text" "$changelog_state_color")
-  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
-
-  row=$(tui_task_row "$inner_width" 3 "$commit_mark" "$commit_color" \
-    'Commit' "$task_commit_detail" "$tui_commit_text" "$commit_state_color")
-  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
-
-  row=$(tui_task_row "$inner_width" 4 "$push_mark" "$push_color" \
-    'Push' "$task_push_detail" "$tui_branch_text" "$push_state_color")
-  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
-
-  row=$(tui_task_row "$inner_width" 5 "$release_mark" "$release_color" \
-    'Release' "$task_release_detail" "$tui_release_text" "$release_state_color")
-  output+="$margin$C_DIM│$C_RESET$row$C_DIM│$C_RESET"$'\n'
-
-  output+="$margin$C_DIM╰$(tui_repeat '─' "$inner_width")╯$C_RESET"$'\n\n'
-
-  if [[ -n "$tui_prompt" ]]; then
-    plain="▶ 当前步骤：$tui_prompt"
-    content=$(tui_clip "$plain" "$frame_width")
-    output+="$margin$C_PROMPT$content$C_RESET"$'\n'
-  else
-    plain="▶ 当前步骤：$tui_current_step"
-    content=$(tui_clip "$plain" "$frame_width")
-    output+="$margin$C_PROMPT$content$C_RESET"$'\n'
+ui_read_key() {
+  local saved extra status=0
+  UI_KEY=""
+  saved=$(stty -g <&2 2>/dev/null || true)
+  stty -echo -icanon min 1 time 0 <&2 2>/dev/null || return 2
+  IFS= read -r -s -n 1 UI_KEY || status=$?
+  if [[ "$UI_KEY" == $'\033' ]]; then
+    while IFS= read -r -s -n 1 -t 0.01 extra; do
+      UI_KEY+="$extra"
+    done
   fi
+  [[ -z "$saved" ]] || stty "$saved" <&2 2>/dev/null || true
+  return "$status"
+}
 
-  log_title="─ 执行日志 "
-  fill=$((inner_width - $(tui_text_width "$log_title")))
-  ((fill >= 0)) || fill=0
-  output+="$margin$C_DIM┌$log_title$(tui_repeat '─' "$fill")┐$C_RESET"$'\n'
-
-  if [[ -r "$tui_log_file" ]]; then
-    while IFS= read -r text || [[ -n "$text" ]]; do
-      log_lines+=("$text")
-    done <"$tui_log_file"
+ui_read_line() {
+  local label="$1" default="${2:-}" input="" key=""
+  UI_INPUT=""
+  if ((! UI_TUI_ACTIVE)); then
+    printf '%s%s [%s]: %s' "$UI_C_CURRENT" "$label" "$default" "$UI_C_RESET" >&2
+    IFS= read -r input || return 1
+    UI_INPUT="${input:-$default}"
+    return 0
   fi
+  while :; do
+    UI_PROMPT_KIND="INPUT"
+    UI_PROMPT_TEXT="$label [${default}] $input"
+    ui_render
+    printf '\033[?25h' >&2
+    ui_read_key || key=$'\r'
+    key="$UI_KEY"
+    case "$key" in
+      "" | $'\r' | $'\n') break ;;
+      $'\177' | $'\b') input="${input%?}" ;;
+      $'\033'*) ;;
+      *) input+="$key" ;;
+    esac
+  done
+  UI_PROMPT_KIND="NEXT"
+  UI_PROMPT_TEXT=""
+  UI_INPUT="${input:-$default}"
+  ui_touch
+  return 0
+}
 
-  log_height=$((tui_lines - 15))
-  ((log_height > 10)) && log_height=10
-  ((log_height >= 2)) || log_height=2
-  log_count=${#log_lines[@]}
-  log_start=$((log_count - log_height))
-  ((log_start >= 0)) || log_start=0
+ui_confirm() {
+  local action="$1" key="" answer=""
+  ((UI_AUTO)) && return 0
 
-  if ((log_start > 0)); then
-    plain="  … 以上省略 $log_start 行"
-    content=$(tui_fit "$plain" "$cell_width")
-    output+="$margin$C_DIM│$C_RESET$C_DIM$content $C_RESET$C_DIM│$C_RESET"$'\n'
-    log_start=$((log_start + 1))
-    log_height=$((log_height - 1))
-  fi
-
-  for ((index = log_start; index < log_count && index < log_start + log_height; index += 1)); do
-    text="${log_lines[$index]}"
-    color="$C_DIM"
-
-    if [[ "$text" == $'\001'* ]]; then
-      kind="${text:1:1}"
-      text="${text:2}"
-      case "$kind" in
-        i) color="$C_BOLD" ;;
-        h) color="$C_PROMPT" ;;
-        s) color="$C_SUCCESS" ;;
-        w) color="$C_WARN" ;;
-        e) color="$C_ERROR" ;;
-        c)
-          color="$C_PROMPT"
-          text="\$ $text"
+  if ((UI_TUI_ACTIVE)); then
+    while :; do
+      UI_PROMPT_KIND="ACTION"
+      UI_PROMPT_TEXT="$action"
+      ui_render
+      ui_read_key || return 3
+      key="$UI_KEY"
+      case "$key" in
+        "" | $'\r' | $'\n')
+          UI_PROMPT_KIND="NEXT"
+          UI_PROMPT_TEXT=""
+          return 0
           ;;
+        s | S)
+          UI_PROMPT_KIND="NEXT"
+          UI_PROMPT_TEXT=""
+          return 1
+          ;;
+        a | A)
+          UI_AUTO=1
+          UI_PROMPT_KIND="NEXT"
+          UI_PROMPT_TEXT=""
+          return 0
+          ;;
+        q | Q) return 3 ;;
       esac
-    fi
-
-    text=$(tui_sanitize_text "$text")
-    plain="  $text"
-    content=$(tui_fit "$plain" "$cell_width")
-    output+="$margin$C_DIM│$C_RESET$color$content $C_RESET$C_DIM│$C_RESET"$'\n'
-  done
-
-  while ((log_height > 0)); do
-    content=$(tui_fit '' "$cell_width")
-    output+="$margin$C_DIM│$C_RESET$content $C_DIM│$C_RESET"$'\n'
-    log_height=$((log_height - 1))
-  done
-
-  output+="$margin$C_DIM└$(tui_repeat '─' "$inner_width")┘$C_RESET"$'\n'
-
-  if ((tui_done)); then
-    footer='[Enter] 返回'
-  elif [[ -n "$tui_prompt" ]]; then
-    if [[ "$tui_prompt_default" == "Y" ]]; then
-      footer='[y/Enter] 执行   [a] 全部执行   [n] 暂停   [q] 退出'
-    else
-      footer='[y] 执行   [Enter] 跳过   [a] 全部执行   [n] 暂停   [q] 退出'
-    fi
-  elif [[ "$tui_auto_running" == "1" ]]; then
-    footer='全部执行中，请稍候…   [Ctrl-C] 中断'
-  else
-    footer='[Ctrl-C] 中断'
+    done
   fi
-  content=$(tui_clip "$footer" "$frame_width")
-  output+="$margin$C_DIM$content$C_RESET"
-
-  printf '\033[H\033[2J%s' "$output" >&2
-}
-
-tui_init() {
-  tui_enabled=1
-  tui_log_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-tui.XXXXXX")
-  tmp_files+=("$tui_log_file")
-  tui_repo_line="$(repository_label) · ${branch:-detached HEAD} · HEAD $commit"
-
-  tui_saved_stty=$(stty -g <&2 2>/dev/null || true)
-  tui_tty_initialized=1
-  printf '\033[?1049h\033[?25l\033[H\033[2J' >&2
-  tui_render
-}
-
-tui_cleanup() {
-  ((tui_tty_initialized)) || return 0
-
-  tui_enabled=0
-  if [[ -n "$tui_saved_stty" ]]; then
-    stty "$tui_saved_stty" <&2 2>/dev/null || true
-  fi
-  printf '\033[?25h\033[?1049l' >&2
-  tui_tty_initialized=0
-}
-
-tui_confirm() {
-  local prompt="$1" default="${2:-N}" answer
-
-  tui_prompt="$prompt"
-  tui_prompt_default="$default"
-  tui_render
 
   while :; do
-    if ! tui_read_key; then
-      tui_prompt=""
-      tui_render
-      return 1
-    fi
-
-    answer="$tui_key"
+    printf '%s%s%s\n%s[Enter=执行 s=跳过 a=全部 q=退出]%s ' \
+      "$UI_C_CURRENT" "$action" "$UI_C_RESET" "$UI_C_DIM" "$UI_C_RESET" >&2
+    IFS= read -r answer || return 3
     case "$answer" in
-      "" | $'\r' | $'\n')
-        tui_prompt=""
-        if [[ "$default" == "Y" ]]; then
-          tui_render
-          return 0
-        fi
-        tui_render
-        return 1
-        ;;
-      y | Y)
-        tui_prompt=""
-        tui_render
-        return 0
-        ;;
+      "") return 0 ;;
+      s | S) return 1 ;;
       a | A)
-        apply_all=1
-        tui_auto_running=1
-        tui_prompt=""
-        tui_current_step='全部执行中，正在准备下一步...'
-        tui_log i '已启用全部执行；将连续完成剩余步骤。'
-        tui_render
+        UI_AUTO=1
         return 0
         ;;
-      n | N | q | Q)
-        tui_prompt=""
-        if [[ "$answer" == "q" || "$answer" == "Q" ]]; then
-          tui_exit_message='已退出发布流程。'
-          tui_exit_kind="w"
-          exit 130
-        fi
-        tui_render
-        return 1
-        ;;
+      q | Q) return 3 ;;
     esac
   done
 }
 
-tui_read_line() {
-  local prompt="$1" default="$2" status=0
+ui_start() {
+  if [[ "$UI_MODE" == "tui" ]]; then
+    ui_log_open
+    ui_enter
+    ui_touch
+  fi
+}
 
-  tui_prompt="$prompt"
-  tui_prompt_default="Y"
-  tui_render
-  printf '\033[?25h' >&2
+ui_run() {
+  local task_id="$1" label="$2" start rc=0
+  shift 2
+  [[ "${1:-}" == "--" ]] && shift
 
-  if ((BASH_VERSINFO[0] >= 4)); then
-    IFS= read -r -e -i "$default" \
-      -p "${C_PROMPT}${prompt} [${default}]: ${C_RESET}" tui_input || status=$?
+  start=$SECONDS
+  task_start "$task_id" "$label"
+  if ((UI_TUI_ACTIVE)); then
+    UI_CURRENT_STEP="$label"
+    ui_touch
+    "$@" </dev/null >>"$UI_LOG_FILE" 2>&1 &
+    UI_CHILD_PID=$!
+    while kill -0 "$UI_CHILD_PID" 2>/dev/null; do
+      UI_SPIN_INDEX=$((UI_SPIN_INDEX + 1))
+      UI_CURRENT_STEP="$label · $((SECONDS - start))s"
+      ui_touch
+      sleep 0.1
+    done
+    if wait "$UI_CHILD_PID"; then
+      rc=0
+    else
+      rc=$?
+    fi
+    UI_CHILD_PID=""
+    UI_SPIN_INDEX=0
+    if ((rc == 0)); then
+      task_done "$task_id" "$label"
+    else
+      task_fail "$task_id" "$label 失败（exit $rc）"
+    fi
+    return "$rc"
+  fi
+
+  printf '\n%s[%s]%s %s\n' "$UI_C_CURRENT" "$task_id" "$UI_C_RESET" "$label" >&2
+  if "$@" </dev/null 1>&2; then
+    task_done "$task_id" "$label"
   else
-    printf '%s%s [%s]: %s' "$C_PROMPT" "$prompt" "$default" "$C_RESET" >&2
-    IFS= read -r tui_input || status=$?
+    rc=$?
+    task_fail "$task_id" "$label 失败（exit $rc）"
   fi
-
-  printf '\033[?25l' >&2
-  tui_prompt=""
-  return "$status"
+  return "$rc"
 }
 
-tui_finish() {
-  ((tui_enabled)) || return 0
-
-  tui_done=1
-  tui_auto_running=0
-  tui_prompt=""
-  tui_current_step="发布流程结束"
-  tui_render
-  tui_read_key || true
-  tui_done=0
-}
-
-info() {
-  if ((tui_enabled)); then
-    tui_log i "$*"
-    tui_render
-    return
+ui_finish() {
+  local message="$1" kind="${2:-done}"
+  if ((UI_TUI_ACTIVE)); then
+    UI_PROMPT_KIND="DONE"
+    UI_PROMPT_TEXT="$message · Enter 返回"
+    UI_CURRENT_STEP="$message"
+    ui_touch
+    if ((! UI_AUTO)); then
+      while :; do
+        ui_read_key || break
+        [[ -z "$UI_KEY" || "$UI_KEY" == $'\r' || "$UI_KEY" == $'\n' ]] && break
+      done
+    fi
+    UI_PROMPT_KIND="NEXT"
+    UI_PROMPT_TEXT=""
+    ui_leave
   fi
-  printf '%s%s%s\n' "$C_INFO" "$*" "$C_RESET" >&2
+  ui_show_result "$kind" "$message"
 }
 
-success() {
-  if ((tui_enabled)); then
-    tui_last_success="$*"
-    tui_log s "✓ $*"
-    tui_render
-    return
+ui_fail() {
+  if ((UI_TUI_ACTIVE)); then
+    UI_PROMPT_KIND="DONE"
+    UI_PROMPT_TEXT="$1 · Enter 返回"
+    UI_CURRENT_STEP="$1"
+    ui_touch
+    ui_read_key || true
+    UI_PROMPT_KIND="NEXT"
+    UI_PROMPT_TEXT=""
+    ui_leave
   fi
-  printf '%s%s%s\n' "$C_SUCCESS" "$*" "$C_RESET" >&2
+  ui_show_result error "$1"
 }
 
-warn() {
-  if ((tui_enabled)); then
-    tui_last_warning="$*"
-    tui_log w "! $*"
-    tui_render
-    return
-  fi
-  printf '%s%s%s\n' "$C_WARN" "$*" "$C_RESET" >&2
+flow_require_command() {
+  local name missing=()
+  for name in "$@"; do
+    command -v "$name" >/dev/null 2>&1 || missing+=("$name")
+  done
+  ((${#missing[@]} == 0)) || flow_die "缺少命令: ${missing[*]}"
 }
 
-error() {
-  if ((tui_enabled)); then
-    tui_last_error="$*"
-    tui_log e "✗ $*"
-    tui_render
-    return
-  fi
-  printf '%s%s%s\n' "$C_ERROR" "$*" "$C_RESET" >&2
-}
-
-die() {
-  error "错误: $*"
+flow_die() {
+  ui_fail "$1"
   exit 1
 }
 
-require_command() {
-  local missing=() cmd
-
-  for cmd in "$@"; do
-    command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
-  done
-
-  if ((${#missing[@]})); then
-    error "缺少命令: ${missing[*]}"
-    return 1
-  fi
+flow_notes_rel() {
+  printf 'CHANGELOG/CHANGELOG-%s.md' "$1"
 }
 
-github_token() {
-  local token
-
-  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    printf '%s\n' "$GITHUB_TOKEN"
-    return 0
-  fi
-
-  require_command gh || die '缺少 gh，无法获取 GITHUB_TOKEN。'
-
-  if ! token=$(gh auth token 2>/dev/null) || [[ -z "$token" ]]; then
-    die '无法通过 gh 获取 GITHUB_TOKEN，请先执行 gh auth login，或直接设置 GITHUB_TOKEN。'
-  fi
-
-  printf '%s\n' "$token"
+flow_stats_rel() {
+  printf 'CHANGELOG/assets/stats/CHANGELOG-%s.svg' "$1"
 }
 
-confirm() {
-  local prompt="$1" default="${2:-N}" answer="" label
+flow_has_origin() {
+  git remote get-url origin >/dev/null 2>&1
+}
 
-  if ((apply_all)); then
-    info "自动执行: $prompt"
-    return 0
-  fi
-
-  if ((tui_enabled)); then
-    tui_confirm "$prompt" "$default"
+flow_repo_name() {
+  local url
+  url=$(git remote get-url origin 2>/dev/null || true)
+  if [[ -z "$url" ]]; then
+    basename "$ROOT"
     return
   fi
-
-  if [[ "$default" == "Y" ]]; then
-    label='[Y/n/a]'
-  else
-    label='[y/N/a]'
-  fi
-
-  printf '%s%s %s%s ' "$C_PROMPT" "$prompt" "$label" "$C_RESET" >&2
-
-  if ! IFS= read -r answer; then
-    printf '\n' >&2
-    return 1
-  fi
-
-  case "$answer" in
-    y | Y) return 0 ;;
-    a | A)
-      apply_all=1
-      success '已启用全部执行；后续步骤将自动确认。'
-      return 0
+  url="${url%.git}"
+  url="${url%/}"
+  case "$url" in
+    *://*)
+      url="${url#*://}"
+      url="${url#*/}"
       ;;
-    "") [[ "$default" == "Y" ]] && return 0 || return 1 ;;
-    *) return 1 ;;
+    *:*) url="${url#*:}" ;;
+    *) url=$(basename "$url") ;;
   esac
+  printf '%s\n' "${url:-local}"
 }
 
-SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
-
-usage() {
-  cat <<'EOF'
-用法:
-  ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [tag 版本]
-  ./.report-foundry/changelog/release.sh --help
-
-界面:
-  默认在交互式终端使用全屏 TUI；stderr 不是终端时自动回退到行内输出
-  --tui      强制使用全屏 TUI（需要交互式终端）
-  --no-tui   使用原有的行内输出
-  --interactive
-             即使 stdin 不是终端，也尝试从 /dev/tty 接管输入
-             适用于 Lefthook、IDE 或包装器启动但仍存在控制终端的场景
-  -y, --yes  跳过逐步确认，连续执行全部步骤
-
-交互模式:
-  Enter  使用默认选项
-  y      执行当前步骤
-  n      暂停，未完成项会在下次运行时继续检测
-  a      连续执行当前及后续全部步骤，直到全部成功
-  q      退出本次流程
-  Ctrl-C 暂停，下次运行可继续补全
-
-环境变量:
-  NO_COLOR        设置后禁用颜色
-  NO_TUI          设置后默认使用行内输出
-  GITHUB_TOKEN    优先使用该 Token；未设置时从 gh auth token 读取
-EOF
-}
-
-run_with_spinner() {
-  local output_file="$1" message="$2" pid status=0 index=0
-  shift 2
-
-  if ((tui_enabled)); then
-    tui_log c "$message"
-    tui_current_step="$message"
-    tui_render
-
-    env NO_COLOR=1 CLICOLOR=0 PAGER=cat GH_PAGER=cat GIT_PAGER=cat \
-      GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
-      "$@" >"$output_file" 2>>"$tui_log_file" &
-    pid=$!
-
-    while kill -0 "$pid" 2>/dev/null; do
-      tui_spin_index=$((tui_spin_index + 1))
-      tui_render
-      sleep 0.1
-    done
-
-    wait "$pid" || status=$?
-    tui_spin_index=0
-    tui_render
-    return "$status"
-  fi
-
-  if [[ ! -t 2 ]]; then
-    "$@" >"$output_file" 2>/dev/null
-    return
-  fi
-
-  "$@" >"$output_file" 2>/dev/null &
-  pid=$!
-
-  while kill -0 "$pid" 2>/dev/null; do
-    printf '\r%s%s %s%s' \
-      "$C_INFO" "${SPINNER_FRAMES[$((index % ${#SPINNER_FRAMES[@]}))]}" \
-      "$message" "$C_RESET" >&2
-    sleep 0.1
-    ((index += 1))
-  done
-
-  wait "$pid" || status=$?
-  printf '\r\033[K' >&2
-  return "$status"
-}
-
-run_logged() {
-  local message="$1" pid status=0
-  shift
-
-  if ((! tui_enabled)); then
-    "$@"
-    return
-  fi
-
-  tui_log c "$message"
-  tui_current_step="$message"
-  tui_render
-
-  env NO_COLOR=1 CLICOLOR=0 PAGER=cat GH_PAGER=cat GIT_PAGER=cat \
-    GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
-    "$@" >>"$tui_log_file" 2>&1 &
-  pid=$!
-
-  while kill -0 "$pid" 2>/dev/null; do
-    tui_spin_index=$((tui_spin_index + 1))
-    tui_render
-    sleep 0.1
-  done
-
-  wait "$pid" || status=$?
-  tui_spin_index=0
-  tui_render
-  return "$status"
-}
-
-# ---------------------------------------------------------------------------
-# 初始化
-# ---------------------------------------------------------------------------
-
-apply_all=0
-version_arg=""
-have_version_arg=0
-
-while (($# > 0)); do
-  case "$1" in
-    -h | --help)
-      usage
-      exit 0
-      ;;
-    --tui)
-      tui_requested=1
-      ;;
-    --no-tui)
-      tui_requested=-1
-      ;;
-    -i | --interactive)
-      interactive_requested=1
-      ;;
-    -y | --yes)
-      apply_all=1
-      ;;
-    --)
-      shift
-      while (($# > 0)); do
-        if ((have_version_arg)); then
-          die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [版本]；使用 --help 查看交互说明'
-        fi
-        version_arg="$1"
-        have_version_arg=1
-        shift
-      done
-      break
-      ;;
-    -*)
-      die "未知选项: $1；使用 --help 查看交互说明"
-      ;;
-    *)
-      if ((have_version_arg)); then
-        die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [版本]；使用 --help 查看交互说明'
-      fi
-      version_arg="$1"
-      have_version_arg=1
-      ;;
-  esac
-  shift
-done
-
-require_command git
-
-ROOT_DIR=$(git rev-parse --show-toplevel 2>/dev/null) \
-  || die '当前目录不是 Git 仓库。'
-
-cd "$ROOT_DIR"
-
-git rev-parse --verify --quiet HEAD >/dev/null \
-  || die '仓库还没有任何提交，无法创建 Tag。'
-
-if ((interactive_requested)) && [[ ! -t 0 ]]; then
-  if ! exec 0</dev/tty; then
-    die '--interactive 需要可用的控制终端（/dev/tty）；CI 或无 TTY 环境请继续使用非交互模式。'
-  fi
-fi
-
-interactive=0
-if [[ -t 0 ]]; then
-  interactive=1
-fi
-
-tui_use=0
-if ((interactive)) && [[ -t 2 && "${TERM:-}" != "dumb" ]]; then
-  case "$tui_requested" in
-    1) tui_use=1 ;;
-    -1) tui_use=0 ;;
-    *) [[ -z "${NO_TUI+x}" ]] && tui_use=1 ;;
-  esac
-fi
-
-if ((tui_requested == 1 && tui_use == 0)); then
-  warn '--tui 需要交互式终端，已回退到行内输出。'
-fi
-
-START_TIME=$SECONDS
-branch=$(git symbolic-ref --quiet --short HEAD || true)
-commit=$(git rev-parse --short HEAD)
-
-tmp_files=()
-
-cleanup() {
-  local file message="" color="$C_INFO"
-
-  tui_cleanup
-
-  for file in "${tmp_files[@]}"; do
-    [[ -e "$file" ]] && rm -f "$file"
-  done
-
-  if [[ -n "$tui_last_error" ]]; then
-    message="✗ $tui_last_error"
-    color="$C_ERROR"
-  elif [[ -n "$tui_exit_message" ]]; then
-    message="$tui_exit_message"
-    case "$tui_exit_kind" in
-      s) color="$C_SUCCESS" ;;
-      w) color="$C_WARN" ;;
-      e) color="$C_ERROR" ;;
-      *) color="$C_INFO" ;;
-    esac
-  elif [[ -n "$tui_last_warning" ]]; then
-    message="! $tui_last_warning"
-    color="$C_WARN"
-  elif [[ -n "$tui_last_success" ]]; then
-    message="✓ $tui_last_success"
-    color="$C_SUCCESS"
-  fi
-
-  if [[ -n "$message" ]]; then
-    printf '%s%s%s\n' "$color" "$message" "$C_RESET" >&2
-  fi
-
-  return 0
-}
-
-on_interrupt() {
-  if ((tui_enabled)); then
-    tui_exit_message='操作已中断；下次运行会继续检测未完成的任务。'
-    tui_exit_kind="w"
-  else
-    printf '\n' >&2
-    warn '操作已中断；下次运行会继续检测未完成的任务。'
-  fi
-  exit 130
-}
-
-trap cleanup EXIT
-trap on_interrupt INT TERM
-
-# ---------------------------------------------------------------------------
-# 当前版本与工作区
-# ---------------------------------------------------------------------------
-
-latest_release_ref() {
+flow_latest_release_ref() {
   local tag version
-
   while IFS= read -r tag; do
     version="${tag#v}"
-
     if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
       printf '%s\n' "$tag"
       return 0
     fi
-  done < <(
-    git tag --merged HEAD --list --sort=-version:refname
-  )
-
+  done < <(git tag --merged HEAD --list --sort=-version:refname)
   return 1
 }
 
-notes_path() {
-  printf 'CHANGELOG/CHANGELOG-%s.md' "$1"
-}
-
-stats_path() {
-  printf 'CHANGELOG/assets/stats/CHANGELOG-%s.svg' "$1"
-}
-
-current_ref=$(latest_release_ref) || current_ref=""
-current_version="${current_ref#v}"
-
-if [[ -n "$current_ref" ]]; then
-  current_tag="v$current_version"
-else
-  current_tag="无"
-fi
-
-commits_since_current=0
-if [[ -n "$current_ref" ]]; then
-  commits_since_current=$(git rev-list --count "$current_ref..HEAD")
-fi
-
-dirty_resume=0
-dirty_output=$(git status --porcelain=v1 --untracked-files=all)
-
-if [[ -n "$dirty_output" ]]; then
-  only_pending_changelog=1
-  pending_notes="$(notes_path "$current_version")"
-  pending_stats="$(stats_path "$current_version")"
-
-  while IFS= read -r line; do
-    path="${line:3}"
-    path="${path#\"}"
-    path="${path%\"}"
-    [[ "$path" == "$pending_notes" || "$path" == "$pending_stats" ]] \
-      || only_pending_changelog=0
-  done <<<"$dirty_output"
-
-  if ((! interactive)) || [[ -z "$current_ref" ]] || ((only_pending_changelog == 0)); then
-    die '工作区不干净，请先提交或暂存现有改动。'
-  fi
-
-  dirty_resume=1
-  warn "检测到未完成的 changelog: $pending_notes"
-fi
-
-if ((tui_use)); then
-  tui_init
-fi
-
-# ---------------------------------------------------------------------------
-# Tag / changelog / Release 状态
-# ---------------------------------------------------------------------------
-
-tag_ref_for_version() {
+flow_tag_ref() {
   local version="$1"
-
   if git show-ref --verify --quiet "refs/tags/v$version"; then
     printf 'v%s\n' "$version"
     return 0
   fi
-
   if git show-ref --verify --quiet "refs/tags/$version"; then
     printf '%s\n' "$version"
     return 0
   fi
-
   return 1
 }
 
-# 返回 0=远端存在，1=远端缺失，2=无法确认
-remote_tag_cache_tag=""
-remote_tag_cache_state=""
-
-remote_tag_status() {
-  local tag="$1" output state=2 output_file
-
-  if [[ "$remote_tag_cache_tag" == "$tag" ]]; then
-    return "$remote_tag_cache_state"
+flow_remote_tag_state() {
+  local tag="$1" status=0
+  if [[ "$REMOTE_CACHE_TAG" == "$tag" && -n "$REMOTE_CACHE_STATE" ]]; then
+    return "$REMOTE_CACHE_STATE"
   fi
-
-  if git remote get-url origin >/dev/null 2>&1; then
-    output_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-remote.XXXXXX")
-    tmp_files+=("$output_file")
-
-    tui_activate_task tag
-    if run_with_spinner "$output_file" \
-      "检查远端 Tag $tag（git ls-remote）..." \
-      env GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 \
-      -c http.lowSpeedTime=5 ls-remote --tags origin "refs/tags/$tag"; then
-      output=$(<"$output_file")
-      if [[ -n "$output" ]]; then
-        state=0
-      else
-        state=1
-      fi
-    fi
-    if ((tui_enabled)); then
-      tui_active_task=""
-    fi
+  if ! flow_has_origin; then
+    REMOTE_CACHE_TAG="$tag"
+    REMOTE_CACHE_STATE=2
+    return 2
   fi
-
-  remote_tag_cache_tag="$tag"
-  remote_tag_cache_state="$state"
-  return "$state"
+  GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 \
+    ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1 || status=$?
+  case "$status" in
+    0) REMOTE_CACHE_STATE=0 ;;
+    2) REMOTE_CACHE_STATE=1 ;;
+    *) REMOTE_CACHE_STATE=2 ;;
+  esac
+  REMOTE_CACHE_TAG="$tag"
+  return "$REMOTE_CACHE_STATE"
 }
 
-# 返回 0=文件缺失，1=文件未提交/有改动，2=已在 HEAD 中
-changelog_status() {
+flow_changelog_state() {
   local version="$1" rel path
-
-  rel="$(notes_path "$version")"
-  path="$ROOT_DIR/$rel"
-
+  rel=$(flow_notes_rel "$version")
+  path="$ROOT/$rel"
   [[ -e "$path" ]] || return 0
-
   if git cat-file -e "HEAD:$rel" 2>/dev/null \
-    && git diff --quiet HEAD -- "$rel" \
+    && git diff --quiet HEAD -- "$rel" 2>/dev/null \
     && [[ -z "$(git status --porcelain=v1 -- "$rel")" ]]; then
     return 2
   fi
-
   return 1
 }
 
-# 返回 0=Release 存在，1=Release 缺失，2=无法确认
-release_cache_tag=""
-release_cache_state=""
-
-release_status() {
-  local tag="$1" state=2
-
-  if [[ "$release_cache_tag" == "$tag" ]]; then
-    return "$release_cache_state"
+flow_release_state() {
+  local tag="$1" status=0
+  if [[ "$RELEASE_CACHE_TAG" == "$tag" && -n "$RELEASE_CACHE_STATE" ]]; then
+    return "$RELEASE_CACHE_STATE"
   fi
-
-  if command -v gh >/dev/null 2>&1; then
-    tui_activate_task release
-    if run_with_spinner /dev/null \
-      "查询 GitHub Release $tag（gh release view）..." \
-      env GH_PROMPT_DISABLED=1 gh release view "$tag"; then
-      state=0
-    else
-      state=1
-    fi
-    if ((tui_enabled)); then
-      tui_active_task=""
-    fi
+  if ! command -v gh >/dev/null 2>&1; then
+    RELEASE_CACHE_TAG="$tag"
+    RELEASE_CACHE_STATE=2
+    return 2
   fi
-
-  release_cache_tag="$tag"
-  release_cache_state="$state"
-  return "$state"
+  GH_PROMPT_DISABLED=1 gh release view "$tag" >/dev/null 2>&1 || status=$?
+  ((status == 0)) && RELEASE_CACHE_STATE=0 || RELEASE_CACHE_STATE=1
+  RELEASE_CACHE_TAG="$tag"
+  return "$RELEASE_CACHE_STATE"
 }
 
-branch_push_pending() {
-  local ahead
-
-  [[ -n "$branch" ]] || return 1
-  git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 || return 1
-  if ! ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null); then
-    return 1
-  fi
-
-  ((ahead > 0))
-}
-
-release_complete() {
-  local version="$1" tag status=0
-
-  tag=$(tag_ref_for_version "$version") || return 1
-  remote_tag_status "$tag" || return 1
-
-  changelog_status "$version" || status=$?
-  ((status == 2)) || return 1
-
-  release_status "$tag" || return 1
+flow_release_complete() {
+  local tag state=0
+  tag=$(flow_tag_ref "$1") || return 1
+  flow_remote_tag_state "$tag" || return 1
+  flow_changelog_state "$1" || state=$?
+  ((state == 2)) || return 1
+  flow_release_state "$tag" || return 1
   return 0
 }
 
-status_line() {
-  local mark="$1" color="$2" label="$3" detail="$4"
-
-  printf '  %s%s%s %-10s %s\n' \
-    "$color" "$mark" "$C_RESET" "$label" "$detail" >&2
+flow_branch_push_pending() {
+  local ahead
+  [[ -n "$BRANCH" ]] || return 0
+  git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 || return 0
+  ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null) || return 0
+  ((ahead > 0))
 }
 
-ui_step() {
-  if ((tui_enabled)); then
-    tui_current_step="$1 · $2"
-    tui_log h "▶ $1 · $2"
-    tui_render
-    return
-  fi
-
-  printf '\n%s▶ %s%s  %s\n' \
-    "$C_PROMPT" "$1" "$C_RESET" "$2" >&2
-}
-
-refresh_local_status() {
-  local check_version="$1" ref="" changelog_state=0 ahead=""
-
-  if ref=$(tag_ref_for_version "$check_version"); then
-    target_tag="$ref"
-    tui_tag_mark='○'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='待检查'
-    tui_release_mark='·'
-    tui_release_color="$C_DIM"
-    tui_release_text='待检查'
-  else
-    target_tag="v$check_version"
-    tui_tag_mark='○'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='待创建'
-    tui_release_mark='○'
-    tui_release_color="$C_WARN"
-    tui_release_text='待创建'
-  fi
-
-  changelog_status "$check_version" || changelog_state=$?
-  if ((changelog_state == 2)); then
-    tui_log_mark='✓'
-    tui_log_color="$C_SUCCESS"
-    tui_log_text='已提交'
-    tui_commit_mark='✓'
-    tui_commit_color="$C_SUCCESS"
-    tui_commit_text='已提交'
-  elif ((changelog_state == 1)); then
-    tui_log_mark='○'
-    tui_log_color="$C_WARN"
-    tui_log_text='待提交'
-    tui_commit_mark='○'
-    tui_commit_color="$C_WARN"
-    tui_commit_text='待提交'
-  else
-    tui_log_mark='○'
-    tui_log_color="$C_WARN"
-    tui_log_text='待生成'
-    tui_commit_mark='○'
-    tui_commit_color="$C_WARN"
-    tui_commit_text='待提交'
-  fi
-
-  if [[ -z "$branch" ]]; then
-    tui_branch_mark='·'
-    tui_branch_color="$C_WARN"
-    tui_branch_text='detached'
-  elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-    ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || true)
-    if [[ "${ahead:-0}" == "0" ]]; then
-      tui_branch_mark='✓'
-      tui_branch_color="$C_SUCCESS"
-      tui_branch_text='已同步'
-    else
-      tui_branch_mark='○'
-      tui_branch_color="$C_WARN"
-      tui_branch_text='待推送'
-    fi
-  else
-    tui_branch_mark='!'
-    tui_branch_color="$C_WARN"
-    tui_branch_text='未配置'
-  fi
-
-  tui_repo_line="$(repository_label) · ${branch:-detached HEAD} · HEAD $commit"
-}
-
-render_status_overview() {
-  local ref local_exists=0 remote_state=1 changelog_state=0 release_state=2
-  local ahead=""
-
-  if ref=$(tag_ref_for_version "$version"); then
-    target_tag="$ref"
-    local_exists=1
-    remote_state=0
-    remote_tag_status "$target_tag" || remote_state=$?
-  else
-    target_tag="v$version"
-    remote_state=1
-  fi
-
-  changelog_status "$version" || changelog_state=$?
-
-  if ((local_exists == 0)); then
-    tui_tag_mark='○'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='待创建'
-  elif ((remote_state == 0)); then
-    tui_tag_mark='✓'
-    tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已推送'
-  elif ((remote_state == 1)); then
-    tui_tag_mark='○'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='待推送'
-  else
-    tui_tag_mark='?'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='无法确认'
-  fi
-
-  if ((changelog_state == 2)); then
-    tui_log_mark='✓'
-    tui_log_color="$C_SUCCESS"
-    tui_log_text='已提交'
-    tui_commit_mark='✓'
-    tui_commit_color="$C_SUCCESS"
-    tui_commit_text='已提交'
-  elif ((changelog_state == 1)); then
-    tui_log_mark='○'
-    tui_log_color="$C_WARN"
-    tui_log_text='待提交'
-    tui_commit_mark='○'
-    tui_commit_color="$C_WARN"
-    tui_commit_text='待提交'
-  else
-    tui_log_mark='○'
-    tui_log_color="$C_WARN"
-    tui_log_text='待生成'
-    tui_commit_mark='○'
-    tui_commit_color="$C_WARN"
-    tui_commit_text='待提交'
-  fi
-
-  if [[ -z "$branch" ]]; then
-    tui_branch_mark='·'
-    tui_branch_color="$C_WARN"
-    tui_branch_text='detached'
-  elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-    ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || true)
-    if [[ "${ahead:-0}" == "0" ]]; then
-      tui_branch_mark='✓'
-      tui_branch_color="$C_SUCCESS"
-      tui_branch_text='已同步'
-    else
-      tui_branch_mark='○'
-      tui_branch_color="$C_WARN"
-      tui_branch_text='待推送'
-    fi
-  else
-    tui_branch_mark='!'
-    tui_branch_color="$C_WARN"
-    tui_branch_text='未配置'
-  fi
-
-  if ((local_exists == 0)); then
-    tui_release_mark='○'
-    tui_release_color="$C_WARN"
-    tui_release_text='待创建'
-  elif ((remote_state != 0)); then
-    tui_release_mark='·'
-    tui_release_color="$C_DIM"
-    tui_release_text='等待 Tag'
-  else
-    release_state=0
-    release_status "$target_tag" || release_state=$?
-    if ((release_state == 0)); then
-      tui_release_mark='✓'
-      tui_release_color="$C_SUCCESS"
-      tui_release_text='已发布'
-    elif ((release_state == 1)); then
-      tui_release_mark='○'
-      tui_release_color="$C_WARN"
-      tui_release_text='待创建'
-    else
-      tui_release_mark='?'
-      tui_release_color="$C_WARN"
-      tui_release_text='无法确认'
-    fi
-  fi
-
-  tui_repo_line="$(repository_label) · ${branch:-detached HEAD} · HEAD $commit"
-
-  if ((tui_enabled)); then
-    tui_render
+flow_github_token() {
+  local token
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    printf '%s\n' "$GITHUB_TOKEN"
     return 0
   fi
-
-  printf '\n%sRelease %s%s\n' "$C_PROMPT" "$target_tag" "$C_RESET" >&2
-  printf '%s  %s · %s · %s%s\n' \
-    "$C_DIM" "$(repository_label)" "${branch:-detached HEAD}" "HEAD $commit" "$C_RESET" >&2
-  status_line "$tui_tag_mark" "$tui_tag_color" 'Tag' "$tui_tag_text"
-  status_line "$tui_log_mark" "$tui_log_color" 'Changelog' "$tui_log_text"
-  status_line "$tui_commit_mark" "$tui_commit_color" 'Commit' "$tui_commit_text"
-  status_line "$tui_branch_mark" "$tui_branch_color" 'Push' "$tui_branch_text"
-  status_line "$tui_release_mark" "$tui_release_color" 'Release' "$tui_release_text"
+  flow_require_command gh
+  if ! token=$(gh auth token 2>/dev/null) || [[ -z "$token" ]]; then
+    flow_die '无法通过 gh 获取 GITHUB_TOKEN，请先执行 gh auth login，或直接设置 GITHUB_TOKEN。'
+  fi
+  printf '%s\n' "$token"
 }
 
-# ---------------------------------------------------------------------------
-# 推断下一个版本
-# ---------------------------------------------------------------------------
-
-next_version_from_cliff() {
-  local config="$ROOT_DIR/.cliff.toml" output bumped err_file token
-  local output_file
-
-  require_command git-cliff || die '缺少 git-cliff，无法推断下一个版本。'
-  [[ -f "$config" ]] || die "找不到 .cliff.toml 配置: $config"
-
-  token=$(github_token) || return 1
-
-  if ((tui_enabled)); then
-    output_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-cliff-out.XXXXXX")
-    tmp_files+=("$output_file")
-
-    if ! run_with_spinner "$output_file" \
-      '根据本地 Tag 和 Conventional Commits 推断版本（git cliff --bumped-version）...' \
-      env GITHUB_TOKEN="$token" git cliff \
-      --config "$config" \
-      --bumped-version \
-      --use-branch-tags; then
-      die 'git-cliff 推断下一个版本失败。'
-    fi
-
-    output=$(<"$output_file")
-  else
-    err_file=$(mktemp "${TMPDIR:-/tmp}/tag-create-cliff.XXXXXX")
-    tmp_files+=("$err_file")
-
-    if ! output=$(GITHUB_TOKEN="$token" git cliff \
-      --config "$config" \
-      --bumped-version \
-      --use-branch-tags 2>"$err_file"); then
-      cat "$err_file" >&2
-      die 'git-cliff 推断下一个版本失败。'
-    fi
+flow_infer_version() {
+  local config="$ROOT/.cliff.toml" output err_file token bumped
+  flow_require_command git-cliff
+  [[ -f "$config" ]] || flow_die "找不到 .cliff.toml 配置: $config"
+  token=$(flow_github_token)
+  UI_CURRENT_STEP="根据提交推断下一个版本"
+  ui_touch
+  ui_make_temp cliff
+  err_file="$UI_TEMP_FILE"
+  if ! output=$(GITHUB_TOKEN="$token" git cliff \
+    --config "$config" --bumped-version --use-branch-tags 2>"$err_file"); then
+    flow_die "git-cliff 推断版本失败: $(tail -n 1 "$err_file")"
   fi
-
-  output=$(tui_sanitize_text "$output")
+  output=$(ui_text_clean "$output")
   bumped="${output##*$'\n'}"
   bumped="${bumped%$'\r'}"
   bumped="${bumped#v}"
-
-  if [[ ! "$bumped" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-    die "git-cliff 返回无效版本: $output"
-  fi
-
-  next_version_result="$bumped"
-  printf '%s\n' "$bumped"
+  [[ "$bumped" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] \
+    || flow_die "git-cliff 返回无效版本: $output"
+  FLOW_VERSION_RESULT="$bumped"
 }
 
-# ---------------------------------------------------------------------------
-# 选择目标版本
-# ---------------------------------------------------------------------------
+flow_load_context() {
+  BRANCH=$(git symbolic-ref --quiet --short HEAD || true)
+  HEAD_SHA=$(git rev-parse --short HEAD)
+  CURRENT_REF=$(flow_latest_release_ref) || CURRENT_REF=""
+  CURRENT_VERSION="${CURRENT_REF#v}"
+  COMMITS_SINCE=0
+  [[ -z "$CURRENT_REF" ]] || COMMITS_SINCE=$(git rev-list --count "$CURRENT_REF..HEAD")
+  task_prepare_release_tasks
+  flow_update_git_view
+}
 
-version="$version_arg"
-
-if [[ -n "$version" ]]; then
-  version="${version#v}"
-
-  if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-    die "版本格式无效: $version"
-  fi
-else
-  info "当前版本: $current_tag"
-
-  suggested_version=""
-  if [[ -z "$current_ref" || "$commits_since_current" != "0" ]]; then
-    info '根据本地 Tag 和提交推断下一个版本...'
-    if ((tui_enabled)); then
-      next_version_from_cliff >/dev/null || exit 1
-      suggested_version="$next_version_result"
-    else
-      if ! suggested_version=$(next_version_from_cliff); then
-        exit 1
-      fi
-    fi
-    info "本地推断版本: v$suggested_version"
-  fi
-
-  if ((interactive)) && [[ -n "$current_ref" ]] \
-    && ! release_complete "$current_version"; then
-    version="$current_version"
-    warn "检测到 $current_tag 尚未补全，先检查 Tag、changelog 和 Release。"
+flow_update_git_view() {
+  local repo branch_text upstream_text worktree_text ahead behind
+  repo=$(flow_repo_name)
+  if [[ -n "$BRANCH" ]]; then
+    branch_text="$BRANCH · HEAD $HEAD_SHA"
   else
-    if [[ -n "$current_ref" && "$commits_since_current" == "0" ]]; then
-      success "当前 HEAD 已与 $current_tag 一致，没有新提交，无需创建新版本。"
+    branch_text="detached HEAD · $HEAD_SHA"
+  fi
+  if [[ -z "$BRANCH" ]]; then
+    upstream_text="不可用（detached HEAD）"
+  elif git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || printf '0')
+    behind=$(git rev-list --count 'HEAD..@{u}' 2>/dev/null || printf '0')
+    upstream_text="origin/$BRANCH · ahead $ahead · behind $behind"
+  else
+    upstream_text="未配置 upstream"
+  fi
+  if ((DIRTY_RESUME)); then
+    worktree_text="存在未完成的 changelog"
+  elif [[ -n "$(git status --porcelain=v1 --untracked-files=all)" ]]; then
+    worktree_text="dirty"
+  else
+    worktree_text="clean"
+  fi
+  git_view_set repo "$repo"
+  git_view_set branch "$branch_text"
+  git_view_set upstream "$upstream_text"
+  git_view_set worktree "$worktree_text"
+}
+
+flow_check_worktree() {
+  local dirty_output line path pending_notes pending_stats only_pending=1
+  DIRTY_RESUME=0
+  dirty_output=$(git status --porcelain=v1 --untracked-files=all)
+  [[ -n "$dirty_output" ]] || return 0
+  pending_notes=$(flow_notes_rel "$CURRENT_VERSION")
+  pending_stats=$(flow_stats_rel "$CURRENT_VERSION")
+  while IFS= read -r line; do
+    path="${line:3}"
+    path="${path#\"}"
+    path="${path%\"}"
+    [[ "$path" == "$pending_notes" || "$path" == "$pending_stats" ]] || only_pending=0
+  done <<<"$dirty_output"
+  if ((! FLOW_INTERACTIVE)) || [[ -z "$CURRENT_REF" ]] || ((only_pending == 0)); then
+    flow_die '工作区不干净，请先提交或暂存现有改动。'
+  fi
+  DIRTY_RESUME=1
+  flow_update_git_view
+}
+
+flow_validate_version() {
+  [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]
+}
+
+flow_resolve_version() {
+  local suggested="" default_tag="" prompt_label="Release version" input
+  VERSION="${VERSION_ARG#v}"
+  if [[ -n "$VERSION" ]]; then
+    flow_validate_version "$VERSION" || flow_die "版本格式无效: $VERSION"
+  elif ((FLOW_INTERACTIVE)) && [[ -n "$CURRENT_REF" ]] \
+    && ! flow_release_complete "$CURRENT_VERSION"; then
+    VERSION="$CURRENT_VERSION"
+  elif [[ -n "$CURRENT_REF" && "$COMMITS_SINCE" == "0" ]]; then
+    if flow_release_complete "$CURRENT_VERSION"; then
+      ui_finish "当前 HEAD 已与 $CURRENT_REF 一致，没有新提交。" 'done'
       exit 0
     fi
-
-    suggested_tag="v$suggested_version"
-
-    if [[ -n "$current_version" && "$suggested_version" == "$current_version" ]]; then
-      success "没有可发布的新提交，当前版本仍是 $current_tag。"
-      exit 0
+    VERSION="$CURRENT_VERSION"
+  else
+    if [[ -z "$CURRENT_REF" || "$COMMITS_SINCE" != "0" ]]; then
+      flow_infer_version
+      suggested="$FLOW_VERSION_RESULT"
     fi
-
-    if ((interactive)); then
-      if ((tui_enabled)); then
-        version="$suggested_version"
-        tui_current_step='确认发布版本'
-        refresh_local_status "$version"
-        tui_read_line '创建版本 (vX.Y.Z)' "$suggested_tag" \
-          || die '已取消。'
-        version="$tui_input"
-      elif ((BASH_VERSINFO[0] >= 4)); then
-        IFS= read -r -e -i "$suggested_tag" \
-          -p "${C_PROMPT}创建版本 (vX.Y.Z): ${C_RESET}" version || die '已取消。'
-      else
-        printf '%s创建版本 (vX.Y.Z) [%s]: %s' "$C_PROMPT" "$suggested_tag" "$C_RESET" >&2
-        IFS= read -r version || die '已取消。'
+    if [[ -n "$CURRENT_VERSION" && "$suggested" == "$CURRENT_VERSION" ]]; then
+      if flow_release_complete "$CURRENT_VERSION"; then
+        ui_finish "没有可发布的新提交，当前版本仍是 $CURRENT_REF。" 'done'
+        exit 0
       fi
-
-      version="${version:-$suggested_tag}"
-      version="${version#v}"
+      VERSION="$CURRENT_VERSION"
+    elif ((! FLOW_INTERACTIVE)); then
+      VERSION="$suggested"
     else
-      version="$suggested_version"
-      info "自动推断版本: v$version"
+      default_tag="v${suggested:-$CURRENT_VERSION}"
+      while :; do
+        if ! ui_read_line "$prompt_label (vX.Y.Z)" "$default_tag"; then
+          ui_finish "已取消版本选择。" skip
+          exit 0
+        fi
+        input="${UI_INPUT#v}"
+        if flow_validate_version "$input"; then
+          VERSION="$input"
+          break
+        fi
+        prompt_label="版本格式无效，重新输入"
+      done
     fi
   fi
-fi
-
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-  die "版本格式无效: $version"
-fi
-
-if ((dirty_resume)) && [[ "$version" != "$current_version" ]]; then
-  die "工作区只允许恢复 $current_tag 的 changelog，不能创建其他版本。"
-fi
-
-target_tag="v$version"
-existing_tag=0
-
-if existing_ref=$(tag_ref_for_version "$version"); then
-  target_tag="$existing_ref"
-  existing_tag=1
-fi
-
-git check-ref-format "refs/tags/$target_tag" >/dev/null \
-  || die "非法 Tag 名称: $target_tag"
-
-if ((tui_enabled)); then
-  refresh_local_status "$version"
-  tui_render
-fi
-
-if ((! interactive)); then
-  if ((existing_tag)); then
-    info "Tag 已存在: $target_tag。非交互环境不补全 changelog 与 Release。"
-    exit 0
+  flow_validate_version "$VERSION" || flow_die "版本格式无效: $VERSION"
+  if ((DIRTY_RESUME)) && [[ "$VERSION" != "$CURRENT_VERSION" ]]; then
+    flow_die "工作区只允许恢复 $CURRENT_REF 的 changelog，不能创建其他版本。"
   fi
-
-  run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
-    git tag -a "$target_tag" -m "Release $target_tag" \
-    || die "Tag 创建失败: $target_tag"
-
-  commit=$(git rev-parse --short HEAD)
-  success "已创建本地 Tag: $target_tag"
-  info "目标提交: $commit"
-  info "非交互环境，跳过推送、changelog 与 GitHub Release。"
-  info "需要时执行: git push origin $target_tag"
-  exit 0
-fi
-
-# ---------------------------------------------------------------------------
-# 补全循环
-# ---------------------------------------------------------------------------
-
-decline_missing() {
-  warn "已跳过: $*"
-  info '未完成项会在下次运行时重新检测。'
-  if ((tui_enabled)); then
-    tui_exit_message="已暂停：$*(未完成项会在下次运行时重新检测)"
-    tui_exit_kind="w"
-  fi
-  exit 0
+  LOCAL_REF=$(flow_tag_ref "$VERSION") || LOCAL_REF=""
+  TAG="${LOCAL_REF:-v$VERSION}"
+  git check-ref-format "refs/tags/$TAG" >/dev/null || flow_die "非法 Tag 名称: $TAG"
+  flow_update_git_view
 }
 
-create_tag_and_push() {
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法推送 Tag。'
-
-  tui_activate_task tag
-  run_logged "git tag -a $target_tag -m \"Release $target_tag\"" \
-    git tag -a "$target_tag" -m "Release $target_tag" \
-    || die "Tag 创建失败: $target_tag"
-
-  if ((tui_enabled)); then
-    tui_tag_mark='○'
-    tui_tag_color="$C_WARN"
-    tui_tag_text='待推送'
-    tui_render
-  fi
-  success "已创建 Tag: $target_tag"
-  info "推送 Tag $target_tag..."
-
-  if ! run_logged "git push origin $target_tag" git push origin "$target_tag"; then
-    warn "Tag 已在本地创建，但推送失败。"
-    warn "下次运行会检测到远端缺失并询问是否继续推送。"
-    exit 1
+flow_refresh_tasks() {
+  BRANCH=$(git symbolic-ref --quiet --short HEAD || true)
+  HEAD_SHA=$(git rev-parse --short HEAD)
+  LOCAL_REF=$(flow_tag_ref "$VERSION") || LOCAL_REF=""
+  if [[ -n "$LOCAL_REF" ]]; then
+    TAG="$LOCAL_REF"
+    REMOTE_STATE=0
+    flow_remote_tag_state "$TAG" || REMOTE_STATE=$?
+    case "$REMOTE_STATE" in
+      0) task_set tag 'done' "已同步 $TAG" ;;
+      1) task_set tag pending "本地已有，等待推送 $TAG" ;;
+      *) task_set tag pending "无法确认远端 $TAG" ;;
+    esac
+  else
+    TAG="v$VERSION"
+    REMOTE_STATE=1
+    task_set tag pending "创建并推送 $TAG"
   fi
 
-  remote_tag_cache_tag="$target_tag"
-  remote_tag_cache_state=0
-  if ((tui_enabled)); then
-    tui_tag_mark='✓'
-    tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已推送'
-    tui_release_mark='○'
-    tui_release_color="$C_WARN"
-    tui_release_text='待创建'
-    tui_active_task=""
-    tui_render
+  CHANGELOG_STATE=0
+  flow_changelog_state "$VERSION" || CHANGELOG_STATE=$?
+  case "$CHANGELOG_STATE" in
+    0)
+      task_set changelog pending "待生成 $(flow_notes_rel "$VERSION")"
+      task_set commit pending "等待 Changelog"
+      ;;
+    1)
+      task_set changelog 'done' "已生成，等待提交"
+      task_set commit pending "提交版本文件"
+      ;;
+    *)
+      task_set changelog 'done' "已提交 $(flow_notes_rel "$VERSION")"
+      task_set commit 'done' "已提交"
+      ;;
+  esac
+
+  if [[ -z "$BRANCH" ]]; then
+    PUSH_PENDING=1
+    task_set push pending "detached HEAD 无法推送"
+  elif ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    PUSH_PENDING=1
+    task_set push pending "首次推送并设置 upstream"
+  elif flow_branch_push_pending; then
+    PUSH_PENDING=1
+    task_set push pending "推送 $BRANCH"
+  else
+    PUSH_PENDING=0
+    task_set push 'done' "origin/$BRANCH 已同步"
   fi
-  success "已推送 Tag: $target_tag"
+
+  if ((REMOTE_STATE != 0)); then
+    RELEASE_STATE=1
+    task_set release pending "等待远端 Tag"
+  else
+    RELEASE_STATE=0
+    flow_release_state "$TAG" || RELEASE_STATE=$?
+    case "$RELEASE_STATE" in
+      0) task_set release 'done' "GitHub Release $TAG 已创建" ;;
+      1) task_set release pending "创建 GitHub Release $TAG" ;;
+      *) task_set release pending "无法确认 GitHub Release $TAG" ;;
+    esac
+  fi
+  flow_update_git_view
 }
 
-push_tag() {
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法推送 Tag。'
-
-  tui_activate_task tag
-  info "推送 Tag $target_tag..."
-  if ! run_logged "git push origin $target_tag" git push origin "$target_tag"; then
-    warn "Tag 推送失败；下次运行会继续询问。"
-    exit 1
+flow_next_task() {
+  if [[ -z "$LOCAL_REF" ]] || ((REMOTE_STATE != 0)); then
+    printf 'tag\n'
+    return
   fi
-
-  remote_tag_cache_tag="$target_tag"
-  remote_tag_cache_state=0
-  if ((tui_enabled)); then
-    tui_tag_mark='✓'
-    tui_tag_color="$C_SUCCESS"
-    tui_tag_text='已推送'
-    tui_release_mark='○'
-    tui_release_color="$C_WARN"
-    tui_release_text='待创建'
-    tui_active_task=""
-    tui_render
+  if [[ "$CHANGELOG_STATE" == "0" ]]; then
+    printf 'changelog\n'
+    return
   fi
-  success "已推送 Tag: $target_tag"
+  if [[ "$CHANGELOG_STATE" == "1" ]]; then
+    printf 'commit\n'
+    return
+  fi
+  if ((PUSH_PENDING)); then
+    printf 'push\n'
+    return
+  fi
+  if ((RELEASE_STATE != 0)); then
+    printf 'release\n'
+    return
+  fi
+  printf 'done\n'
 }
 
-generate_changelog() {
-  local notes_rel notes_file stats_rel stats_file config token tmp
+flow_action_label() {
+  case "$1" in
+    tag)
+      if [[ -z "$LOCAL_REF" ]]; then
+        printf '创建并推送 annotated Tag %s\n' "$TAG"
+      else
+        printf '推送已有 Tag %s\n' "$TAG"
+      fi
+      ;;
+    changelog) printf '生成 %s 和统计 SVG\n' "$(flow_notes_rel "$VERSION")" ;;
+    commit) printf '提交版本文件并准备推送\n' ;;
+    push) printf '推送分支 %s\n' "$BRANCH" ;;
+    release) printf '创建 GitHub Release %s\n' "$TAG" ;;
+  esac
+}
 
-  require_command git-cliff || die '缺少 git-cliff，无法生成 changelog。'
-  require_command node || die '缺少 node，无法生成统计 SVG。'
-  [[ -n "$branch" ]] \
-    || die '当前处于 detached HEAD，无法提交并推送 changelog。'
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法推送 changelog 提交。'
-
-  token=$(github_token) || exit 1
-  config="$ROOT_DIR/.cliff.toml"
-  [[ -f "$config" ]] || die "找不到 .cliff.toml 配置: $config"
-
-  notes_rel="$(notes_path "$version")"
-  notes_file="$ROOT_DIR/$notes_rel"
-  stats_rel="$(stats_path "$version")"
-  stats_file="$ROOT_DIR/$stats_rel"
-
-  tmp=$(mktemp "${TMPDIR:-/tmp}/release-changelog.XXXXXX")
-  tmp_files+=("$tmp")
-
-  tui_activate_task changelog
-  info "生成 $notes_rel..."
-  if ! run_logged \
-    "git cliff --config .cliff.toml --latest --prepend $notes_rel" \
-    env GITHUB_TOKEN="$token" git cliff \
-    --config "$config" \
+flow_generate_notes() {
+  GITHUB_TOKEN="$FLOW_GITHUB_TOKEN" git cliff \
+    --config "$ROOT/.cliff.toml" \
     --latest \
-    --prepend "$tmp"; then
-    die '生成 changelog 失败。'
-  fi
-
-  if ! grep -q '^### ' "$tmp"; then
-    rm -f "$tmp"
-    die '没有可发布的变更，未创建 changelog。'
-  fi
-
-  mkdir -p "$(dirname -- "$stats_file")"
-  if ! run_logged \
-    "node .report-foundry/changelog/changelog-stats.mjs --latest --output $stats_rel" \
-    node "$ROOT_DIR/.report-foundry/changelog/changelog-stats.mjs" \
-    --config "$config" \
-    --latest \
-    --output "$stats_file"; then
-    rm -f "$tmp"
-    die '生成统计 SVG 失败。'
-  fi
-
-  mkdir -p "$(dirname -- "$notes_file")"
-  chmod 644 "$tmp"
-  mv "$tmp" "$notes_file"
-  if ((tui_enabled)); then
-    tui_log_mark='○'
-    tui_log_color="$C_WARN"
-    tui_log_text='待提交'
-    tui_commit_mark='○'
-    tui_commit_color="$C_WARN"
-    tui_commit_text='待提交'
-    tui_active_task=""
-    tui_render
-  fi
-  success "已创建: $notes_rel"
+    --prepend "$FLOW_NOTES_TMP"
+  grep -q '^### ' "$FLOW_NOTES_TMP"
 }
 
-push_branch() {
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法推送分支。'
-
-  tui_activate_task push
-  info "推送分支 $branch..."
-  if ! run_logged "git push origin $branch" git push origin "$branch"; then
-    warn "分支推送失败；下次运行会继续询问。"
-    exit 1
-  fi
-
-  if ((tui_enabled)); then
-    tui_branch_mark='✓'
-    tui_branch_color="$C_SUCCESS"
-    tui_branch_text='已同步'
-    tui_active_task=""
-    tui_render
-  fi
-  success "已推送分支: $branch"
+flow_install_notes() {
+  local notes_file
+  notes_file="$ROOT/$(flow_notes_rel "$VERSION")"
+  mkdir -p -- "$(dirname -- "$notes_file")"
+  chmod 644 "$FLOW_NOTES_TMP"
+  mv -- "$FLOW_NOTES_TMP" "$notes_file"
 }
 
-commit_changelog() {
-  local notes_rel stats_rel
-  local -a changed
+flow_action_tag() {
+  flow_has_origin || flow_die '未配置 origin remote，无法推送 Tag。'
+  if [[ -z "$LOCAL_REF" ]]; then
+    ui_run tag "创建 annotated Tag $TAG" -- \
+      git tag -a "$TAG" -m "Release $TAG" \
+      || flow_die "Tag 创建失败: $TAG"
+    LOCAL_REF="$TAG"
+  fi
+  ui_run tag "推送 Tag $TAG 到 origin" -- \
+    git push origin "$TAG" \
+    || flow_die "Tag 推送失败: $TAG（可重跑补推）"
+  REMOTE_CACHE_TAG="$TAG"
+  REMOTE_CACHE_STATE=0
+  RELEASE_CACHE_TAG=""
+}
 
-  [[ -n "$branch" ]] \
-    || die '当前处于 detached HEAD，无法提交并推送 changelog。'
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法推送 changelog 提交。'
+flow_action_changelog() {
+  local config="$ROOT/.cliff.toml" stats_file
+  stats_file="$ROOT/$(flow_stats_rel "$VERSION")"
+  flow_require_command git-cliff node
+  [[ -n "$BRANCH" ]] || flow_die 'detached HEAD 无法提交 changelog。'
+  flow_has_origin || flow_die '未配置 origin remote，无法推送 changelog。'
+  [[ -f "$config" ]] || flow_die "找不到 .cliff.toml 配置: $config"
 
-  notes_rel="$(notes_path "$version")"
-  [[ -f "$ROOT_DIR/$notes_rel" ]] \
-    || die "找不到 changelog 文件: $notes_rel"
-  stats_rel="$(stats_path "$version")"
+  FLOW_GITHUB_TOKEN=$(flow_github_token)
+  ui_make_temp changelog
+  FLOW_NOTES_TMP="$UI_TEMP_FILE"
+  ui_run changelog "生成 $(flow_notes_rel "$VERSION")" -- \
+    flow_generate_notes \
+    || flow_die '生成 changelog 失败，或没有可发布的变更。'
+  mkdir -p -- "$(dirname -- "$stats_file")"
+  ui_run changelog "生成统计 SVG $(flow_stats_rel "$VERSION")" -- \
+    node "$ROOT/.report-foundry/changelog/changelog-stats.mjs" \
+    --config "$config" --latest --output "$stats_file" \
+    || flow_die '生成统计 SVG 失败。'
+  ui_run changelog "安装 changelog 文件" -- flow_install_notes \
+    || flow_die '写入 changelog 文件失败。'
+  FLOW_GITHUB_TOKEN=""
+}
+
+flow_action_commit() {
+  local notes_rel stats_rel notes_file stats_file
+  local -a changed=()
+  [[ -n "$BRANCH" ]] || flow_die 'detached HEAD 无法提交版本文件。'
+  notes_rel=$(flow_notes_rel "$VERSION")
+  stats_rel=$(flow_stats_rel "$VERSION")
+  notes_file="$ROOT/$notes_rel"
+  stats_file="$ROOT/$stats_rel"
+  [[ -f "$notes_file" ]] || flow_die "找不到 changelog 文件: $notes_rel"
   changed=("$notes_rel")
-  [[ -f "$ROOT_DIR/$stats_rel" ]] && changed+=("$stats_rel")
-
-  tui_activate_task commit
-  git add -- "${changed[@]}"
-
+  [[ ! -f "$stats_file" ]] || changed+=("$stats_rel")
+  git add -- "${changed[@]}" || flow_die "暂存版本文件失败: $notes_rel"
   if git diff --cached --quiet -- "${changed[@]}"; then
-    die "changelog 没有可提交的改动: $notes_rel"
+    flow_die "changelog 没有可提交的改动: $notes_rel"
   fi
-
-  if ! run_logged "git commit -m \"chore(version): 🎉 bump to $target_tag\"" \
-    git commit -m "chore(version): 🎉 bump to $target_tag"; then
-    warn "changelog 已生成并暂存，但提交失败。"
-    warn "下次运行会检测到未提交的 changelog 并继续询问。"
-    exit 1
-  fi
-
-  if ((tui_enabled)); then
-    tui_log_mark='✓'
-    tui_log_color="$C_SUCCESS"
-    tui_log_text='已提交'
-    tui_commit_mark='✓'
-    tui_commit_color="$C_SUCCESS"
-    tui_commit_text='已提交'
-    tui_active_task=""
-    tui_render
-  fi
-  success "已提交 changelog: $notes_rel"
-  [[ -f "$ROOT_DIR/$stats_rel" ]] \
-    && success "已提交统计 SVG: $stats_rel"
-  push_branch
+  ui_run commit "提交 $notes_rel" -- \
+    git commit -m "chore(version): 🎉 bump to $TAG" \
+    || flow_die '版本提交失败（文件已暂存，可重跑）'
 }
 
-create_release() {
-  local notes_rel notes_file
-  local release_display
-  local -a release_args
+flow_action_push() {
+  [[ -n "$BRANCH" ]] || flow_die 'detached HEAD 无法推送分支。'
+  flow_has_origin || flow_die '未配置 origin remote，无法推送分支。'
+  if ! git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    ui_run push "首次推送 $BRANCH 并设置 upstream" -- \
+      git push --set-upstream origin "$BRANCH" \
+      || flow_die "分支推送失败: $BRANCH"
+  else
+    ui_run push "推送分支 $BRANCH" -- \
+      git push origin "$BRANCH" \
+      || flow_die "分支推送失败: $BRANCH"
+  fi
+}
 
-  require_command gh || die '缺少 gh，无法发布 GitHub Release。'
-  gh auth status >/dev/null 2>&1 \
-    || die 'gh 尚未登录，请先执行 gh auth login。'
-  git remote get-url origin >/dev/null 2>&1 \
-    || die '未配置 origin remote，无法创建 GitHub Release。'
-
-  notes_rel="$(notes_path "$version")"
-  notes_file="$ROOT_DIR/$notes_rel"
-
-  release_args=(release create "$target_tag" --verify-tag --title "$target_tag")
-
+flow_action_release() {
+  local notes_file
+  local -a release_args=()
+  notes_file="$ROOT/$(flow_notes_rel "$VERSION")"
+  flow_require_command gh
+  flow_has_origin || flow_die '未配置 origin remote，无法创建 GitHub Release。'
+  gh auth status >/dev/null 2>&1 || flow_die 'gh 尚未登录，请先执行 gh auth login。'
+  release_args=(release create "$TAG" --verify-tag --title "$TAG")
   if [[ -f "$notes_file" ]]; then
     release_args+=(--notes-file "$notes_file")
-    release_display="gh release create $target_tag --verify-tag --title $target_tag --notes-file $notes_rel"
   else
     release_args+=(--generate-notes)
-    release_display="gh release create $target_tag --verify-tag --title $target_tag --generate-notes"
   fi
-
-  tui_activate_task release
-  if ! run_logged "$release_display" gh "${release_args[@]}"; then
-    warn "创建 GitHub Release 失败；下次运行会继续询问。"
-    exit 1
-  fi
-
-  release_cache_tag="$target_tag"
-  release_cache_state=0
-  if ((tui_enabled)); then
-    tui_release_mark='✓'
-    tui_release_color="$C_SUCCESS"
-    tui_release_text='已发布'
-    tui_active_task=""
-    tui_render
-  fi
-  success "已发布 GitHub Release: $target_tag"
+  ui_run release "创建 GitHub Release $TAG" -- \
+    gh "${release_args[@]}" \
+    || flow_die "GitHub Release 创建失败: $TAG（可重跑）"
+  RELEASE_CACHE_TAG="$TAG"
+  RELEASE_CACHE_STATE=0
 }
 
-render_status_overview
-if ((! tui_enabled)); then
-  printf '%s  Enter=默认 · a=全部执行 · Ctrl-C=暂停后继续%s\n' \
-    "$C_DIM" "$C_RESET" >&2
-fi
+flow_run_action() {
+  case "$1" in
+    tag) flow_action_tag ;;
+    changelog) flow_action_changelog ;;
+    commit) flow_action_commit ;;
+    push) flow_action_push ;;
+    release) flow_action_release ;;
+  esac
+}
 
-remote_tag_verified=0
-attempts=0
-
-while :; do
-  ((attempts += 1))
-  ((attempts <= 20)) \
-    || die '补全步骤重复执行仍未完成，请检查 Tag、changelog 和 Release 状态。'
-
-  if ! existing_ref=$(tag_ref_for_version "$version"); then
-    ui_step 'Tag' "创建并推送 annotated Tag $target_tag"
-    info "目标提交: $commit"
-    confirm "创建并推送 Tag $target_tag" Y \
-      || decline_missing "Tag $target_tag"
-
-    create_tag_and_push
-    existing_ref="$target_tag"
-    existing_tag=1
-    remote_tag_verified=1
-    continue
+flow_run_noninteractive() {
+  if [[ -n "$LOCAL_REF" ]]; then
+    ui_finish "Tag 已存在: $TAG；非交互环境不继续。" 'done'
+    return
   fi
+  TAG="v$VERSION"
+  ui_run tag "创建本地 Tag $TAG" -- \
+    git tag -a "$TAG" -m "Release $TAG" \
+    || flow_die "Tag 创建失败: $TAG"
+  ui_finish "已创建本地 Tag: $TAG；跳过推送、changelog 与 Release。" 'done'
+}
 
-  target_tag="$existing_ref"
+flow_run() {
+  local attempt=0 next_task confirm_rc action
+  flow_resolve_version
+  if ((FLOW_NONINTERACTIVE)); then
+    flow_run_noninteractive
+    return
+  fi
+  while :; do
+    attempt=$((attempt + 1))
+    ((attempt <= 20)) \
+      || flow_die '补全步骤重复执行仍未完成，请检查 Tag、changelog 和 Release 状态。'
+    ui_suspend_render
+    flow_refresh_tasks
+    ui_resume_render
+    next_task=$(flow_next_task)
+    [[ "$next_task" == "done" ]] && break
+    action=$(flow_action_label "$next_task")
+    UI_CURRENT_STEP="等待执行 · $action"
+    ui_touch
+    confirm_rc=0
+    ui_confirm "$action" || confirm_rc=$?
+    case "$confirm_rc" in
+      0) ;;
+      1)
+        task_skip "$next_task" "用户跳过"
+        ui_finish "已暂停：$action；下次运行会继续检测。" skip
+        return
+        ;;
+      *)
+        task_stop "$next_task" "用户退出"
+        ui_finish "已退出发布流程；已完成步骤会保留。" skip
+        return
+        ;;
+    esac
+    flow_run_action "$next_task"
+  done
+  flow_refresh_tasks
+  ui_finish "Release $TAG 完成 · 用时 $((SECONDS - START_TIME))s" 'done'
+}
 
-  if ((! remote_tag_verified)); then
-    remote_status=0
-    remote_tag_status "$target_tag" || remote_status=$?
+main_error() {
+  printf '✗ %s\n' "$*" >&2
+  exit 2
+}
 
-    if ((remote_status != 0)); then
-      ui_step 'Tag' "推送已有 Tag $target_tag"
-      if ((remote_status == 2)); then
-        warn '无法确认远端 Tag 状态。'
+main_usage() {
+  cat <<'EOF'
+用法:
+  ./.report-foundry/changelog/release.sh [界面选项] [交互选项] [自动化选项] [版本]
+  ./.report-foundry/changelog/release.sh --help
+
+界面:
+  --tui               尝试全屏控制台；不可交互时回退到行内输出
+  --force-tui         强制全屏控制台；没有可用终端时失败
+  --no-tui            使用简洁的逐行交互输出
+
+交互:
+  --interactive       尝试从 /dev/tty 接管输入；不可用时回退
+  --force-interactive 强制接管控制终端；不可用时失败
+  --non-interactive   不提问，只创建安全的本地 annotated Tag
+
+自动化:
+  -y, --yes, --auto   跳过逐步确认，连续执行剩余步骤
+
+控制台按键:
+  Enter  执行当前步骤
+  s      跳过当前步骤并暂停
+  a      连续执行当前及后续步骤
+  q      退出并保留已完成步骤
+  Ctrl-C 中断，下次运行继续补全
+
+环境变量:
+  NO_COLOR        禁用颜色
+  NO_TUI          默认使用行内输出
+  GITHUB_TOKEN    优先使用该 Token；未设置时从 gh auth token 读取
+EOF
+}
+
+main_set_ui_request() {
+  if [[ "$MAIN_UI_REQUEST" != "auto" && "$MAIN_UI_REQUEST" != "$1" ]]; then
+    main_error "界面参数冲突: --$MAIN_UI_REQUEST 与 --$1"
+  fi
+  MAIN_UI_REQUEST="$1"
+}
+
+main_set_interactive_request() {
+  if [[ "$MAIN_INTERACTIVE_REQUEST" != "auto" && "$MAIN_INTERACTIVE_REQUEST" != "$1" ]]; then
+    main_error "交互参数冲突: --$MAIN_INTERACTIVE_REQUEST 与 --$1"
+  fi
+  MAIN_INTERACTIVE_REQUEST="$1"
+}
+
+main_parse_args() {
+  local version_count=0
+  MAIN_UI_REQUEST="auto"
+  MAIN_INTERACTIVE_REQUEST="auto"
+  MAIN_AUTO=0
+  MAIN_VERSION_ARG=""
+  while (($# > 0)); do
+    case "$1" in
+      -h | --help)
+        main_usage
+        exit 0
+        ;;
+      --tui) main_set_ui_request tui ;;
+      --force-tui) main_set_ui_request force-tui ;;
+      --no-tui) main_set_ui_request no-tui ;;
+      -i | --interactive) main_set_interactive_request interactive ;;
+      --force-interactive) main_set_interactive_request force-interactive ;;
+      --non-interactive) main_set_interactive_request non-interactive ;;
+      -y | --yes | --auto) MAIN_AUTO=1 ;;
+      --)
+        shift
+        while (($# > 0)); do
+          ((version_count == 0)) || main_error '只能指定一个版本。'
+          MAIN_VERSION_ARG="$1"
+          version_count=1
+          shift
+        done
+        break
+        ;;
+      -*) main_error "未知选项: $1；使用 --help 查看帮助。" ;;
+      *)
+        ((version_count == 0)) || main_error '只能指定一个版本。'
+        MAIN_VERSION_ARG="$1"
+        version_count=1
+        ;;
+    esac
+    shift
+  done
+}
+
+main_can_use_tui() {
+  [[ -t 0 && -t 2 ]] && [[ "${TERM:-}" != "dumb" ]]
+}
+
+main_open_tty() {
+  { exec 0</dev/tty; } 2>/dev/null
+}
+
+main_resolve_modes() {
+  local interactive=0 tui=0
+  case "$MAIN_INTERACTIVE_REQUEST" in
+    non-interactive) interactive=0 ;;
+    force-interactive)
+      [[ -t 0 ]] || main_open_tty || main_error '--force-interactive 需要可用的控制终端（/dev/tty）。'
+      interactive=1
+      ;;
+    interactive)
+      if [[ -t 0 ]]; then
+        interactive=1
+      elif main_open_tty; then
+        interactive=1
       else
-        info '本地 Tag 已创建，远端尚未推送。'
+        printf '! --interactive 找不到控制终端，回退到非交互模式。\n' >&2
+        interactive=0
       fi
+      ;;
+    *)
+      [[ ! -t 0 ]] || interactive=1
+      ;;
+  esac
 
-      confirm "推送 Tag $target_tag" Y \
-        || decline_missing "远端 Tag $target_tag"
-
-      push_tag
-    fi
-
-    remote_tag_verified=1
+  case "$MAIN_UI_REQUEST" in
+    no-tui) tui=0 ;;
+    tui)
+      if ((interactive)) && main_can_use_tui; then
+        tui=1
+      else
+        printf '! --tui 需要可交互的 stdin 和 stderr，已回退到行内输出。\n' >&2
+      fi
+      ;;
+    force-tui)
+      [[ "$MAIN_INTERACTIVE_REQUEST" != "non-interactive" ]] \
+        || main_error '--force-tui 与 --non-interactive 不能同时使用。'
+      if ((! interactive)); then
+        main_open_tty || main_error '--force-tui 需要可用的控制终端（/dev/tty）。'
+        interactive=1
+      fi
+      main_can_use_tui || main_error '--force-tui 需要交互式 stdin 和 stderr，当前环境无法满足。'
+      tui=1
+      ;;
+    *)
+      if ((interactive)) && main_can_use_tui && [[ -z "${NO_TUI+x}" ]]; then
+        tui=1
+      fi
+      ;;
+  esac
+  if ((tui)); then
+    UI_MODE="tui"
+  else
+    UI_MODE="plain"
   fi
-
-  changelog_state=0
-  changelog_status "$version" || changelog_state=$?
-
-  if ((changelog_state == 0)); then
-    ui_step 'Changelog' "生成、提交并推送 $(notes_path "$version")"
-    confirm "生成 changelog（$(notes_path "$version")），提交并推送" Y \
-      || decline_missing "$(notes_path "$version")"
-
-    generate_changelog
-    commit_changelog
-    continue
+  FLOW_INTERACTIVE=$interactive
+  if ((interactive)); then
+    FLOW_NONINTERACTIVE=0
+  else
+    FLOW_NONINTERACTIVE=1
   fi
+  UI_AUTO=$MAIN_AUTO
+}
 
-  if ((changelog_state == 1)); then
-    ui_step 'Changelog' "提交并推送已有 $(notes_path "$version")"
-    confirm "提交并推送已有 changelog（$(notes_path "$version")）" Y \
-      || decline_missing "$(notes_path "$version") 的提交"
+release_cleanup() {
+  local status=$?
+  ui_cleanup
+  return "$status"
+}
 
-    commit_changelog
-    continue
+release_interrupt() {
+  trap - INT TERM
+  if [[ -n "$UI_CHILD_PID" ]]; then
+    kill "$UI_CHILD_PID" 2>/dev/null || true
+    wait "$UI_CHILD_PID" 2>/dev/null || true
+    UI_CHILD_PID=""
   fi
-
-  if branch_push_pending; then
-    ui_step 'Push' "推送 $branch 上未推送的提交"
-    confirm "推送分支 $branch" Y \
-      || decline_missing "分支 $branch 的推送"
-
-    push_branch
-    continue
+  if [[ -n "$UI_RUNNING_TASK" ]]; then
+    task_stop "$UI_RUNNING_TASK" "操作已中断"
   fi
+  ui_cleanup
+  printf '\n! 操作已中断；下次运行会继续检测未完成的任务。\n' >&2
+  exit 130
+}
 
-  release_state=0
-  release_status "$target_tag" || release_state=$?
-
-  if ((release_state != 0)); then
-    ui_step 'Release' "创建 GitHub Release $target_tag"
-    if ((release_state == 2)); then
-      warn '无法确认 GitHub Release 状态。'
-    else
-      info 'GitHub Release 尚未创建。'
-    fi
-
-    confirm "创建 GitHub Release $target_tag" Y \
-      || decline_missing "GitHub Release $target_tag"
-
-    create_release
-    continue
+flow_preflight() {
+  flow_load_context
+  if [[ -n "$VERSION_ARG" ]]; then
+    flow_validate_version "${VERSION_ARG#v}" \
+      || flow_die "版本格式无效: $VERSION_ARG"
   fi
+  flow_check_worktree
+}
 
-  break
-done
+main() {
+  local root
+  main_parse_args "$@"
+  ui_color_init
+  export GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 GIT_PAGER=cat PAGER=cat NO_COLOR=1
+  main_resolve_modes
+  trap release_cleanup EXIT
+  trap release_interrupt INT TERM
+  flow_require_command git
+  root=$(git rev-parse --show-toplevel 2>/dev/null) \
+    || main_error '当前目录不是 Git 仓库。'
+  cd "$root" || main_error "无法进入仓库根目录: $root"
+  git rev-parse --verify --quiet HEAD >/dev/null \
+    || main_error '仓库还没有任何提交，无法创建 Tag。'
+  ROOT="$root"
+  VERSION_ARG="$MAIN_VERSION_ARG"
+  flow_preflight
+  ui_start
+  flow_run
+}
 
-tui_auto_running=0
-tui_current_step='发布完成'
-render_status_overview
-if ((tui_enabled)); then
-  success "Release $target_tag 完成 · 用时 $((SECONDS - START_TIME))s"
-  info 'Tag、changelog 和 GitHub Release 均已就绪。'
-  tui_exit_message="✓ Release $target_tag 完成 · 用时 $((SECONDS - START_TIME))s"
-  tui_exit_kind="s"
-  tui_finish
-else
-  printf '\n' >&2
-  success "Release $target_tag 完成 · 用时 $((SECONDS - START_TIME))s"
-  info 'Tag、changelog 和 GitHub Release 均已就绪。'
-fi
+main "$@"
