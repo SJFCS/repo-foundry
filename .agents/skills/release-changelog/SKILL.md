@@ -23,6 +23,10 @@ confirm the intended version and remote before executing irreversible steps.
 `release.sh` is resumable: it checks Tag, changelog, version commit, push, and GitHub Release, then
 continues only with missing steps.
 
+Use `--tui` for the full console, `--force-tui` when a missing TTY should be an error,
+`--no-tui` for line-oriented interaction, and `--non-interactive` for a safe local Tag only.
+Inside the console, `Enter` executes, `s` skips, `a` runs all remaining steps, and `q` exits.
+
 ## Preconditions
 
 1. Confirm the requested version or derive it from commits since the latest tag.

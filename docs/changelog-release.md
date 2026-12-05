@@ -20,14 +20,17 @@ lefthook run release
 # 指定版本
 lefthook run release v3.8.0
 
-# 指定版本并跳过逐步确认
-lefthook run release -- -y v3.8.0
+# 指定版本并连续执行剩余步骤
+lefthook run release -- --auto v3.8.0
 
 # 不使用全屏 TUI，适合远程终端、日志或无交互环境
 lefthook run release -- --no-tui v3.8.0
 
 # 包装器未把 stdin 接到终端时，强制从 /dev/tty 接管输入
 lefthook run release -- --interactive v3.8.0
+
+# 强制全屏；没有可用交互终端时直接失败，不静默降级
+lefthook run release -- --force-tui v3.8.0
 
 # 直接调用脚本也可以
 ./.report-foundry/changelog/release.sh
@@ -39,9 +42,10 @@ lefthook run release -- --interactive v3.8.0
 版本号是普通位置参数，可以直接放在 `release` 后面；`--no-tui`、`-y` 等选项会被 Lefthook
 当作自身参数解析，所以必须放在 `--` 之后。
 
-`--interactive` 只适用于仍有控制终端的环境，例如编辑器任务或包装脚本。CI、SSH 命令
-执行器或没有 `/dev/tty` 的沙箱无法凭空创建交互终端，此时应使用非交互模式，或先在本地
-终端补全发布步骤。
+`--interactive` 只适用于仍有控制终端的环境，例如编辑器任务或包装脚本。`--tui` 在无法
+交互时警告并回退到行内输出；`--force-tui` 则要求 stdin 和 stderr 都是交互式终端，否则
+直接失败。CI、SSH 命令执行器或没有 `/dev/tty` 的沙箱无法凭空创建交互终端，此时应使用
+`--non-interactive`，或先在本地终端补全发布步骤。
 
 运行前确认：
 
@@ -69,18 +73,21 @@ gh auth login
 | GitHub Release 不存在  | 创建 Release，优先使用对应 CHANGELOG |
 | 全部就绪               | 直接结束，不重复创建                 |
 
+发布控制台按从上到下分为当前步骤、任务、Git、日志和底部操作区。版本号输入和确认提示
+只出现在底部独立区域；日志区只保留外部命令输出，不混入步骤说明或成功提示。
+
 交互控制：
 
-| 输入     | 作用                         |
-| -------- | ---------------------------- |
-| `Enter`  | 使用当前步骤的默认答案       |
-| `y`      | 执行当前步骤                 |
-| `n`      | 暂停；下次运行继续检查       |
-| `a`      | 连续执行当前及后续步骤       |
-| `q`      | 退出本次发布                 |
-| `Ctrl-C` | 暂停；不会破坏已经完成的步骤 |
+| 输入     | 作用                               |
+| -------- | ---------------------------------- |
+| `Enter`  | 执行当前步骤                       |
+| `s`      | 跳过当前步骤并暂停                 |
+| `a`      | 连续执行当前及后续步骤             |
+| `q`      | 退出本次发布，保留已完成步骤       |
+| `Ctrl-C` | 中断；下次运行继续检测未完成的任务 |
 
-非交互环境下只执行能安全完成的本地动作，不会擅自发布远端内容。
+`--yes` 仍作为兼容别名保留，`--auto` 是推荐写法；它们只影响 CLI 自动确认，不会把 TUI
+的 `y` 重新加回来。非交互环境下只执行能安全完成的本地动作，不会擅自发布远端内容。
 
 ## 版本号如何确定
 
@@ -145,12 +152,6 @@ CHANGELOG/assets/stats/CHANGELOG-<version>.svg
 
 这个入口适合先检查已有文件，再手工创建本地 Tag；它不会自动推送或创建 GitHub Release。
 
-## 示例输出
-
-每次发布都会生成独立的 Markdown 和统计 SVG。下面是一个真实统计卡的例子：
-
-![Release statistics example](../CHANGELOG/assets/stats/CHANGELOG-3.7.3.svg)
-
 统计卡包含提交数、贡献者、Issue 引用、破坏性变更、提交类型分布和代码增删量。数据来自
 git-cliff 上下文，不需要手工绘制。
 
@@ -212,6 +213,26 @@ gh release create "$NEXT_VERSION" \
 
 对已经推送的历史不要使用裸 `git push --force`；确实需要重写时使用
 `--force-with-lease`，并先确认影响范围。
+
+## 模块结构
+
+`release.sh` 只负责定位目录并加载模块，业务逻辑集中在 `release/flow.sh`：
+
+```text
+.report-foundry/changelog/
+├── release.sh
+└── release/
+    ├── main.sh
+    ├── flow.sh
+    └── ui/
+        ├── core.sh
+        ├── tasks.sh
+        └── screen.sh
+```
+
+`ui/tasks.sh` 提供 `task_define`、`task_start`、`task_progress`、`task_done`、`task_stop`、
+`task_skip` 和 `task_fail`；`ui/screen.sh` 负责把这些状态渲染成顶部任务窗格。Git 信息通过
+独立的 `git_view_set` 更新，不与任务状态共用变量。
 
 ## FAQ
 

@@ -18,7 +18,7 @@
 | 密钥扫描                | `.gitleaks.toml`                                                        | Gitleaks 规则与白名单                                     |
 | CHANGELOG 生成          | `.cliff.toml`                                                           | 分组、模板、作者、Issue 链接和版本范围                    |
 | 版本统计 SVG            | `.report-foundry/changelog/changelog-stats.mjs`                         | 从 git-cliff 上下文渲染统计卡                             |
-| 发布流程                | `.report-foundry/changelog/release.sh`                                  | Tag、CHANGELOG、版本提交、推送和 GitHub Release           |
+| 发布流程                | `.report-foundry/changelog/release.sh`                                  | 薄入口；业务逻辑位于 `release/flow.sh`                    |
 | 历史 CHANGELOG 批量生成 | `.report-foundry/changelog/changelog-gen-all.sh`                        | 按 Tag 区间生成或补齐统计                                 |
 | GitHub Release 自动化   | `.github/workflows/release.yml`                                         | Tag 触发的远端发布                                        |
 | 格式化与 lint           | 根目录点文件                                                            | Biome、Prettier、markdownlint、Taplo、Ruff、ShellCheck 等 |
@@ -63,7 +63,8 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 | `.cliff.toml`          | Git 历史、Tag、Issue 链接、作者信息      | Markdown 变更日志正文                            |
 | `changelog-stats.mjs`  | git-cliff 上下文和版本范围               | `CHANGELOG/assets/stats/CHANGELOG-<version>.svg` |
 | `changelog-gen-all.sh` | 仓库中的语义版本 Tag                     | 每个版本独立的 CHANGELOG 和统计 SVG              |
-| `release.sh`           | 版本号、当前分支、远端和 GitHub 登录状态 | Tag、版本提交、推送和 GitHub Release             |
+| `release.sh`           | 版本号、当前分支、远端和 GitHub 登录状态 | 加载模块并启动发布控制台                         |
+| `release/flow.sh`      | 发布状态与版本上下文                     | Tag、CHANGELOG、版本提交、推送和 GitHub Release  |
 | `changelog-view.sh`    | 已有 CHANGELOG 和语义版本 Tag            | 浏览记录并创建本地 Tag                           |
 
 发布脚本是可恢复的：每次运行都会重新检查状态，只执行仍然缺失的步骤。命令示例和故障恢复见
@@ -88,7 +89,14 @@ repo-foundry/
 │   │   ├── changelog-gen-all.sh
 │   │   ├── changelog-stats.mjs
 │   │   ├── changelog-view.sh
-│   │   └── release.sh
+│   │   ├── release.sh
+│   │   └── release/
+│   │       ├── main.sh
+│   │       ├── flow.sh
+│   │       └── ui/
+│   │           ├── core.sh
+│   │           ├── screen.sh
+│   │           └── tasks.sh
 │   └── commit/
 │       ├── README.md
 │       ├── ai/
