@@ -141,6 +141,7 @@ lefthook run release
 
 ```bash
 lefthook run release v3.8.0
+lefthook run release -- -y v3.8.0
 lefthook run release -- --no-tui v3.8.0
 ```
 

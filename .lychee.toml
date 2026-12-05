@@ -13,6 +13,9 @@ exclude = [
   "localhost",
   "127\\.0\\.0\\.1",
 ]
-
+# 忽略 CHANGELOG
+exclude_path = [
+  "CHANGELOG",
+]
 # cache_exclude_status = "429, 500.."  # 不写入缓存的 HTTP 状态码/范围；[按需配置；示例值]
 # accept = ["200..=299", "429"]  # 被视为有效的 HTTP 状态码；[默认值需核对；下面是常见配置示例]

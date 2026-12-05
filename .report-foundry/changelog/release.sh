@@ -383,12 +383,12 @@ tui_render() {
     [[ -n "$display_tag" ]] || display_tag="v${version:-?}"
     task_tag_detail="$display_tag @ $commit"
     task_log_detail="$(notes_path "$version")"
-    task_commit_detail="chore(version): bump to $display_tag"
+    task_commit_detail="chore(version): 🎉 bump to $display_tag"
     task_release_detail="GitHub Release $display_tag"
   else
     task_tag_detail='annotated tag @ 当前 HEAD'
     task_log_detail='CHANGELOG/CHANGELOG-<version>.md'
-    task_commit_detail='chore(version): bump to <tag>'
+    task_commit_detail='chore(version): 🎉 bump to <tag>'
     task_release_detail='GitHub Release <tag>'
   fi
 
@@ -774,7 +774,7 @@ SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
 usage() {
   cat <<'EOF'
 用法:
-  ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [tag 版本]
+  ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [tag 版本]
   ./.report-foundry/changelog/release.sh --help
 
 界面:
@@ -784,6 +784,7 @@ usage() {
   --interactive
              即使 stdin 不是终端，也尝试从 /dev/tty 接管输入
              适用于 Lefthook、IDE 或包装器启动但仍存在控制终端的场景
+  -y, --yes  跳过逐步确认，连续执行全部步骤
 
 交互模式:
   Enter  使用默认选项
@@ -900,11 +901,14 @@ while (($# > 0)); do
     -i | --interactive)
       interactive_requested=1
       ;;
+    -y | --yes)
+      apply_all=1
+      ;;
     --)
       shift
       while (($# > 0)); do
         if ((have_version_arg)); then
-          die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [版本]；使用 --help 查看交互说明'
+          die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [版本]；使用 --help 查看交互说明'
         fi
         version_arg="$1"
         have_version_arg=1
@@ -917,7 +921,7 @@ while (($# > 0)); do
       ;;
     *)
       if ((have_version_arg)); then
-        die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [版本]；使用 --help 查看交互说明'
+        die '用法: ./.report-foundry/changelog/release.sh [--tui|--no-tui|--interactive] [-y|--yes] [版本]；使用 --help 查看交互说明'
       fi
       version_arg="$1"
       have_version_arg=1
@@ -1779,8 +1783,8 @@ commit_changelog() {
     die "changelog 没有可提交的改动: $notes_rel"
   fi
 
-  if ! run_logged "git commit -m \"chore(version): bump to $target_tag\"" \
-    git commit -m "chore(version): bump to $target_tag"; then
+  if ! run_logged "git commit -m \"chore(version): 🎉 bump to $target_tag\"" \
+    git commit -m "chore(version): 🎉 bump to $target_tag"; then
     warn "changelog 已生成并暂存，但提交失败。"
     warn "下次运行会检测到未提交的 changelog 并继续询问。"
     exit 1

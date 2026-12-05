@@ -20,6 +20,9 @@ lefthook run release
 # 指定版本
 lefthook run release v3.8.0
 
+# 指定版本并跳过逐步确认
+lefthook run release -- -y v3.8.0
+
 # 不使用全屏 TUI，适合远程终端、日志或无交互环境
 lefthook run release -- --no-tui v3.8.0
 
@@ -33,7 +36,7 @@ lefthook run release -- --interactive v3.8.0
 ```
 
 `lefthook run release` 使用 `interactive: true`，因此全屏 TUI 的输入和终端输出保持正常。
-版本号是普通位置参数，可以直接放在 `release` 后面；`--no-tui` 等选项会被 Lefthook
+版本号是普通位置参数，可以直接放在 `release` 后面；`--no-tui`、`-y` 等选项会被 Lefthook
 当作自身参数解析，所以必须放在 `--` 之后。
 
 `--interactive` 只适用于仍有控制终端的环境，例如编辑器任务或包装脚本。CI、SSH 命令

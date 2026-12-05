@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
   <title id="title">AI-assisted commits and standardized commit conventions
   </title>
-  <desc id="desc">AI may suggest type, scope and subject, while repository policy and commitlint enforce the final format. The card lists the standard commit types, emoji and scopes used by repo-foundry.
+  <desc id="desc">AI may suggest type, scope and subject, while repository policy and commitlint enforce the final format. The card lists the standard commit types, emoji and type-specific scope examples, and explains that scopes are customizable.
   </desc>
   <defs>
     <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
@@ -43,7 +43,7 @@
       <circle cx="76" cy="207" r="3.5" fill="#22d3ee"/>
       <text x="88" y="211" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.15">STANDARD MESSAGE
       </text>
-      <text x="76" y="249" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600">feat(api): ✨ add health endpoint
+      <text x="76" y="249" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" font-weight="600">feat(auth): ✨ add OAuth login
       </text>
       <path d="M76 270H576" stroke="#94a3b8" stroke-opacity="0.12"/>
       <g>
@@ -55,7 +55,7 @@
       <g>
         <text x="198" y="293" fill="#64748b" font-size="9" font-weight="600" letter-spacing="1.05">SCOPE
         </text>
-        <text x="198" y="318" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600">api
+        <text x="198" y="318" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600">auth
         </text>
       </g>
       <g>
@@ -67,7 +67,7 @@
       <g>
         <text x="402" y="293" fill="#64748b" font-size="9" font-weight="600" letter-spacing="1.05">SUBJECT
         </text>
-        <text x="402" y="318" fill="#e2e8f0" font-size="13" font-weight="600">add health endpoint
+        <text x="402" y="318" fill="#e2e8f0" font-size="13" font-weight="600">add OAuth login
         </text>
       </g>
       <text x="76" y="343" fill="#64748b" font-size="10">Format: &lt;type&gt;(&lt;scope&gt;): &lt;gitmoji&gt; &lt;subject&gt;
@@ -88,7 +88,7 @@
       <text x="110" y="474" fill="#cbd5e1" font-size="11.5">type from the allowed list
       </text>
       <circle cx="99" cy="492" r="2.5" fill="#a78bfa"/>
-      <text x="110" y="496" fill="#cbd5e1" font-size="11.5">scope from catalog or paths
+      <text x="110" y="496" fill="#cbd5e1" font-size="11.5">scope from type rules or paths
       </text>
       <circle cx="99" cy="514" r="2.5" fill="#a78bfa"/>
       <text x="110" y="518" fill="#cbd5e1" font-size="11.5">a concise subject
@@ -213,42 +213,51 @@
       </g>
       <path d="M652 486H1124" stroke="#94a3b8" stroke-opacity="0.12"/>
       <circle cx="652" cy="507" r="3.5" fill="#22d3ee"/>
-      <text x="664" y="511" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.15">SCOPE
+      <text x="664" y="511" fill="#64748b" font-size="9.5" font-weight="600" letter-spacing="1.15">SCOPE BY TYPE
       </text>
-      <text x="1124" y="511" text-anchor="end" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">optional · comma-separated
+      <text x="1124" y="511" text-anchor="end" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">optional · custom allowed
       </text>
-      <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">
-        <rect x="652" y="526" width="62" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.22"/>
-        <text x="683" y="544" text-anchor="middle" fill="#a5f3fc">api
-        </text>
-        <rect x="722" y="526" width="54" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.22"/>
-        <text x="749" y="544" text-anchor="middle" fill="#a5f3fc">ui
-        </text>
-        <rect x="784" y="526" width="66" height="28" rx="14" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.22"/>
-        <text x="817" y="544" text-anchor="middle" fill="#a5f3fc">utils
-        </text>
-        <text x="866" y="544" fill="#475569" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="9.5">general scope catalog
-        </text>
-      </g>
       <g font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
-        <text x="652" y="582" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">chore
+        <text x="652" y="551" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">chore
         </text>
-        <text x="708" y="582" fill="#cbd5e1" font-size="11">📦 packaging · 🤖 ci · 📝 logging
+        <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">
+          <rect x="716" y="534" width="82" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+          <text x="757" y="551" text-anchor="middle" fill="#ddd6fe">📦 packaging
+          </text>
+          <rect x="806" y="534" width="52" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+          <text x="832" y="551" text-anchor="middle" fill="#ddd6fe">🤖 ci
+          </text>
+          <rect x="866" y="534" width="74" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+          <text x="903" y="551" text-anchor="middle" fill="#ddd6fe">📝 logging
+          </text>
+          <rect x="948" y="534" width="58" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+          <text x="977" y="551" text-anchor="middle" fill="#ddd6fe">📦 deps
+          </text>
+          <rect x="1014" y="534" width="70" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+          <text x="1049" y="551" text-anchor="middle" fill="#ddd6fe">🔖 version
+          </text>
+        </g>
+        <text x="652" y="591" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">test
         </text>
-        <text x="708" y="604" fill="#94a3b8" font-size="11">📦 deps · 🔖 version
+        <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">
+          <rect x="716" y="574" width="72" height="26" rx="13" fill="#0e1e34" stroke="#34d399" stroke-opacity="0.22"/>
+          <text x="752" y="591" text-anchor="middle" fill="#a7f3d0">e2eTest
+          </text>
+          <rect x="796" y="574" width="72" height="26" rx="13" fill="#0e1e34" stroke="#34d399" stroke-opacity="0.22"/>
+          <text x="832" y="591" text-anchor="middle" fill="#a7f3d0">unitTest
+          </text>
+        </g>
+        <text x="652" y="631" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">docs
         </text>
-        <text x="652" y="638" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">test
+        <rect x="716" y="614" width="62" height="26" rx="13" fill="#0e1e34" stroke="#a78bfa" stroke-opacity="0.22"/>
+        <text x="747" y="631" text-anchor="middle" fill="#ddd6fe" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">design
         </text>
-        <text x="708" y="638" fill="#cbd5e1" font-size="11">e2eTest · unitTest
+        <rect x="652" y="654" width="472" height="60" rx="12" fill="#0e1e34" stroke="#22d3ee" stroke-opacity="0.38" stroke-dasharray="4 4"/>
+        <text x="668" y="674" fill="#67e8f9" font-size="9.5" font-weight="650" letter-spacing="1.05">CUSTOM SCOPE
         </text>
-        <text x="652" y="670" fill="#c4b5fd" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">docs
-        </text>
-        <text x="708" y="670" fill="#cbd5e1" font-size="11">scope optional · path rule fills the type
+        <text x="668" y="696" fill="#cbd5e1" font-size="10.5">Any project scope works. Edit policy.cjs to tailor choices by type.
         </text>
       </g>
-      <path d="M652 692H1124" stroke="#94a3b8" stroke-opacity="0.12"/>
-      <text x="652" y="716" fill="#64748b" font-size="10.5">Path rules may prefill scope. The canonical list lives in policy.cjs.
-      </text>
     </g>
   </g>
 </svg>
