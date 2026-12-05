@@ -1,5 +1,7 @@
 # gitmoji — the full set, and the tooling that has to accept it
 
+> Vendored reference only. The active repository convention puts the type before the gitmoji.
+
 The commit rule lives in `../SKILL.md`: **every commit opens with a gitmoji, then the
 Conventional Commits header.** This file is the lookup table and the tooling escape hatches — read
 it when you need the right glyph for an intention, or when a parser in the repo rejects the format.

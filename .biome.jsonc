@@ -2,8 +2,8 @@
   // Biome 负责 JavaScript、TypeScript、CSS、JSON、JSONC 和 YAML。
   // 配置放在仓库根目录，Biome、编辑器扩展和 Lefthook 会自动发现。
   //
-  // Markdown/MDX 由 Prettier + markdownlint-cli2 负责，不在这里重复启用，
-  // 避免多个工具争抢同一批文件，产生反复改写。
+  // Markdown 由 Biome、zhfmt、markdownlint-cli2 顺序处理；MDX 由 Prettier 负责。
+  // 具体命令只在 .lefthook.yaml 中维护，避免多处配置漂移。
 
   "formatter": {
     "enabled": true,

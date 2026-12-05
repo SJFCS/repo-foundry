@@ -46,7 +46,7 @@ gh release create "$NEXT_VERSION" \
   `CHANGELOG_NEW_CONTRIBUTORS="$(./tool/changelog-contributors.sh --range <范围>)"`
   注入，或使用 `--output` 保留 footer。
 - tag 必须是语义化版本，推荐 `vX.Y.Z`。
-- 发版提交用 `chore(version):`；`cliff.toml` 会跳过这类提交，不会进入下一版 changelog。
+- 发版提交用 `chore(version):`；`.cliff.toml` 会跳过这类提交，不会进入下一版 changelog。
 
 ## FAQ
 
@@ -80,7 +80,7 @@ git tag
 
 ### 为什么 changelog 少了某些提交
 
-`cliff.toml` 里开了：
+`.cliff.toml` 里开了：
 
 ```toml
 conventional_commits = true

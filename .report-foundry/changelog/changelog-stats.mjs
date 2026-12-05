@@ -6,7 +6,7 @@ import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const DEFAULT_CONFIG = resolve(ROOT_DIR, "cliff.toml");
+const DEFAULT_CONFIG = resolve(ROOT_DIR, ".cliff.toml");
 const DEFAULT_TEMPLATE = resolve(ROOT_DIR, "CHANGELOG/assets/release-stats-template.svg");
 
 function printHelp() {
@@ -19,7 +19,7 @@ Options:
   --unreleased        Use commits after the latest tag
   --tag <tag>         Override the version used in the SVG
   --range <range>     Git range passed to git-cliff (for example v1.2.2..v1.2.3)
-  --config <path>     git-cliff config (default: cliff.toml)
+  --config <path>     git-cliff config (default: .cliff.toml)
   --template <path>   SVG template (default: CHANGELOG/assets/release-stats-template.svg)
   --output <path>     Output SVG (default: CHANGELOG/assets/stats/CHANGELOG-<version>.svg)
   --embed <path>      Insert or refresh the stats card in a CHANGELOG Markdown file

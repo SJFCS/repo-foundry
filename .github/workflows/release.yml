@@ -27,10 +27,10 @@ jobs:
       - name: Generate release notes
         uses: orhun/git-cliff-action@v4
         with:
-          config: cliff.toml
+          config: .cliff.toml
           args: --latest --strip all
           # 只为最新一个 tag生成变更（而不是全部历史）。
-          # 去掉输出中的 header 和 footer（即 cliff.toml 里 [changelog] 的 header 和 footer 部分），只保留 body 内容（各个版本段落）。
+          # 去掉输出中的 header 和 footer（即 .cliff.toml 里 [changelog] 的 header 和 footer 部分），只保留 body 内容（各个版本段落）。
         env:
           OUTPUT: CHANGELOG.md # 不保存到 git
 

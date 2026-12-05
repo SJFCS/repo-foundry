@@ -3,15 +3,15 @@
 # 沿袭 cocogitto 的风格并加以优化，结合 github 的风格获取用户和新贡献者，github专属可以配置关闭
 # ---------------------------------------------------------------------------
 [changelog]
-# A Tera template to be rendered as the changelog's footer.
-# See https://keats.github.io/tera/#getting-started
-header = """
+  # A Tera template to be rendered as the changelog's footer.
+  # See https://keats.github.io/tera/#getting-started
+  header = """
 # Changelog\n
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.\n
 """
-# A Tera template to be rendered for each release in the changelog.
-# See https://keats.github.io/tera/#getting-started
-body = """
+  # A Tera template to be rendered for each release in the changelog.
+  # See https://keats.github.io/tera/#getting-started
+  body = """
 {%- set_global repo = get_env(name="CHANGELOG_REPO", default=self::repo_url()) -%}
 ---
 
@@ -90,58 +90,58 @@ body = """
 {%- endif %}
 <!-- markdownlint-disable-file MD033 -->
 """
-# A Tera template to be rendered as the changelog's footer.
-# git-cliff 在这里只做一件事：读取环境变量 CHANGELOG_NEW_CONTRIBUTORS。
-# 变量为空时整段（包括 New Contributors 标题）都不会输出。
-# See https://keats.github.io/tera/#getting-started
-footer = """
+  # A Tera template to be rendered as the changelog's footer.
+  # git-cliff 在这里只做一件事：读取环境变量 CHANGELOG_NEW_CONTRIBUTORS。
+  # 变量为空时整段（包括 New Contributors 标题）都不会输出。
+  # See https://keats.github.io/tera/#getting-started
+  footer = """
 """
-# Remove leading and trailing whitespaces from the changelog's body.
-trim = true
+  # Remove leading and trailing whitespaces from the changelog's body.
+  trim = true
 [git]
-# Parse commits according to the conventional commits specification.
-# See https://www.conventionalcommits.org
-conventional_commits = true
-# Exclude commits that do not match the conventional commits specification.
-filter_unconventional = true
-# Split commits on newlines, treating each line as an individual commit.
-split_commits = false
-# Extract issue references from commit messages, including footers such as
-# "refs #1", "closed #2" and "fixes #3". The second parser also handles bare
-# references and the remaining numbers in lists such as "#1, #2".
-# `$REPO` is replaced with CHANGELOG_REPO by the issue_links template macro.
-link_parsers = [
-  { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
-  { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
-]
-# An array of regex based parsers for extracting data from the commit message.
-# Assigns commits to groups.
-# Optionally sets the commit's scope and can decide to exclude commits from further processing.
-# 保持和 .commitlintrc.cjs 统一
-commit_parsers = [
-  { message = "^feat", group = "✨ Features" },
-  { message = "^fix", group = "🐛 Bug Fixes" },
-  { message = "^doc", group = "📝 Documentation" },
-  { message = "^perf", group = "⚡️ Performance" },
-  { message = "^refactor", group = "💡 Refactoring" },
-  { message = "^style", group = "💄 Style" },
-  { message = "^revert", group = "⏪ Revert" },
-  { message = "^test", group = "✅ Tests" },
-  { message = "^chore\\(version\\):", skip = true },
-  { message = "^chore", group = "🔧 Miscellaneous Chores" },
-  { body = "(?i)security", group = "🚨 Security" },
-]
-# Exclude commits that are not matched by any commit parser.
-# 是否过滤掉没有匹配任何 commit_parsers 规则的提交。
-filter_commits = false
-# Order releases topologically instead of chronologically.
-# 控制 Release 的排序方式。
-# false	按时间顺序
-# true	按 Git 拓扑顺序
-topo_order = false
-# Order of commits in each group/release within the changelog.
-# Allowed values: newest, oldest
-# 控制同一个 Release 分组内的 Commit 排序。
-# newest	新提交在前
-# oldest	旧提交在前
-sort_commits = "oldest"
+  # Parse commits according to the conventional commits specification.
+  # See https://www.conventionalcommits.org
+  conventional_commits = true
+  # Exclude commits that do not match the conventional commits specification.
+  filter_unconventional = true
+  # Split commits on newlines, treating each line as an individual commit.
+  split_commits = false
+  # Extract issue references from commit messages, including footers such as
+  # "refs #1", "closed #2" and "fixes #3". The second parser also handles bare
+  # references and the remaining numbers in lists such as "#1, #2".
+  # `$REPO` is replaced with CHANGELOG_REPO by the issue_links template macro.
+  link_parsers = [
+    { pattern = '(?i)\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?):?[ \t]*#(\d+)', href = "$$REPO/issues/$2", text = "$1 #$2" },
+    { pattern = '(?:^|[\s(,;])#(\d+)', href = "$$REPO/issues/$1", text = "#$1" },
+  ]
+  # An array of regex based parsers for extracting data from the commit message.
+  # Assigns commits to groups.
+  # Optionally sets the commit's scope and can decide to exclude commits from further processing.
+  # 保持和 .commitlintrc.cjs 统一
+  commit_parsers = [
+    { message = "^feat", group = "✨ Features" },
+    { message = "^fix", group = "🐛 Bug Fixes" },
+    { message = "^doc", group = "📝 Documentation" },
+    { message = "^perf", group = "⚡️ Performance" },
+    { message = "^refactor", group = "💡 Refactoring" },
+    { message = "^style", group = "💄 Style" },
+    { message = "^revert", group = "⏪ Revert" },
+    { message = "^test", group = "✅ Tests" },
+    { message = "^chore\\(version\\):", skip = true },
+    { message = "^chore", group = "🔧 Miscellaneous Chores" },
+    { body = "(?i)security", group = "🚨 Security" },
+  ]
+  # Exclude commits that are not matched by any commit parser.
+  # 是否过滤掉没有匹配任何 commit_parsers 规则的提交。
+  filter_commits = false
+  # Order releases topologically instead of chronologically.
+  # 控制 Release 的排序方式。
+  # false	按时间顺序
+  # true	按 Git 拓扑顺序
+  topo_order = false
+  # Order of commits in each group/release within the changelog.
+  # Allowed values: newest, oldest
+  # 控制同一个 Release 分组内的 Commit 排序。
+  # newest	新提交在前
+  # oldest	旧提交在前
+  sort_commits = "oldest"

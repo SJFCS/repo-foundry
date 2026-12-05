@@ -1,5 +1,7 @@
 # Evals — git-workflow
 
+> Vendored reference only. This skill is not active in this repository.
+
 These are routing and capability checks for the `git-workflow` skill. Run them with the repo's eval
 harness: load `cases.yaml`, fire each `should_trigger` and `should_not_trigger` prompt at the router,
 and confirm the trigger ones select `git-workflow` while the negatives route to their stated sibling

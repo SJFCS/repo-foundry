@@ -1,7 +1,3 @@
-# 忽略个人编辑器状态，但保留团队共享的推荐插件清单。
-.vscode/*
-!.vscode/extensions.json
-
 **/**/charts/
 
 *.img
@@ -43,6 +39,10 @@ override.tf.json
 .terraformrc
 terraform.rc
 
-# .ruff_cache
+##### 自定义 #####
 .ruff_cache
 .build
+# 忽略个人编辑器状态，但保留团队共享的推荐插件清单。
+.vscode/*
+!.vscode/extensions.json
+.lycheecache

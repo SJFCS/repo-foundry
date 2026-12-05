@@ -2,8 +2,8 @@
 
 相关文档：
 
-- [AI 提交助手与 czg 自定义说明](ai.md)
-- [Lefthook 提交钩子](lefthook.md)
+- [AI 提交摘要](../../README.md#ai-提交摘要可选)
+- [Lefthook 提交钩子](../../docs/lefthook.md)
 
 ## 分层
 

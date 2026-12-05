@@ -92,10 +92,16 @@ pre-commit:
           # ------------------------------------------------------
           # MDX
           # ------------------------------------------------------
-          - name: mdx-format
+          - name: mdx
             glob: "*.mdx"
-            stage_fixed: true
-            run: mise exec -- prettier --write {staged_files}
+            group:
+              jobs:
+                - name: mdx-format
+                  stage_fixed: true
+                  run: mise exec -- prettier --write {staged_files}
+                - name: markdown-linkcheck
+                  interactive: true
+                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
 
           # ------------------------------------------------------
           # Markdown
@@ -108,7 +114,6 @@ pre-commit:
                   stage_fixed: true
                   run: mise exec -- biome check --write {staged_files}
 
-                # https://github.com/lxl66566/zhfmt
                 - name: zhfmt
                   stage_fixed: true
                   run: mise exec -- zhfmt {staged_files}
@@ -116,6 +121,10 @@ pre-commit:
                 - name: markdown-lint
                   stage_fixed: true
                   run: mise exec -- markdownlint-cli2 --fix {staged_files}
+
+                - name: markdown-linkcheck
+                  interactive: true
+                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
 
           # ------------------------------------------------------
           # Go
@@ -186,3 +195,8 @@ commit-msg:
   commands:
     commitlint:
       run: mise exec -- commitlint --edit "{1}"
+
+# pre-push:
+#   commands:
+#     test:
+#       run: mise run test

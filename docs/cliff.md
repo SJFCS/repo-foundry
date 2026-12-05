@@ -1,16 +1,16 @@
 只处理 v0.1.0 之后、v0.2.0 之前的提交。
 git cliff --offline\
---config cliff.toml\
+--config .cliff.toml\
 --tag v0.2.0\
 "v0.1.0..v0.2.0" > CHANGELOG/CHANGELOG-0.2.0.md
 
 git cliff --offline\
---config cliff.toml\
+--config .cliff.toml\
 --tag v0.2.0
 
 筛选 git-cliff 认为哪些 tag 是“有效 tag”。这里写死了只匹配 v0.1.0 这一个 tag。
 git cliff --offline\
---config cliff.toml\
+--config .cliff.toml\
 --tag-pattern '^v0\.1\.0$'\
 --latest\
 --tag v0.1.0 > CHANGELOG/CHANGELOG-0.1.0.md
@@ -21,30 +21,28 @@ git-cliff 本身对预发布 tag 没有限制，它通过 tag_pattern（正则�
 
 ## 逻辑
 
-cliff.toml:49 的 commit_author 逻辑是：
+`.cliff.toml:49` 的 commit_author 逻辑是：
 
-1. 有 commit.remote.username → 输出 [@SJFCS](...)
+1. 有 commit.remote.username → 输出 `@SJFCS`
 2. 查不到 → 回退 commit.author.name，也就是 SongJinfeng
 
 git-cliff 只能通过 GitHub API 拿到远端已有 commit 的作者账号；本地未推送的 commit 没有 remote 信息，所以回退成姓名。
 
 处理方式：先 git push，再重新生成 changelog。如果 push 后仍然没有，再检查该 author 邮箱是否绑定 GitHub 账号，或 GitHub API token / 限流。
-Worked for 21s • 15:54
 
 ## 查看
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" git cliff --config ./cliff.toml | bat -l md
+GITHUB_TOKEN="$(gh auth token)" git cliff --config ./.cliff.toml | bat -l md
 
 # 完全不联网时使用 --offline
 
-git cliff --offline --config ./cliff.toml -o CHANGELOG.md
+git cliff --offline --config ./.cliff.toml -o CHANGELOG.md
 ```
 
 ## 版本统计 SVG
 
-生产入口使用 `cliff.toml`。`statistics.toml` 仅保留为 Markdown 文本统计的参考配置，
-不会生成图形资源。
+生产入口使用 `.cliff.toml`；版本统计 SVG 由 `changelog-stats.mjs` 生成。
 
 统计卡采用“固定 SVG 模板 + git-cliff 上下文”的方式生成：
 

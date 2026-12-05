@@ -83,7 +83,7 @@ docs: refresh repository guide
 
 <h3 align="center">02 · 让历史自动成文</h3>
 
-`cliff.toml` 定义分组、作者、Issue 链接和 Markdown 模板。历史 CHANGELOG 按版本保存在
+`.cliff.toml` 定义分组、作者、Issue 链接和 Markdown 模板。历史 CHANGELOG 按版本保存在
 `CHANGELOG/`，每个文件只覆盖相邻 Tag 之间的提交。
 
 ```bash
@@ -156,13 +156,13 @@ git commit -m "docs: add project README"
 确认工作区干净并已推送当前分支，然后运行：
 
 ```bash
-./.report-foundry/release.sh
+./.report-foundry/changelog/release.sh
 ```
 
 也可以直接指定版本：
 
 ```bash
-./.report-foundry/release.sh v3.6.0
+./.report-foundry/changelog/release.sh v3.6.0
 ```
 
 <a name="commands"></a>
@@ -170,13 +170,15 @@ git commit -m "docs: add project README"
 
 | 命令                                                          | 作用                                                          |
 | ------------------------------------------------------------- | ------------------------------------------------------------- |
-| `lefthook install`                                            | 安装本地 Git 钩子                                             |
-| `./.report-foundry/release.sh`                                | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
-| `./.report-foundry/release.sh --no-tui`                       | 使用行内输出，适合不支持全屏 TUI 的终端                       |
+| `mise run setup`                                              | 安装工具并初始化本地 Git 钩子                                 |
+| `mise run verify`                                             | 运行测试、Hook 校验、ShellCheck、Markdown、链接和密钥扫描     |
+| `mise run verify:quick`                                       | 运行适合 pre-push 的快速校验                                  |
+| `./.report-foundry/changelog/release.sh`                      | 进入 Tag → CHANGELOG → Push → GitHub Release 的交互式发布流程 |
+| `./.report-foundry/changelog/release.sh --no-tui`             | 使用行内输出，适合不支持全屏 TUI 的终端                       |
 | `./.report-foundry/changelog/changelog-gen-all.sh`            | 为所有历史语义版本生成 CHANGELOG                              |
 | `node .report-foundry/changelog/changelog-stats.mjs --latest` | 生成最新版本的统计 SVG                                        |
 | `./.report-foundry/changelog/changelog-view.sh`               | 浏览 CHANGELOG 并创建版本 Tag                                 |
-| `./.report-foundry/issue-github-czg.sh`                       | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
+| `./.report-foundry/commit/issue-github-czg.sh`                | 选择 GitHub Issue 并生成 `closes` / `refs` 引用               |
 | `node --test .report-foundry/commit/tests`                    | 运行提交规则、AI 解析与上下文适配测试                         |
 | `LEFTHOOK_EXCLUDE=czg git commit`                             | 临时跳过交互式提交步骤，保留 `commitlint` 校验                |
 | `CZG_NO_RULES=1 git commit`                                   | 临时关闭路径规则自动填充                                      |
@@ -193,14 +195,16 @@ git commit -m "docs: add project README"
 | `.report-foundry/commit/prepare-commit-msg.sh`  | Lefthook 调用的 Bash 环境准备入口                      |
 | `.report-foundry/commit/commit.cjs`             | 唯一的交互式提交入口                                   |
 | `.lefthook.yaml`                                | 提交钩子的执行顺序、命令配置与内嵌 prek 检查清单       |
-| `biome.jsonc`、`.prettierrc.json` 等            | 根目录格式化工具配置                                   |
-| `FORMATTING.md`                                 | 格式化流程、依赖安装与注意事项                         |
+| `.biome.jsonc`、`.prettierrc.yaml` 等           | 根目录格式化工具配置                                   |
+| `docs/FORMATTING.md`                            | 格式化流程、依赖安装与注意事项                         |
 | `.gitleaks.toml`                                | 密钥扫描规则与白名单                                   |
-| `cliff.toml`                                    | CHANGELOG 分组、模板、Issue 链接和版本范围             |
+| `.cliff.toml`                                   | CHANGELOG 分组、模板、Issue 链接和版本范围             |
 | `.report-foundry/changelog/changelog-stats.mjs` | 从 git-cliff JSON 渲染版本统计 SVG                     |
-| `CHANGELOG/assets/templates/`                   | CHANGELOG 的 SVG 模板                                  |
+| `CHANGELOG/assets/release-stats-template.svg`   | CHANGELOG 的版本统计 SVG 模板                          |
+| `.report-foundry/verify.sh`                     | 本地、pre-push、CI 与 Agent 共用的校验入口             |
+| `.github/workflows/ci.yml`                      | Push / Pull Request 的仓库校验                         |
 | `.github/workflows/release.yml`                 | 版本 Tag 触发的 GitHub Release                         |
-| `.report-foundry/release.sh`                    | 发布状态检查、补全与 GitHub Release 创建               |
+| `.report-foundry/changelog/release.sh`          | 发布状态检查、补全与 GitHub Release 创建               |
 
 ### AI 提交摘要（可选）
 
@@ -230,19 +234,26 @@ git commit -m "docs: update README"
 ```text
 repo-foundry/
 ├── .agents/
-│   └── skills/                 # 面向 Agent 的仓库操作约定
+│   ├── agents/
+│   │   └── reviewer.md         # 只读审查契约
+│   ├── skills/
+│   │   ├── commit-pipeline/
+│   │   ├── release-changelog/
+│   │   └── repo-foundry-maintenance/
+│   └── README.md               # Skill 与 Agent 资产说明
 ├── .github/
 │   └── workflows/
+│       ├── ci.yml              # Push / Pull Request 校验
 │       └── release.yml         # Tag 触发的 GitHub Release
 ├── .report-foundry/
-│   ├── release.sh              # 可恢复的发布控制台
 │   ├── changelog/
 │   │   ├── changelog-gen-all.sh # 生成全部历史 CHANGELOG
 │   │   ├── changelog-stats.mjs # 渲染版本统计 SVG
-│   │   └── changelog-view.sh   # 浏览 CHANGELOG 并创建 Tag
-│   ├── issue-github-czg.sh     # 从 GitHub Issue 生成提交引用
+│   │   ├── changelog-view.sh   # 浏览 CHANGELOG 并创建 Tag
+│   │   └── release.sh          # 可恢复的发布控制台
 │   └── commit/
 │       ├── README.md           # 提交模块架构与规则说明
+│       ├── issue-github-czg.sh # 从 GitHub Issue 生成提交引用
 │       ├── prepare-commit-msg.sh # Lefthook Bash 入口与等待动画
 │       ├── commit.cjs          # 唯一提交入口
 │       ├── policy.cjs          # 提交规则的唯一事实来源
@@ -253,24 +264,25 @@ repo-foundry/
 │       └── ai/                 # AI 请求、Prompt 与响应解析
 ├── CHANGELOG/                  # 按版本归档的变更记录
 │   └── assets/
-│       ├── stats/              # 每版独立的统计 SVG
-│       └── templates/          # 统计卡 SVG 模板
+│       ├── release-stats-template.svg # 统计卡 SVG 模板
+│       └── stats/              # 每版独立的统计 SVG
 ├── docs/
 │   ├── assets/                 # README 横幅与工作流 SVG
 │   └── *.md                    # 工具配置与操作说明
+├── vendor/
+│   ├── README.md               # 第三方资产说明
+│   └── skills/git-workflow/    # 已归档、不会自动加载的通用 Git skill
 ├── .gitleaks.toml
-├── cliff.toml
+├── .cliff.toml
 ├── .commitlintrc.cjs           # commitlint / cz-git 适配入口
-├── CONTRIBUTING.md
-├── FORMATTING.md               # 格式化流程与配置说明
-├── biome.jsonc                 # JS / TS / CSS / JSON / YAML
-├── .prettierrc.json            # Markdown / MDX 排版
-├── .prettierignore             # Prettier 忽略规则
-├── .markdownlint-cli2.jsonc    # Markdown lint
+├── .biome.jsonc                # JS / TS / CSS / JSON / YAML
+├── .prettierrc.yaml            # Markdown / MDX 排版
+├── .markdownlint-cli2.yaml     # Markdown lint
+├── .mise.toml                  # 工具版本与统一任务
 ├── .shellcheckrc               # Shell 静态检查
-├── taplo.toml                  # TOML
-├── rustfmt.toml                # Rust
-├── ruff.toml                   # Python
+├── .taplo.toml                 # TOML
+├── .ruff.toml                  # Python
+├── AGENTS.md                   # Agent 的项目事实与红线
 └── .lefthook.yaml
 ```
 
@@ -280,11 +292,11 @@ repo-foundry/
 - [版本、Tag 与 GitHub Release](<docs/Tag 与 GitHub Release.md>)
 - [git-cliff 配置与工作流](docs/cliff.md)
 - [提交模块（czg + commitlint）](./.report-foundry/commit/README.md)
-- [代码与文档格式化](FORMATTING.md)
-- [Lefthook 提交钩子](./.report-foundry/commit/lefthook.md)
-- [AI 提交助手](./.report-foundry/commit/ai.md)
+- [代码与文档格式化](docs/FORMATTING.md)
+- [Lefthook 提交钩子](docs/lefthook.md)
+- [AI 提交摘要](#ai-提交摘要可选)
+- [Agent 项目规则](AGENTS.md)
 - [Bitwarden CLI Touch ID](docs/bitwarden-cli-touchid.md)
-- [参与贡献](CONTRIBUTING.md)
 
 <h2 align="center">设计原则</h2>
 

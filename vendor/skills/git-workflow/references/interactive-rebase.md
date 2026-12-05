@@ -1,5 +1,7 @@
 # Interactive rebase — cleaning history before review
 
+> Vendored reference only. This repository's active commit policy is in `AGENTS.md`.
+
 The everyday path is one clean conventional commit per change. Reach for this only when a branch has
 accumulated scratch commits you need to collapse, reorder, reword, or drop before a PR. This is a
 private-branch operation: only rewrite history nobody else has built on.

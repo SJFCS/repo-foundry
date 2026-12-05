@@ -11,11 +11,12 @@
   "npm:@commitlint/cli"        = "latest"
 
   # JavaScript / TypeScript / CSS / JSON / YAML / Markdown / MDX(biom2.7)
-  "npm:@biomejs/biome"     = "latest"
-  "npm:prettier"           = "latest"
-  "npm:markdownlint-cli2"  = "latest"
-  "github:lxl66566/zhfmt"  = "latest"
-  "aqua:yannh/kubeconform" = "latest"
+  "npm:@biomejs/biome"      = "latest"
+  "npm:prettier"            = "latest"
+  "npm:markdownlint-cli2"   = "latest"
+  "github:lxl66566/zhfmt"   = "latest"
+  "aqua:lycheeverse/lychee" = "latest"
+  "aqua:yannh/kubeconform"  = "latest"
 
   # Go/Shell/TOML/Terraform/Python
   "go:golang.org/x/tools/cmd/goimports" = "latest"

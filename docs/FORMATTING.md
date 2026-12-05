@@ -6,53 +6,53 @@
 
 ## 文件类型与工具
 
-| 文件类型            | 工具                         | 根目录配置                                                        | 说明                             |
-| ------------------- | ---------------------------- | ----------------------------------------------------------------- | -------------------------------- |
-| JS / JSX / TS / TSX | Biome                        | `biome.jsonc`                                                     | 格式化                           |
-| CSS / SCSS          | Biome                        | `biome.jsonc`                                                     | 格式化                           |
-| JSON / JSONC / YAML | Biome                        | `biome.jsonc`                                                     | 格式化                           |
-| Markdown / MDX      | Prettier + markdownlint-cli2 | `.prettierrc.json`、`.prettierignore`、`.markdownlint-cli2.jsonc` | MDX 只排版，Markdown 再执行 lint |
-| Go                  | gofmt + goimports            | 无，使用语言标准格式                                              | 格式化并整理 imports             |
-| Shell               | shfmt + shellcheck           | `.shellcheckrc`                                                   | shfmt 格式化，shellcheck 检查    |
-| TOML                | Taplo                        | `taplo.toml`                                                      | 格式化                           |
-| Terraform / HCL     | terraform fmt                | 无，使用 Terraform 标准格式                                       | 格式化                           |
-| Rust                | rustfmt                      | `rustfmt.toml`                                                    | 格式化                           |
-| Python              | Ruff                         | `ruff.toml`                                                       | 格式化并自动修复低风险规则       |
+| 文件类型            | 工具                         | 根目录配置                                | 说明                          |
+| ------------------- | ---------------------------- | ----------------------------------------- | ----------------------------- |
+| JS / JSX / TS / TSX | Biome                        | `.biome.jsonc`                            | 格式化                        |
+| CSS / SCSS          | Biome                        | `.biome.jsonc`                            | 格式化                        |
+| JSON / JSONC / YAML | Biome                        | `.biome.jsonc`                            | 格式化                        |
+| Markdown            | Biome + zhfmt + markdownlint | `.biome.jsonc`、`.markdownlint-cli2.yaml` | 依次排版、中文格式化、lint    |
+| MDX                 | Prettier                     | `.prettierrc.yaml`                        | 只排版，不执行 Markdown lint  |
+| Go                  | goimports                    | 无，使用语言标准格式                      | 整理 imports                  |
+| Shell               | shfmt + shellcheck           | `.shellcheckrc`                           | shfmt 格式化，shellcheck 检查 |
+| TOML                | Taplo                        | `.taplo.toml`                             | 格式化                        |
+| Terraform / HCL     | terraform fmt                | 无，使用 Terraform 标准格式               | 格式化                        |
+| Rust                | 未接入                       | 无                                        | 当前 Hook 不处理 Rust         |
+| Python              | Ruff                         | `.ruff.toml`                              | 格式化并自动修复低风险规则    |
 
-Markdown 的 Prettier 与 markdownlint-cli2 必须按顺序执行；Ruff 的 format 与 check
-也必须按顺序执行。`.lefthook.yaml` 已通过 `parallel: false` 保证同一批命令串行运行，
-避免两个工具同时改写同一个文件。MDX 包含 JSX 语法，markdownlint 无法可靠解析，
-因此只由 Prettier 处理。
+Markdown 的 Biome、zhfmt 与 markdownlint-cli2 必须按顺序执行；Ruff 的 format 与 check
+也必须按顺序执行。`.lefthook.yaml` 通过分组串行保证同一批命令依次运行，避免多个工具
+同时改写同一个文件。MDX 包含 JSX 语法，markdownlint 无法可靠解析，因此只由 Prettier 处理。
 
 ## 配置说明
 
 ### Biome
 
-`biome.jsonc` 只处理 JS、TS、CSS、JSON 和 YAML，Markdown 交给 Prettier 与
-markdownlint-cli2，避免同一文件被三套规则反复改写。
+`.biome.jsonc` 负责 JS、TS、CSS、JSON、YAML 和 Markdown；MDX 由 Prettier 处理，
+以避免同一文件被多套规则反复改写。
 
-- 使用 4 空格缩进、100 字符行宽和 LF 换行，贴近仓库现有代码。
-- JavaScript 使用单引号、按需分号和尾随逗号。
-- 提交钩子只执行 `biome format`，不会用 lint 结果阻塞历史代码；如需严格 lint，
+- 缩进、行宽和换行由 `.biome.jsonc` 统一控制。
+- 提交钩子执行 `biome check --write`，只处理本次暂存文件。
+- 不会用全仓库 lint 结果阻塞历史代码；如需严格 lint，
   可另加 `biome check` 命令。
 - Biome 的 YAML 支持取决于安装版本。如果当前版本不支持 YAML，请把
   `*.yaml`、`*.yml` 从 Biome 的 `glob` 中移除，改用 Prettier。
 
 ### Prettier
 
-`.prettierrc.json` 只负责 Markdown/MDX：
+`.prettierrc.yaml` 只负责 MDX：
 
 - `printWidth: 100` 控制排版宽度。
 - `proseWrap: preserve` 保留作者的段落换行，避免中文文档被强行重排。
 - `tabWidth: 2` 用于列表和嵌套结构。
 - `endOfLine: lf` 与仓库的 `.gitattributes` 保持一致。
 
-`.prettierignore` 排除依赖、构建产物和第三方代码。Prettier 从仓库根目录执行时会
-自动加载这两个文件，Lefthook 无需重复传入 `--config` 或 `--ignore-path`。
+Prettier 从仓库根目录执行时会自动加载 `.prettierrc.yaml`，Lefthook 无需重复传入
+`--config`。
 
 ### markdownlint-cli2
 
-`.markdownlint-cli2.jsonc` 启用全部规则，再关闭与 Prettier 或现有文档冲突的规则：
+`.markdownlint-cli2.yaml` 启用全部规则，再关闭与 Prettier 或现有文档冲突的规则：
 
 - `MD013`：长行由 Prettier 控制。
 - `MD024`：允许不同版本下出现同名小节，例如 CHANGELOG 的 Features。
@@ -64,11 +64,10 @@ markdownlint-cli2，避免同一文件被三套规则反复改写。
 配置中没有设置 `globs`。Lefthook 会传入暂存文件；手动执行时需要显式传入
 `"**/*.md"`。
 
-### Taplo、Ruff、rustfmt、ShellCheck
+### Taplo、Ruff、ShellCheck
 
-- `taplo.toml`：2 空格缩进、100 字符行宽、保留键顺序、多行数组保留尾随逗号。
-- `ruff.toml`：100 字符行宽、4 空格缩进，启用语法错误、导入顺序和常见 bug 规则。
-- `rustfmt.toml`：100 字符行宽、4 空格缩进，只使用 stable 选项。
+- `.taplo.toml`：2 空格缩进、100 字符行宽、保留键顺序、多行数组保留尾随逗号。
+- `.ruff.toml`：100 字符行宽、4 空格缩进，启用语法错误、导入顺序和常见 bug 规则。
 - `.shellcheckrc`：允许跟随 `source`/`.` 引入的脚本，并让路径相对当前脚本解析。
 
 Go、Terraform、shfmt 没有独立的配置文件：

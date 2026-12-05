@@ -222,7 +222,7 @@ for arg in "$@"; do
 done
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-CONFIG="$ROOT_DIR/cliff.toml"
+CONFIG="$ROOT_DIR/.cliff.toml"
 OUTPUT_DIR="$ROOT_DIR/CHANGELOG"
 STATS_DIR="$OUTPUT_DIR/assets/stats"
 STATS_SCRIPT="$ROOT_DIR/.report-foundry/changelog/changelog-stats.mjs"

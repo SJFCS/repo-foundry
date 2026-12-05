@@ -1416,11 +1416,11 @@ render_status_overview() {
 # ---------------------------------------------------------------------------
 
 next_version_from_cliff() {
-  local config="$ROOT_DIR/cliff.toml" output bumped err_file token
+  local config="$ROOT_DIR/.cliff.toml" output bumped err_file token
   local output_file
 
   require_command git-cliff || die '缺少 git-cliff，无法推断下一个版本。'
-  [[ -f "$config" ]] || die "找不到 cliff.toml 配置: $config"
+  [[ -f "$config" ]] || die "找不到 .cliff.toml 配置: $config"
 
   token=$(github_token) || return 1
 
@@ -1667,8 +1667,8 @@ generate_changelog() {
     || die '未配置 origin remote，无法推送 changelog 提交。'
 
   token=$(github_token) || exit 1
-  config="$ROOT_DIR/cliff.toml"
-  [[ -f "$config" ]] || die "找不到 cliff.toml 配置: $config"
+  config="$ROOT_DIR/.cliff.toml"
+  [[ -f "$config" ]] || die "找不到 .cliff.toml 配置: $config"
 
   notes_rel="$(notes_path "$version")"
   notes_file="$ROOT_DIR/$notes_rel"
@@ -1681,7 +1681,7 @@ generate_changelog() {
   tui_activate_task changelog
   info "生成 $notes_rel..."
   if ! run_logged \
-    "git cliff --config cliff.toml --latest --prepend $notes_rel" \
+    "git cliff --config .cliff.toml --latest --prepend $notes_rel" \
     env GITHUB_TOKEN="$token" git cliff \
     --config "$config" \
     --latest \
