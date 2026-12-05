@@ -18,6 +18,18 @@ TAG=""
 DIRTY=0
 START=$SECONDS
 TMP=()
+LOG_FILE=""
+UI_ACTIVE=0
+UI_PID=""
+UI_STATUS=""
+UI_STATUS_H=0
+UI_PROGRESS="准备发布..."
+UI_SPIN=0
+SPIN=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+CHECK_REF=""
+CHECK_REMOTE=1
+CHECK_LOG=0
+CHECK_RELEASE=2
 
 usage() {
   cat <<'EOF'
@@ -34,18 +46,86 @@ usage() {
 EOF
 }
 
+ui_leave() {
+  ((UI_ACTIVE)) || return 0
+  printf '\033[?7h\033[?25h\033[?1049l' >&2
+  UI_ACTIVE=0
+}
+
+ui_enter() {
+  printf '\033[?1049h\033[?25l\033[?7l' >&2
+  UI_ACTIVE=1
+}
+
+render_ui() {
+  ((UI_ACTIVE)) || return 0
+  local size rows cols log_h rule logs="" line count=0
+  size=$(stty size <&2 2>/dev/null || true)
+  rows="${size%% *}"
+  cols="${size##* }"
+  [[ "$rows" =~ ^[0-9]+$ ]] || rows=24
+  [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
+  ((cols >= 20)) || cols=80
+  log_h=$((rows - UI_STATUS_H - 4))
+  ((log_h >= 1)) || log_h=1
+  rule=$(printf '%*s' "$((cols - 4))" '')
+  rule="${rule// /─}"
+  logs=$(tail -n "$log_h" "$LOG_FILE" 2>/dev/null \
+    | sed $'s/\033\\[[0-9;?]*[ -/]*[@-~]//g' \
+    | tr -d '\r\b' | tr '\t' ' ' || true)
+  printf '\033[H' >&2
+  printf '%s\n' "$UI_STATUS" >&2
+  printf '  %s\033[K\n' "$UI_PROGRESS" >&2
+  printf '  %s\033[K\n' "$rule" >&2
+  if [[ -n "$logs" ]]; then
+    while IFS= read -r line; do
+      printf '  %s\033[K\n' "$line" >&2
+      count=$((count + 1))
+    done <<<"$logs"
+  fi
+  while ((count < log_h)); do
+    printf '\033[K\n' >&2
+    count=$((count + 1))
+  done
+  printf '  %s\033[J' "$rule" >&2
+}
+
+ui_start() {
+  ((UI)) || return 0
+  LOG_FILE=$(mktemp "${TMPDIR:-/tmp}/release-new-ui.XXXXXX")
+  TMP+=("$LOG_FILE")
+  ui_enter
+  UI_STATUS=$(gum style --border double --padding '0 2' \
+    'Release Console' "$(repo_name) · ${BRANCH:-detached HEAD} · HEAD $HEAD") \
+    || UI_STATUS='Release Console'
+  UI_STATUS_H=$(printf '%s\n' "$UI_STATUS" | awk 'END { print NR }')
+  UI_PROGRESS='○ 准备发布...'
+  render_ui
+}
+
+# shellcheck disable=SC2329
 cleanup() {
   local file
+  ui_leave
   for file in ${TMP[@]+"${TMP[@]}"}; do
     [[ ! -e "$file" ]] || rm -f "$file"
   done
+}
+
+# shellcheck disable=SC2329
+on_interrupt() {
+  [[ -z "$UI_PID" ]] || kill "$UI_PID" 2>/dev/null || true
+  ui_leave
+  printf '! 操作已中断；重跑会继续补全缺失步骤。\n' >&2
+  exit 130
 }
 
 say() {
   local level="$1"
   shift
   if ((UI)); then
-    gum log --level "$level" --prefix '[release]' -- "$*" >&2
+    printf '[%s] %s\n' "$level" "$*" >>"$LOG_FILE"
+    render_ui
   else
     printf '%s\n' "$*" >&2
   fi
@@ -55,10 +135,23 @@ info() { say info "$@"; }
 ok() { say info "✓ $*"; }
 warn() { say warn "! $*"; }
 die() {
-  say error "✗ 错误: $*"; exit 1
+  ((! UI_ACTIVE)) || {
+    printf '[error] ✗ 错误: %s\n' "$*" >>"$LOG_FILE"
+    render_ui
+    ui_leave
+  }
+  printf '✗ 错误: %s\n' "$*" >&2
+  exit 1
 }
 pause() {
-  warn '已暂停。'; exit 0
+  ((! UI_ACTIVE)) || ui_leave
+  printf '! 已暂停；重跑会继续补全缺失步骤。\n' >&2
+  exit 0
+}
+finish() {
+  ui_leave
+  printf '%s\n' "$*" >&2
+  exit 0
 }
 
 need() {
@@ -70,12 +163,57 @@ need() {
 
 run() {
   local title="$1"
+  local start=$SECONDS rc=0 quiet="" capture=""
   shift
-  if ((UI)); then
-    gum spin --show-error --spinner dot --title "$title" -- "$@"
-  else
-    "$@"
+  if [[ "${1:-}" == "--quiet" ]]; then
+    quiet=1
+    shift
   fi
+  if [[ "${1:-}" == "--capture" ]]; then
+    capture="$2"
+    shift 2
+  fi
+  if ((! UI)); then
+    if [[ -n "$quiet" ]]; then
+      "$@" >/dev/null 2>&1
+    else
+      "$@"
+    fi
+    return
+  fi
+  [[ -n "$quiet" ]] || printf '\n[cmd] %s\n' "$title" >>"$LOG_FILE"
+  UI_PROGRESS="${SPIN[0]} $title"
+  render_ui
+  if [[ -n "$quiet" ]]; then
+    env NO_COLOR=1 TERM=dumb CLICOLOR=0 PAGER=cat GIT_PAGER=cat GH_PAGER=cat \
+      GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
+      "$@" >/dev/null 2>&1 &
+  elif [[ -n "$capture" ]]; then
+    env NO_COLOR=1 TERM=dumb CLICOLOR=0 PAGER=cat GIT_PAGER=cat GH_PAGER=cat \
+      GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
+      "$@" >"$capture" 2>>"$LOG_FILE" &
+  else
+    env NO_COLOR=1 TERM=dumb CLICOLOR=0 PAGER=cat GIT_PAGER=cat GH_PAGER=cat \
+      GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0 \
+      "$@" >>"$LOG_FILE" 2>&1 &
+  fi
+  UI_PID=$!
+  while kill -0 "$UI_PID" 2>/dev/null; do
+    UI_PROGRESS="${SPIN[UI_SPIN]} $title · $((SECONDS - start))s"
+    UI_SPIN=$(((UI_SPIN + 1) % ${#SPIN[@]}))
+    render_ui
+    sleep 0.1
+  done
+  wait "$UI_PID" || rc=$?
+  UI_PID=""
+  if ((rc == 0)); then
+    UI_PROGRESS="✓ $title"
+  else
+    UI_PROGRESS="✗ $title"
+  fi
+  render_ui
+  [[ -z "$capture" ]] || cat "$capture"
+  return "$rc"
 }
 
 confirm() {
@@ -85,8 +223,12 @@ confirm() {
     return 0
   fi
   if ((UI)); then
-    gum confirm --default --affirmative 执行 --negative 暂停 "$prompt"
-    return
+    local rc=0
+    ui_leave
+    gum confirm --default --affirmative 执行 --negative 暂停 "$prompt" || rc=$?
+    ui_enter
+    render_ui
+    return "$rc"
   fi
   printf '%s [Y/n] ' "$prompt" >&2
   IFS= read -r answer || return 1
@@ -96,8 +238,13 @@ confirm() {
 ask_version() {
   local default="$1" result=""
   if ((UI)); then
+    local rc=0
+    ui_leave
     result=$(gum input --prompt 'Release version > ' --value "$default" \
-      --header '输入 vX.Y.Z，按 Enter 确认') || die "已取消。"
+      --header '输入 vX.Y.Z，按 Enter 确认') || rc=$?
+    ui_enter
+    render_ui
+    ((rc == 0)) || die "已取消。"
   else
     printf 'Release version [%s]: ' "$default" >&2
     IFS= read -r result || die "已取消。"
@@ -146,10 +293,13 @@ token() {
 }
 
 next_version() {
-  local config="$ROOT/.cliff.toml" output bumped
+  local config="$ROOT/.cliff.toml" output bumped capture
   [[ -f "$config" ]] || die "找不到 .cliff.toml: $config"
   need git-cliff
-  output=$(run '根据提交推断下一个版本...' env GITHUB_TOKEN="$(token)" git cliff \
+  capture=$(mktemp "${TMPDIR:-/tmp}/release-new-version.XXXXXX")
+  TMP+=("$capture")
+  output=$(run '根据提交推断下一个版本...' --capture "$capture" \
+    env GITHUB_TOKEN="$(token)" git cliff \
     --config "$config" --bumped-version --use-branch-tags) \
     || die 'git-cliff 推断版本失败。'
   bumped="${output##*$'\n'}"
@@ -164,9 +314,9 @@ next_version() {
 remote_tag() {
   local status=0
   git remote get-url origin >/dev/null 2>&1 || return 2
-  run "检查远端 Tag $1..." env GIT_TERMINAL_PROMPT=0 git \
+  run "检查远端 Tag $1..." --quiet env GIT_TERMINAL_PROMPT=0 git \
     -c http.lowSpeedLimit=1 -c http.lowSpeedTime=5 \
-    ls-remote --exit-code --tags origin "refs/tags/$1" >/dev/null 2>&1 \
+    ls-remote --exit-code --tags origin "refs/tags/$1" \
     || status=$?
   case "$status" in
     0) return 0 ;;
@@ -213,8 +363,9 @@ push_pending() {
 
 status() {
   local ref tag_state="未创建" remote=2 log=0 push="detached" release="等待 Tag"
-  local ahead
+  local ahead log_state=0 release_state_num=2
   if ref=$(tag_ref "$VERSION"); then
+    remote=0
     remote_tag "$ref" || remote=$?
     case "$remote" in
       0) tag_state="已同步" ;;
@@ -232,12 +383,18 @@ status() {
   if [[ -n "$ref" && "$remote" == 0 ]]; then
     release=0
     release_state "$ref" || release=$?
+    release_state_num=$release
     case "$release" in
       0) release="已发布" ;;
       1) release="未创建" ;;
       *) release="无法确认" ;;
     esac
   fi
+  log_state=$log
+  CHECK_REF="$ref"
+  CHECK_REMOTE="$remote"
+  CHECK_LOG="$log_state"
+  CHECK_RELEASE="$release_state_num"
   case "$log" in 0) log="缺失" ;; 1) log="待提交" ;; *) log="已提交" ;; esac
   local -a rows=(
     "Target   $TAG"
@@ -249,7 +406,11 @@ status() {
     "Release   $release"
   )
   if ((UI)); then
-    gum style --border rounded --padding '0 1' --margin '1 0' "${rows[@]}" >&2
+    UI_STATUS=$(gum style --border rounded --padding '0 1' "${rows[@]}") \
+      || UI_STATUS=$(printf '%s\n' "${rows[@]}")
+    UI_STATUS_H=$(printf '%s\n' "$UI_STATUS" | awk 'END { print NR }')
+    UI_PROGRESS='○ 等待下一步...'
+    render_ui
   else
     printf '%s\n' "${rows[@]}" >&2
   fi
@@ -332,8 +493,8 @@ while (($#)); do
 done
 
 need git
-trap cleanup EXIT
-trap 'warn "操作已中断，可重跑继续。"; exit 130' INT
+trap 'cleanup' EXIT
+trap 'on_interrupt' INT
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die '当前目录不是 Git 仓库。'
 cd "$ROOT"
 git rev-parse --verify --quiet HEAD >/dev/null || die '仓库还没有提交。'
@@ -349,6 +510,7 @@ fi
 
 BRANCH=$(git symbolic-ref --quiet --short HEAD || true)
 HEAD=$(git rev-parse --short HEAD)
+ui_start
 CUR_REF=$(latest_ref) || CUR_REF=""
 CUR_VERSION="${CUR_REF#v}"
 CUR_TAG="${CUR_REF:-无}"
@@ -380,11 +542,9 @@ else
     VERSION="$CUR_VERSION"
     warn "继续补全未完成的 ${CUR_TAG}。"
   elif [[ -n "$CUR_REF" && -z "$suggested" ]]; then
-    ok "当前 HEAD 没有新提交。"
-    exit 0
+    finish "✓ 当前 HEAD 没有新提交。"
   elif [[ -n "$CUR_VERSION" && "$suggested" == "$CUR_VERSION" ]]; then
-    ok "没有可发布的新提交，当前版本仍是 ${CUR_TAG}。"
-    exit 0
+    finish "✓ 没有可发布的新提交，当前版本仍是 ${CUR_TAG}。"
   elif ((INTERACTIVE)); then
     VERSION=$(ask_version "v$suggested")
     VERSION="${VERSION#v}"
@@ -402,8 +562,7 @@ git check-ref-format "refs/tags/$TAG" >/dev/null || die "非法 Tag: $TAG"
 
 if ((! INTERACTIVE)); then
   tag_ref "$VERSION" >/dev/null && {
-    info "Tag 已存在: ${TAG}；非交互环境不继续。"
-    exit 0
+    finish "Tag 已存在: ${TAG}；非交互环境不继续。"
   }
   git tag -a "$TAG" -m "Release $TAG" || die "Tag 创建失败: $TAG"
   ok "已创建本地 Tag: $TAG"
@@ -411,21 +570,20 @@ if ((! INTERACTIVE)); then
   exit 0
 fi
 
-status
 for ((attempt = 1; attempt <= 20; attempt += 1)); do
-  remote=1
-  if ref=$(tag_ref "$VERSION"); then
-    TAG="$ref"
-    remote=0
-    remote_tag "$TAG" || remote=$?
+  status
+  remote=$CHECK_REMOTE
+  if [[ -n "$CHECK_REF" ]]; then
+    TAG="$CHECK_REF"
+  else
+    remote=1
   fi
   if ((remote)); then
     confirm "同步 Tag ${TAG}？" || pause
     sync_tag
     continue
   fi
-  changelog=0
-  changelog_state "$VERSION" || changelog=$?
+  changelog=$CHECK_LOG
   if ((changelog < 2)); then
     confirm "生成/提交 changelog 并推送分支？" || pause
     sync_changelog
@@ -437,8 +595,7 @@ for ((attempt = 1; attempt <= 20; attempt += 1)); do
     ok "已推送分支: $BRANCH"
     continue
   fi
-  release=0
-  release_state "$TAG" || release=$?
+  release=$CHECK_RELEASE
   if ((release)); then
     confirm "创建 GitHub Release ${TAG}？" || pause
     make_release
@@ -448,4 +605,4 @@ for ((attempt = 1; attempt <= 20; attempt += 1)); do
 done
 
 status
-ok "Release $TAG 完成 · 用时 $((SECONDS - START))s"
+finish "✓ Release $TAG 完成 · 用时 $((SECONDS - START))s"
