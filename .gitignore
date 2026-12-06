@@ -46,3 +46,5 @@ terraform.rc
 .vscode/*
 !.vscode/extensions.json
 .lycheecache
+
+release-simple.sh
