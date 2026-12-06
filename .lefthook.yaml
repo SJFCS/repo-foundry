@@ -201,10 +201,10 @@ commit-msg:
 #     test:
 #       run: mise run test
 
-# lefthook run release [version]
+# lefthook run release
 # lefthook run release -- [options] [version]
 release:
   commands:
     run:
       interactive: true
-      run: ./.report-foundry/changelog/release.sh {0}
+      run: ./.report-foundry/release/release.sh {0}

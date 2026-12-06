@@ -2,90 +2,69 @@
 
 # repo-foundry
 
-repo-foundry（启仓）是一套面向新仓库的工程化起点：用统一的提交格式、可恢复的发布流程、
-自动生成的 CHANGELOG 和本地 Git 钩子，减少每个项目重复搭建基础设施的成本。
+English | [简体中文](README.zh-CN.md)
 
-它不要求替换现有技术栈，也不接管业务代码。仓库保留自己的语言、构建工具和目录结构，
-只把“提交到发布”这一段流程变成默认能力。
+repo-foundry is a reusable engineering baseline for new repositories. It standardizes the path
+from commit to release with readable commit messages, versioned changelogs, resumable releases,
+and local Git hooks.
 
-## 为什么是 repo-foundry
+It does not require replacing your existing stack or take over application code. The repository
+keeps its own language, build tools, and directory layout; repo-foundry makes commits, changelogs,
+Tags, and GitHub Releases default capabilities.
 
-- **提交可读**：Conventional Commits、gitmoji、czg 和 commitlint 共享同一份规则。
-- **历史可信**：git-cliff 从真实提交生成按版本归档的 CHANGELOG。
-- **发布可恢复**：Tag、CHANGELOG、版本提交、推送和 GitHub Release 分开检查，中断后可继续。
-- **规则可维护**：工具版本、钩子阶段、提交策略和格式化配置都有明确入口。
+## Core features
 
-## 快速开始
+- **Readable commits**: Conventional Commits, gitmoji, czg, and commitlint share one policy.
+- **Reproducible history**: git-cliff generates versioned changelogs from real commit history.
+- **Resumable releases**: Tags, changelogs, branch pushes, and GitHub Releases are checked
+  independently and can continue after an interruption.
+- **Maintainable rules**: tool versions, Git hooks, commit policy, and formatting configuration
+  each have a canonical entry point.
 
-### 安装 mise
+## Quick start
 
-macOS：
+### 1. Install mise
+
+macOS:
 
 ```bash
 brew install mise
 ```
 
-Linux 或没有 Homebrew 的 macOS：
+Linux or systems without Homebrew:
 
 ```bash
 curl https://mise.run | sh
 ```
 
-安装后重新打开终端，确认 `mise --version` 可以执行。
-
-### 初始化仓库
+Reopen the terminal and verify:
 
 ```bash
-git clone https://github.com/SJFCS/repo_template.git repo-foundry
+mise --version
+```
+
+### 2. Initialize the repository
+
+```bash
+git clone https://github.com/SJFCS/repo-foundry.git
 cd repo-foundry
 mise trust
 mise run setup
 ```
 
-`mise run setup` 会完成三件事：
+`mise run setup` installs the tools declared in `.mise.toml`, including Node, czg, git-cliff, and
+GitHub CLI. When a `devops` environment is configured, it also installs that environment's tools;
+it then registers the Lefthook hooks and sets the repository-local Git editor to `cat`.
 
-1. 安装 `.mise.toml` 中的基础工具。
-2. 切换到 `devops` 环境，安装 `.mise.devops.toml` 中的补充工具。
-3. 执行 `lefthook install`，启用本地 Git 钩子。
+## Commit convention
 
-首次使用时只需要这一步，不需要逐个手工安装 Node、czg、git-cliff 或 Lefthook。
-
-### 多环境
-
-公共工具放在 `.mise.toml`，环境补充放在 `.mise.<env>.toml`。当前仓库提供一个
-`devops` 环境，包含 Node、Go、Python 和 Dive 等工具：
-
-```bash
-mise -E devops install
-mise -E devops run <task>
-```
-
-已有配置会被叠加，而不是互相替换。环境选择、清理方式和排查方法见
-[mise 多环境与工具安装](docs/mise.md)。
-
-### 第一次提交
-
-```bash
-git add README.md
-git commit
-```
-
-`git commit` 会进入 czg 交互流程；路径规则可以自动填入 type 和 scope，AI 摘要会在
-可用时参与生成，commitlint 负责最终校验。需要直接提交时也可以绕过交互：
-
-```bash
-git commit -m "docs: 📝 update guide"
-```
-
-## 提交规范
-
-仓库统一使用 Conventional Commits，并把 gitmoji 放在类型之后：
+The repository uses Conventional Commits with the gitmoji after the type:
 
 ```text
 <type>(<scope>): <gitmoji> <subject>
 ```
 
-示例：
+Examples:
 
 ```text
 feat(api): ✨ add health endpoint
@@ -94,20 +73,18 @@ chore(🤖 ci): 🔧 update workflow
 docs: 📝 refresh guide
 ```
 
-`scope` 可以省略；类型、emoji、scope 和路径规则的唯一事实来源是
-[.report-foundry/commit/policy.cjs](.report-foundry/commit/policy.cjs)。
+`scope` is optional. The single source of truth for types, emoji, scopes, and path rules is
+[.report-foundry/commit/policy.cjs](.report-foundry/commit/policy.cjs).
 
-## AI 提交摘要
+## AI commit summaries
 
 ![AI-assisted commit and commit conventions](docs/assets/repo-foundry-ai-commit.svg)
 
-AI 可以阅读暂存差异，建议 type、scope 和 subject；最终结果仍由仓库规则和 commitlint
-约束。没有密钥、请求失败或不想使用 AI 时，提交流程会退回普通 czg 模式。
+AI is an optional accelerator. It can suggest type, scope, and subject from the staged diff, while
+repository rules and commitlint remain authoritative. If no key is available, a request fails, or
+AI is disabled, the commit flow falls back to plain czg.
 
-### 设置 czg 的 OpenAI 配置
-
-下面的命令使用 OpenAI 的 ChatGPT API 作为例子。运行一次即可把参数写入本地的 czg
-配置：
+You can write OpenAI-compatible settings to the local czg configuration:
 
 ```bash
 export OPENAI_API_KEY="sk-..."
@@ -118,83 +95,91 @@ czg \
   --api-model="gpt-4o-mini"
 ```
 
-直接使用 czg 原生 AI 模式：
+The repository's `git commit` flow reads `CZ_OPENAI_API_KEY` or czg's local configuration. To
+disable AI temporarily:
 
 ```bash
-czg ai -N=3 -M="gpt-4o-mini"
+CZG_NO_AI=1 git commit
 ```
 
-本仓库的 `git commit` 使用自己的 AI 适配层生成提交上下文，再交给 czg 和 commitlint。
-它读取 `CZ_OPENAI_API_KEY` 或 czg 的本地配置，因此上面的 OpenAI 配置可以直接复用。
-完整的类型表、scope 表、环境变量和 Bitwarden 回退方式见
-[AI 提交与规范](docs/ai-commit.md)。
+Do not add AI authorship trailers to commit messages or pull requests.
 
-## CHANGELOG 与发布
+## Changelog and releases
 
-![repo-foundry release console](docs/assets/changelog-release-example.svg)
+Releases use the `git-cliff` and `gh` installed by setup and require working GitHub credentials.
+Check the current state first:
 
-推荐使用可恢复的发布控制台：
+```bash
+git status --short --branch
+git remote -v
+gh auth status
+```
 
-| 场景         | 命令                                      |
-| ------------ | ----------------------------------------- |
-| 自动推断版本 | `lefthook run release`                    |
-| 指定版本     | `lefthook run release v3.8.0`             |
-| 跳过逐步确认 | `lefthook run release -- -y v3.8.0`       |
-| 行内输出     | `lefthook run release -- --no-tui v3.8.0` |
+Before the first release, sign in to GitHub CLI or provide `GITHUB_TOKEN` in the environment:
 
-发布脚本按 `Tag → Changelog → Version commit → Push → GitHub Release` 检查；
-再次运行时只补全仍然缺失的步骤。
+```bash
+gh auth login
+```
 
-每次发布还会生成对应的版本统计卡：
+Use the resumable inline release flow:
+
+| Use case                 | Command                             |
+| ------------------------ | ----------------------------------- |
+| Infer the next version   | `lefthook run release`              |
+| Use an explicit version  | `lefthook run release -- vX.Y.Z`    |
+| Auto-confirm the version | `lefthook run release -- -y vX.Y.Z` |
+| Use the Chinese UI       | `lefthook run release -- --lang zh` |
+
+`lefthook run release` forwards arguments after `--` to the release script. The script supports
+`--lang zh|en`, `-y/--yes`, `--help`, and an optional version. A version may be written as
+`vX.Y.Z` or `X.Y.Z`. With `-y`, the version prompt is skipped and the run stops at the first
+failed step.
+
+Completed steps are skipped when the command is rerun. If stdin is not a TTY, the release script
+only creates a local annotated Tag; it does not push, generate a changelog, or create a GitHub
+Release.
+
+Each release generates a version statistics card:
 
 ![repo-foundry release statistics](docs/assets/churn-long-11.svg)
 
-其他常用入口：
+## Repository layout
 
-```bash
-# 为所有历史版本生成 CHANGELOG
-./.report-foundry/changelog/changelog-gen-all.sh
+| Path                         | Purpose                                            |
+| ---------------------------- | -------------------------------------------------- |
+| `.report-foundry/commit/`    | Commit policy, path rules, AI adapter, and linting |
+| `.report-foundry/release/`   | Resumable release entry point, state, and task UI  |
+| `.report-foundry/changelog/` | Changelog generation, statistics SVG, and viewer   |
+| `.agents/skills/`            | Repository-level operating procedures              |
+| `.lefthook.yaml`             | Git hooks, release command, and formatting jobs    |
+| `.mise.toml`                 | Tool versions and the setup task                   |
+| `docs/`                      | Configuration, architecture, and operating guides  |
+| `CHANGELOG/`                 | Versioned changelogs and generated assets          |
 
-# 生成最新版本的统计 SVG
-node .report-foundry/changelog/changelog-stats.mjs --latest
-```
+## Acknowledgements
 
-命令参数、示例 SVG、手动发布流程和故障恢复见
-[CHANGELOG 与 GitHub Release](docs/changelog-release.md)。
+repo-foundry's workflow design draws on many open-source projects and public specifications.
 
-## 文档
+### Inspiration
 
-- [mise 多环境与工具安装](docs/mise.md)
-- [AI 提交与规范](docs/ai-commit.md)
-- [提交模块架构](.report-foundry/commit/README.md)
-- [CHANGELOG 与 GitHub Release](docs/changelog-release.md)
-- [git-cliff 配置说明](docs/cliff.md)
-- [配置地图与项目架构](docs/architecture.md)
-- [代码与文档格式化](docs/FORMATTING.md)
-- [Lefthook 配置](docs/lefthook.md)
-- [Agent 项目规则](AGENTS.md)
+- [koji](https://github.com/cococonscious/koji): reference for path rules and automatic type/scope
+  selection.
+- [Conventional Commits](https://www.conventionalcommits.org/): the basis for commit types and
+  semantic versioning.
+- [gitmoji](https://gitmoji.dev/): expressing commit intent with emoji.
+- [Keep a Changelog](https://keepachangelog.com/): reader-focused changelog organization.
+- [Commitizen](https://commitizen-tools.github.io/commitizen/) and
+  [cz-git](https://github.com/Zhengqbbb/cz-git): interactive commits and normalized prompts.
+- [git-cliff](https://git-cliff.org/): generating changelogs from Git history.
+- [Lefthook](https://github.com/evilmartians/lefthook) and
+  [mise](https://mise.jdx.dev/): hook orchestration and tool environment management.
+- [pre-commit](https://pre-commit.com/) and [prek](https://github.com/j178/prek): local checklists.
 
-## 致谢
+### Built with
 
-repo-foundry 的流程设计和日常使用依赖许多开源项目与公开规范。
+- Environment and hooks: mise, Lefthook, prek, Gitleaks, git-cliff, GitHub CLI.
+- Commit pipeline: czg, cz-git, commitlint, Node.js.
+- Formatting and checks: Biome, Prettier, markdownlint-cli2, zhfmt, Lychee, Taplo, Ruff, shfmt,
+  ShellCheck, Terraform, goimports, kubeconform.
 
-### 灵感来源
-
-- [Conventional Commits](https://www.conventionalcommits.org/)：提交类型与语义化版本的基础。
-- [gitmoji](https://gitmoji.dev/)：用 emoji 表达提交意图。
-- [Keep a Changelog](https://keepachangelog.com/)：面向读者的变更日志组织方式。
-- [Commitizen](https://commitizen-tools.github.io/commitizen/) 与
-  [cz-git](https://github.com/Zhengqbbb/cz-git)：交互式提交与规范化提示。
-- [git-cliff](https://git-cliff.org/)：从 Git 历史生成 CHANGELOG 的模型。
-- [Lefthook](https://github.com/evilmartians/lefthook) 与
-  [mise](https://mise.jdx.dev/)：钩子编排和工具环境管理方式。
-- [pre-commit](https://pre-commit.com/) 与 [prek](https://github.com/j178/prek)：本地检查清单。
-
-### 直接使用
-
-- 环境与钩子：mise、Lefthook、prek、Gitleaks、git-cliff、GitHub CLI。
-- 提交链路：czg、cz-git、commitlint、Node.js。
-- 格式化与检查：Biome、Prettier、markdownlint-cli2、zhfmt、Lychee、Taplo、Ruff、
-  shfmt、ShellCheck、Terraform、goimports、kubeconform。
-
-感谢这些项目的维护者和贡献者，让一套小型仓库也能拥有清晰、可验证的工程流程。
+Thanks to the maintainers and contributors of these projects.

@@ -1,12 +1,21 @@
-# ============================================================
-# init tools
-# ============================================================
-
 [tools]
-  # Git Hooks/Security/Commit/
+
+  # ============================================================
+  # runtime
+  # ============================================================
+
+  node = "latest"
+
+  # ============================================================
+  # tools
+  # ============================================================
+
+  # Git Hooks/Security/Commit/Release/
   "aqua:evilmartians/lefthook" = "latest"
   "aqua:j178/prek"             = "latest"
   "aqua:gitleaks/gitleaks"     = "latest"
+  "aqua:cli/cli"               = "latest"
+  "aqua:orhun/git-cliff"       = "latest"
   "npm:czg"                    = "latest"
   "npm:@commitlint/cli"        = "latest"
 

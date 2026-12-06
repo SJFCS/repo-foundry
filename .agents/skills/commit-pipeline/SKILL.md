@@ -1,8 +1,7 @@
 ---
 
 name: commit-pipeline
-description: "处理本仓库提交链路时使用：czg 交互、commitlint 校验、AI 提交摘要、Bitwarden 凭据回退、提交消息排障或修改提交规则。Use when debugging or changing commit generation and validation in repo-foundry."
-tags: [git, commits, commitlint, czg, ai, bitwarden]
+description: "Use when debugging or changing commit generation and validation in repo-foundry."
 ---
 
 # Commit pipeline
@@ -21,57 +20,31 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 
 ## Architecture
 
-- `policy.cjs`: types, emoji, scopes, issue prefixes, path rules, AI limits.
-- `resolver.cjs` and `context.cjs`: staged paths, scope resolution, and diff context.
-- `workflow.cjs`: environment overrides, AI priority, and fallback.
-- `commit.cjs`: interactive entry point.
-- `.commitlintrc.cjs` and `commitlint.cjs`: adapter layer for czg and commitlint.
-- `prepare-commit-msg.sh`: optional Bitwarden and AI-key preparation.
+- `.report-foundry/commit/policy.cjs`: types, emoji, scopes, issue prefixes, path rules, AI limits.
+- `.report-foundry/commit/context.cjs` and `resolver.cjs`: staged paths, scope resolution, and
+  diff context.
+- `.report-foundry/commit/workflow.cjs`: environment overrides, AI priority, and fallback.
+- `.report-foundry/commit/commit.cjs`: prepares commit context and launches czg.
+- `.commitlintrc.cjs` and `.report-foundry/commit/commitlint.cjs`: adapter layer for czg and
+  commitlint.
+- `.report-foundry/commit/prepare-commit-msg.sh`: optional Bitwarden and AI-key preparation.
 
-## Debugging sequence
+## Entry points
 
-1. Inspect staged files and the current message:
-
-   ```bash
-   git status
-   git diff --cached --stat
-   ```
-
-2. Inspect the resolved commit context:
-
-   ```bash
-   node .commitlintrc.cjs
-   ```
-
-3. Run the focused tests:
-
-   ```bash
-   node --test .report-foundry/commit/tests
-   ```
-
-4. Test the message path without committing:
-
-   ```bash
-   printf '%s\n' 'feat(api): ✨ add health endpoint' >/tmp/commit-msg
-   mise exec -- commitlint --edit /tmp/commit-msg
-   ```
-
-5. Run the quick repository check:
-
-   ```bash
-   mise run verify:quick
-   ```
+- `git commit` starts `prepare-commit-msg.sh`; interactive messages continue through `commit.cjs`
+  and czg, then commitlint validates the result.
+- `git commit -m ...` skips the interactive czg path but still runs commitlint.
+- `COMMITLINT_DEBUG=1 node .commitlintrc.cjs` prints the resolved context for the staged files.
+- `node --test .report-foundry/commit/tests` runs the commit pipeline tests.
+- `mise exec -- commitlint --edit <message-file>` validates a message without committing.
 
 ## AI and secrets
 
 - AI is an optional accelerator. The deterministic path rules and commitlint remain authoritative.
-- Bitwarden, Keychain, or model failures must not make an ordinary commit impossible.
 - Never print `CZ_OPENAI_API_KEY`, `BW_SESSION`, a master password, or a full environment dump.
 - Never add AI authorship trailers to the final commit.
 
 ## Rules
 
 - Do not duplicate type, scope, or emoji lists outside `policy.cjs`.
-- Do not make commitlint depend on network access or an LLM response.
-- Preserve non-interactive behavior for `git commit -m` and CI.
 - Do not commit or amend unless the user asked for that action.
