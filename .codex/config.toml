@@ -1,9 +1,0 @@
-# # Keep docs/模块.md synchronized with the complete src/ function inventory.
-# [[hooks.PostToolUse]]
-# matcher = "^(apply_patch|Edit|Write|Bash)$"
-
-# [[hooks.PostToolUse.hooks]]
-# type = "command"
-# command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/sync_module_docs.py"'
-# timeout = 60
-# statusMessage = "同步 docs/模块.md"
