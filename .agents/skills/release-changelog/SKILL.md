@@ -16,9 +16,8 @@ confirm the intended version and remote before executing irreversible steps.
 ./.report-foundry/release/release.sh
 ./.report-foundry/release/release.sh vX.Y.Z
 ./.report-foundry/release/release.sh -y vX.Y.Z
-./.report-foundry/changelog/changelog-gen-all.sh
+./.report-foundry/changelog/changelog-gen.sh
 node .report-foundry/changelog/changelog-stats.mjs --latest
-./.report-foundry/changelog/changelog-view.sh
 ```
 
 The release CLI accepts:
@@ -97,11 +96,10 @@ gh release view <tag>
 
 The other changelog entry points are separate utilities:
 
-- `changelog-gen-all.sh` backfills historical versions. It supports `--force`, `--offline`,
+- `changelog-gen.sh` backfills historical versions. It supports `--force`, `--offline`,
   `--all-tags`, and `--any-tags`.
 - `changelog-stats.mjs --latest` regenerates the latest statistics SVG. Use `--tag` and `--range`
   together for an explicit version range.
-- `changelog-view.sh` only creates a local annotated Tag after selecting an existing CHANGELOG.
 
 ## Rules
 

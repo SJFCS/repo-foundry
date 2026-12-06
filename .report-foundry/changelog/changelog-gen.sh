@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# 脚本: changelog-gen-all.sh
+# 脚本: changelog-gen.sh
 # 版本: 1.5.0
 # 日期: 2026-12-03
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # HELP BEGIN ----------------------------------------------------------------
 # 用法:
-#   changelog-gen-all.sh [--force] [--offline] [--all-tags|--any-tags]
+#   changelog-gen.sh [--force] [--offline] [--all-tags|--any-tags]
 #
 # 说明:
 #   按版本顺序遍历 Git Tag，逐个生成历史 CHANGELOG。

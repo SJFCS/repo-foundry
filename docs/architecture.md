@@ -19,7 +19,7 @@
 | CHANGELOG 生成          | `.cliff.toml`                                                           | 分组、模板、作者、Issue 链接和版本范围                    |
 | 版本统计 SVG            | `.report-foundry/changelog/changelog-stats.mjs`                         | 从 git-cliff 上下文渲染统计卡                             |
 | 发布流程                | `.report-foundry/changelog/release.sh`                                  | 薄入口；业务逻辑位于 `release/flow.sh`                    |
-| 历史 CHANGELOG 批量生成 | `.report-foundry/changelog/changelog-gen-all.sh`                        | 按 Tag 区间生成或补齐统计                                 |
+| 历史 CHANGELOG 批量生成 | `.report-foundry/changelog/changelog-gen.sh`                            | 按 Tag 区间生成或补齐统计                                 |
 | GitHub Release 自动化   | `.github/workflows/release.yml`                                         | Tag 触发的远端发布                                        |
 | 格式化与 lint           | 根目录点文件                                                            | Biome、Prettier、markdownlint、Taplo、Ruff、ShellCheck 等 |
 | Agent 资产              | `.agents/skills/`、`.agents/agents/`                                    | 仓库级操作流程和审查契约                                  |
@@ -40,9 +40,6 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 2. `formatters`：不同文件类型并行，同一类型内部按依赖顺序执行。
 3. `gitleaks`：扫描最终暂存区，避免密钥进入历史。
 
-格式化工具只处理暂存文件，并在修改后重新加入暂存区。文件类型与工具对照见
-[代码与文档格式化](FORMATTING.md)。
-
 ## 提交模块分层
 
 | 层       | 位置                                                           | 职责                                     |
@@ -58,14 +55,13 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 
 ## CHANGELOG 与发布
 
-| 组件                   | 输入                                     | 输出                                             |
-| ---------------------- | ---------------------------------------- | ------------------------------------------------ |
-| `.cliff.toml`          | Git 历史、Tag、Issue 链接、作者信息      | Markdown 变更日志正文                            |
-| `changelog-stats.mjs`  | git-cliff 上下文和版本范围               | `CHANGELOG/assets/stats/CHANGELOG-<version>.svg` |
-| `changelog-gen-all.sh` | 仓库中的语义版本 Tag                     | 每个版本独立的 CHANGELOG 和统计 SVG              |
-| `release.sh`           | 版本号、当前分支、远端和 GitHub 登录状态 | 加载模块并启动发布控制台                         |
-| `release/flow.sh`      | 发布状态与版本上下文                     | Tag、CHANGELOG、版本提交、推送和 GitHub Release  |
-| `changelog-view.sh`    | 已有 CHANGELOG 和语义版本 Tag            | 浏览记录并创建本地 Tag                           |
+| 组件                  | 输入                                     | 输出                                             |
+| --------------------- | ---------------------------------------- | ------------------------------------------------ |
+| `.cliff.toml`         | Git 历史、Tag、Issue 链接、作者信息      | Markdown 变更日志正文                            |
+| `changelog-stats.mjs` | git-cliff 上下文和版本范围               | `CHANGELOG/assets/stats/CHANGELOG-<version>.svg` |
+| `changelog-gen.sh`    | 仓库中的语义版本 Tag                     | 每个版本独立的 CHANGELOG 和统计 SVG              |
+| `release.sh`          | 版本号、当前分支、远端和 GitHub 登录状态 | 加载模块并启动发布控制台                         |
+| `release/flow.sh`     | 发布状态与版本上下文                     | Tag、CHANGELOG、版本提交、推送和 GitHub Release  |
 
 发布脚本是可恢复的：每次运行都会重新检查状态，只执行仍然缺失的步骤。命令示例和故障恢复见
 [CHANGELOG 与 GitHub Release](changelog-release.md)。
@@ -86,9 +82,8 @@ repo-foundry/
 │       └── release.yml
 ├── .report-foundry/
 │   ├── changelog/
-│   │   ├── changelog-gen-all.sh
+│   │   ├── changelog-gen.sh
 │   │   ├── changelog-stats.mjs
-│   │   ├── changelog-view.sh
 │   │   ├── release.sh
 │   │   └── release/
 │   │       ├── main.sh
