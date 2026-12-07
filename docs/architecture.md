@@ -5,24 +5,24 @@
 
 ## 配置地图
 
-| 关注点                  | 唯一入口                                                                | 说明                                                      |
-| ----------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
-| 工具版本与任务          | `.mise.toml`、`.mise.devops.toml`                                       | 基础工具、devops 环境补充工具和 `setup` 任务              |
-| Git 钩子阶段            | `.lefthook.yaml`                                                        | `pre-commit`、`prepare-commit-msg`、`commit-msg`          |
-| 提交类型、emoji、scope  | `.report-foundry/commit/policy.cjs`                                     | 类型列表、默认 scope、路径规则和 AI 限制                  |
-| 暂存文件与路径解析      | `.report-foundry/commit/context.cjs`、`resolver.cjs`                    | 读取 staged diff、路径匹配和 scope 合并                   |
-| AI 与人工覆盖编排       | `.report-foundry/commit/workflow.cjs`                                   | 环境变量、优先级和失败回退                                |
-| AI 请求与响应           | `.report-foundry/commit/ai/`                                            | Prompt、HTTP 客户端和返回解析                             |
-| 交互式提交入口          | `.report-foundry/commit/commit.cjs`                                     | 启动 AI，再把上下文交给 czg                               |
-| commitlint 与 czg 适配  | `.commitlintrc.cjs`、`.report-foundry/commit/commitlint.cjs`、`czg.cjs` | 把统一策略转换为工具配置                                  |
-| 密钥扫描                | `.gitleaks.toml`                                                        | Gitleaks 规则与白名单                                     |
-| CHANGELOG 生成          | `.cliff.toml`                                                           | 分组、模板、作者、Issue 链接和版本范围                    |
-| 版本统计 SVG            | `.report-foundry/changelog/changelog-stats.mjs`                         | 从 git-cliff 上下文渲染统计卡                             |
-| 发布流程                | `.report-foundry/changelog/release.sh`                                  | 薄入口；业务逻辑位于 `release/flow.sh`                    |
-| 历史 CHANGELOG 批量生成 | `.report-foundry/changelog/changelog-gen.sh`                            | 按 Tag 区间生成或补齐统计                                 |
-| GitHub Release 自动化   | `.github/workflows/release.yml`                                         | Tag 触发的远端发布                                        |
-| 格式化与 lint           | 根目录点文件                                                            | Biome、Prettier、markdownlint、Taplo、Ruff、ShellCheck 等 |
-| Agent 资产              | `.agents/skills/`、`.agents/agents/`                                    | 仓库级操作流程和审查契约                                  |
+| 关注点                  | 唯一入口                                                                | 说明                                                            |
+| ----------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 工具版本与任务          | `.mise.toml`、`.mise.devops.toml`                                       | 基础工具、devops 环境补充工具和 `setup` 任务                    |
+| Git 钩子阶段            | `.lefthook.yaml`                                                        | `pre-commit`、`prepare-commit-msg`、`commit-msg`                |
+| 提交类型、emoji、scope  | `.report-foundry/commit/policy.cjs`                                     | 类型列表、默认 scope、路径规则和 AI 限制                        |
+| 暂存文件与路径解析      | `.report-foundry/commit/context.cjs`、`resolver.cjs`                    | 读取 staged diff、路径匹配和 scope 合并                         |
+| AI 与人工覆盖编排       | `.report-foundry/commit/workflow.cjs`                                   | 环境变量、优先级和失败回退                                      |
+| AI 请求与响应           | `.report-foundry/commit/ai/`                                            | Prompt、HTTP 客户端和返回解析                                   |
+| 交互式提交入口          | `.report-foundry/commit/commit.cjs`                                     | 启动 AI，再把上下文交给 czg                                     |
+| commitlint 与 czg 适配  | `.commitlintrc.cjs`、`.report-foundry/commit/commitlint.cjs`、`czg.cjs` | 把统一策略转换为工具配置                                        |
+| 密钥扫描                | `.gitleaks.toml`                                                        | Gitleaks 规则与白名单                                           |
+| CHANGELOG 生成          | `.cliff.toml`                                                           | 分组、模板、作者、Issue 链接和版本范围                          |
+| 版本统计 SVG            | `.report-foundry/changelog/changelog-stats.mjs`                         | 从 git-cliff 上下文渲染统计卡                                   |
+| 发布流程                | `.report-foundry/changelog/release.sh`                                  | 薄入口；业务逻辑位于 `release/flow.sh`                          |
+| 历史 CHANGELOG 批量生成 | `.report-foundry/changelog/changelog-gen.sh`                            | 按 Tag 区间生成或补齐统计                                       |
+| GitHub Release 自动化   | `.github/workflows/release.yml`                                         | Tag 触发的远端发布                                              |
+| 格式化与 lint           | 根目录点文件                                                            | Biome、Prettier、markdownlint、Vale、Taplo、Ruff、ShellCheck 等 |
+| Agent 资产              | `.agents/skills/`、`.agents/agents/`                                    | 仓库级操作流程和审查契约                                        |
 
 ## Git 钩子阶段
 
@@ -30,7 +30,7 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 
 | 阶段                 | 执行内容                                                       | 失败后果                                 |
 | -------------------- | -------------------------------------------------------------- | ---------------------------------------- |
-| `pre-commit`         | prek 内置安全检查、按文件类型格式化与 lint、最终 Gitleaks 扫描 | 阻止创建提交，修复或暂存格式化结果后重试 |
+| `pre-commit`         | Prek 内置安全检查、按文件类型格式化与 lint、最终 Gitleaks 扫描 | 阻止创建提交，修复或暂存格式化结果后重试 |
 | `prepare-commit-msg` | 读取凭据、AI 生成摘要、czg 交互、写入提交消息文件              | 阻止进入 `commit-msg` 校验               |
 | `commit-msg`         | commitlint 校验最终消息格式                                    | 阻止提交，需重新编辑消息                 |
 
@@ -119,6 +119,7 @@ repo-foundry/
 ├── .lefthook.yaml
 ├── .mise.toml
 ├── .mise.devops.toml
+├── .vale.ini
 ├── AGENTS.md
 └── README.md
 ```

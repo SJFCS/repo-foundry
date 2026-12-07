@@ -48,9 +48,9 @@ mise trust
 mise run setup
 ```
 
-`mise run setup` 会安装 `.mise.toml` 中声明的工具，包括 Node、czg、git-cliff 和 GitHub CLI；
-存在 `devops` 环境配置时一并安装其中的工具；注册 Lefthook 钩子，并把当前仓库的 Git
-编辑器设为 `cat`。
+`mise run setup` 会安装 `.mise.toml` 中声明的工具，包括 Node、czg、git-cliff、GitHub CLI
+和 Vale；随后同步 Elastic、TechTerms 两个 Vale 包，注册 Lefthook 钩子，并把当前仓库的
+Git 编辑器设为 `cat`。存在 `devops` 环境配置时一并安装其中的工具。
 
 ## 提交规范
 
@@ -144,6 +144,7 @@ gh auth login
 | `.agents/skills/`            | 仓库级操作流程                           |
 | `.lefthook.yaml`             | Git 钩子、release 命令和格式化任务       |
 | `.mise.toml`                 | 工具版本和 setup 任务                    |
+| `.vale.ini`                  | 散文、拼写和技术术语检查                 |
 | `docs/`                      | 配置说明、架构和操作指南                 |
 | `CHANGELOG/`                 | 按版本归档的 CHANGELOG 和统计资源        |
 
@@ -166,9 +167,9 @@ repo-foundry 的流程设计参考了许多开源项目和公开规范。
 
 ### 直接使用
 
-- 环境与钩子：mise、Lefthook、prek、Gitleaks、git-cliff、GitHub CLI。
+- 环境与钩子：mise、Lefthook、Prek、Gitleaks、git-cliff、GitHub CLI。
 - 提交链路：czg、cz-git、commitlint、Node.js。
-- 格式化与检查：Biome、Prettier、markdownlint-cli2、zhfmt、Lychee、Taplo、Ruff、shfmt、
-  ShellCheck、Terraform、goimports、kubeconform。
+- 格式化与检查：Biome、Prettier、markdownlint-cli2、Vale、zhfmt、Lychee、Taplo、Ruff、
+  shfmt、ShellCheck、Terraform、goimports、kubeconform。
 
 感谢这些项目的维护者和贡献者。

@@ -1,0 +1,8 @@
+# Repository-specific tooling names. Brand names stay package-driven.
+czg
+gitmoji
+prek
+Taplo
+zhfmt
+kubeconform
+Prek

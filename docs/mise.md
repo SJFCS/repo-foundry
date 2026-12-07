@@ -54,3 +54,15 @@ mise doctor
 mise install
 mise -E devops install
 ```
+
+## Vale 样式同步
+
+Vale 本体由 mise 管理，Elastic 和 TechTerms 包则通过 `vale sync` 安装到 `.vale/styles/`。
+`mise run setup` 会自动执行同步；手动更新包时运行：
+
+```bash
+mise exec -- vale sync
+```
+
+同步生成的包目录不会提交，仓库只保留 `.vale/styles/RepoFoundry/` 中的本地规则和
+`.vale/styles/config/vocabularies/Base/` 中的仓库工具名。

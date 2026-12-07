@@ -12,17 +12,17 @@ a second copy of the rules.
 
 ## Sources of truth
 
-| Concern                                     | Canonical source                                                                                                 |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Runtime and tool versions                   | `.mise.toml`                                                                                                     |
-| Git hook orchestration                      | `.lefthook.yaml`                                                                                                 |
-| Commit types, emoji, scopes, and path rules | `.report-foundry/commit/policy.cjs`                                                                              |
-| Commit workflow and AI fallback             | `.report-foundry/commit/workflow.cjs`                                                                            |
-| Commit module documentation                 | `.report-foundry/commit/README.md`                                                                               |
-| Formatting and lint configuration           | root dotfiles such as `.biome.jsonc`, `.prettierrc.yaml`, `.markdownlint-cli2.yaml`, `.taplo.toml`, `.ruff.toml` |
-| Release and changelog procedure             | `.report-foundry/changelog/` and `docs/`                                                                         |
-| Active repository skills                    | `.agents/skills/`                                                                                                |
-| Archived third-party skills                 | `vendor/skills/` (reference only, not auto-loaded)                                                               |
+| Concern                                     | Canonical source                                                                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Runtime and tool versions                   | `.mise.toml`                                                                                                                  |
+| Git hook orchestration                      | `.lefthook.yaml`                                                                                                              |
+| Commit types, emoji, scopes, and path rules | `.report-foundry/commit/policy.cjs`                                                                                           |
+| Commit workflow and AI fallback             | `.report-foundry/commit/workflow.cjs`                                                                                         |
+| Commit module documentation                 | `.report-foundry/commit/README.md`                                                                                            |
+| Formatting and lint configuration           | root dotfiles such as `.biome.jsonc`, `.prettierrc.yaml`, `.markdownlint-cli2.yaml`, `.vale.ini`, `.taplo.toml`, `.ruff.toml` |
+| Release and changelog procedure             | `.report-foundry/changelog/` and `docs/`                                                                                      |
+| Active repository skills                    | `.agents/skills/`                                                                                                             |
+| Archived third-party skills                 | `vendor/skills/` (reference only, not auto-loaded)                                                                            |
 
 When documentation and executable configuration disagree, treat the executable configuration as
 the implementation and update the documentation in the same change.

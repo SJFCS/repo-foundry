@@ -122,9 +122,12 @@ pre-commit:
                   stage_fixed: true
                   run: mise exec -- markdownlint-cli2 --fix {staged_files}
 
+                - name: markdown-vale
+                  run: mise exec -- vale --no-global {staged_files}
+
                 - name: markdown-linkcheck
                   interactive: true
-                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
+                  run: mise exec -- lychee --suggest {staged_files}
 
           # ------------------------------------------------------
           # Go

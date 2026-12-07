@@ -23,6 +23,7 @@
   "npm:@biomejs/biome"      = "latest"
   "npm:prettier"            = "latest"
   "npm:markdownlint-cli2"   = "latest"
+  "aqua:vale-cli/vale"      = "latest"
   "github:lxl66566/zhfmt"   = "latest"
   "aqua:lycheeverse/lychee" = "latest"
   "aqua:yannh/kubeconform"  = "latest"
@@ -45,6 +46,7 @@
   run = [
     "mise install",
     "mise -E devops install",
+    "mise exec -- vale sync",
     "lefthook install",
     "git config --local core.editor cat", # 跳过编辑器，只针对当前 Git 仓库生效 
   ]

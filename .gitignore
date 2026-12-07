@@ -47,4 +47,11 @@ terraform.rc
 !.vscode/extensions.json
 .lycheecache
 
-release-simple.sh
+# Vale keeps synced packages local; only the repository-owned style is tracked.
+.vale/styles/*
+!.vale/styles/RepoFoundry/
+!.vale/styles/config/
+.vale/styles/config/*
+!.vale/styles/config/vocabularies/
+.vale/styles/config/vocabularies/*
+!.vale/styles/config/vocabularies/Base/

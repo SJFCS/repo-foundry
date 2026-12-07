@@ -52,9 +52,10 @@ mise trust
 mise run setup
 ```
 
-`mise run setup` installs the tools declared in `.mise.toml`, including Node, czg, git-cliff, and
-GitHub CLI. When a `devops` environment is configured, it also installs that environment's tools;
-it then registers the Lefthook hooks and sets the repository-local Git editor to `cat`.
+`mise run setup` installs the tools declared in `.mise.toml`, including Node, czg, git-cliff,
+GitHub CLI, and Vale. It then syncs the Elastic and TechTerms Vale packages, registers the
+Lefthook hooks, and sets the repository-local Git editor to `cat`. When a `devops` environment is
+configured, it also installs that environment's tools.
 
 ## Commit convention
 
@@ -153,6 +154,7 @@ Each release generates a version statistics card:
 | `.agents/skills/`            | Repository-level operating procedures              |
 | `.lefthook.yaml`             | Git hooks, release command, and formatting jobs    |
 | `.mise.toml`                 | Tool versions and the setup task                   |
+| `.vale.ini`                  | Prose, spelling, and technical term linting        |
 | `docs/`                      | Configuration, architecture, and operating guides  |
 | `CHANGELOG/`                 | Versioned changelogs and generated assets          |
 
@@ -177,9 +179,9 @@ repo-foundry's workflow design draws on many open-source projects and public spe
 
 ### Built with
 
-- Environment and hooks: mise, Lefthook, prek, Gitleaks, git-cliff, GitHub CLI.
+- Environment and hooks: mise, Lefthook, Prek, Gitleaks, git-cliff, GitHub CLI.
 - Commit pipeline: czg, cz-git, commitlint, Node.js.
-- Formatting and checks: Biome, Prettier, markdownlint-cli2, zhfmt, Lychee, Taplo, Ruff, shfmt,
-  ShellCheck, Terraform, goimports, kubeconform.
+- Formatting and checks: Biome, Prettier, markdownlint-cli2, Vale, zhfmt, Lychee, Taplo, Ruff,
+  shfmt, ShellCheck, Terraform, goimports, kubeconform.
 
 Thanks to the maintainers and contributors of these projects.
