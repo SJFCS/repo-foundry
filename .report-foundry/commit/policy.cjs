@@ -19,7 +19,7 @@ const types = [
   { value: "docs", name: "📝 docs:     文档变更", emoji: "📝" },
   { value: "perf", name: "⚡️ perf:     性能优化", emoji: "⚡️" },
   { value: "refactor", name: "💡 refactor: 重构代码，功能无关", emoji: "💡" },
-  { value: "style", name: "💄 style:    不影响逻辑的格式调整", emoji: "💄" },
+  { value: "style", name: "🎨 style:    不影响逻辑的格式调整", emoji: "🎨" },
   { value: "revert", name: "⏪ revert:   回滚之前的提交", emoji: "⏪" },
   { value: "test", name: "✅ test:     新增或修正测试", emoji: "✅" },
   { value: "chore", name: "🔧 chore:    琐碎操作，杂项维护", emoji: "🔧" },
