@@ -76,6 +76,7 @@ const pathRules = {
   typeMode: "matched",
   // scopeMode 仅在至少两条同 type 规则命中并提供 scope 时生效：
   // first 取第一个候选；join 自动合并；candidates 恢复 scope 问题，由用户手动选择。
+  // CZG_AI_MANUAL_SCOPE=1 可在其他 scope 模式下强制恢复 scope 选择。
   scopeMode: "candidates",
   rules: [
     {

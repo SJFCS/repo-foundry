@@ -64,19 +64,62 @@ function buildScopeOverrideLines(scopeOverrides) {
 }
 
 /**
+ * 规范化语言模式。
+ *
+ * 0/en：英文；1/zh：中文；2/bilingual：中英双语。空值默认双语。
+ *
+ * @param {unknown} value 语言模式
+ * @returns {"en"|"zh"|"bilingual"} 规范化后的语言模式
+ */
+function normalizeLanguageMode(value) {
+  const mode = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (["0", "en", "english"].includes(mode)) return "en";
+  if (["1", "zh", "cn", "chinese"].includes(mode)) return "zh";
+  if (["false", "no"].includes(mode)) return "zh";
+  return "bilingual";
+}
+
+/**
  * 构造语言要求。
  *
- * @param {boolean} bilingual 是否要求中英双语
+ * @param {"en"|"zh"|"bilingual"} language 语言模式
  * @returns {string} Prompt 指令
  */
-function buildLanguageInstruction(bilingual) {
-  return bilingual
-    ? [
-        "Use Chinese + English for both subject and body; never omit either language.",
-        'Subject format: "English title (中文标题)".',
-        'Body format: English explanation first, followed by "\\n\\n中文：<中文说明>".',
-      ].join("\n")
-    : "Use Chinese for subject and body.";
+function buildLanguageInstruction(language) {
+  if (language === "en") {
+    return [
+      "Use English only for subject and body.",
+      "Subject must be a concise imperative title in English.",
+    ].join("\n");
+  }
+  if (language === "zh") {
+    return [
+      "Use Chinese only for subject and body.",
+      "Subject must be a concise imperative title in Chinese.",
+    ].join("\n");
+  }
+  return [
+    "Use Chinese + English for both subject and body; never omit either language.",
+    'Subject format: "English title (中文标题)".',
+    'Body format: English explanation first, followed by "\\n\\n中文：<中文说明>".',
+  ].join("\n");
+}
+
+/**
+ * 构造 subject 长度约束。
+ *
+ * @param {number} maxSubjectLength subject 字符上限
+ * @param {"en"|"zh"|"bilingual"} language 语言模式
+ * @returns {string} Prompt 指令
+ */
+function buildSubjectLengthInstruction(maxSubjectLength, language) {
+  const countedFields =
+    language === "bilingual"
+      ? "including both the English and Chinese titles, spaces, and punctuation"
+      : "including spaces and punctuation";
+  return `The subject field must not exceed ${maxSubjectLength} characters, ${countedFields}.`;
 }
 
 /**
@@ -126,7 +169,7 @@ function buildScopeInstruction(defaultScope, scopePriority, availableScopes) {
  * @param {string} [options.defaultType] 当前规则 type
  * @param {string} [options.defaultScope] 当前规则 scope
  * @param {number} [options.maxSubjectLength] subject 上限
- * @param {boolean} [options.bilingual] 是否要求双语
+ * @param {"en"|"zh"|"bilingual"|"0"|"1"|"2"} [options.language] 语言模式
  * @param {"rule"|"ai"} [options.typePriority] type 优先级
  * @param {"rule"|"ai"} [options.scopePriority] scope 优先级
  * @returns {string} 完整 Prompt
@@ -141,7 +184,7 @@ function buildAiPrompt({
   defaultType = context.rule.type,
   defaultScope = context.rule.scope.join(policy.scopeEnumSeparator || ","),
   maxSubjectLength = policy.ai.subjectLimit,
-  bilingual = true,
+  language = "bilingual",
   typePriority = "rule",
   scopePriority = "rule",
 } = {}) {
@@ -150,7 +193,12 @@ function buildAiPrompt({
   const typeList = formatList(availableTypes);
   const scopeList = formatList(availableScopes);
   const overrideLines = buildScopeOverrideLines(scopeOverrides);
-  const languageInstruction = buildLanguageInstruction(bilingual);
+  const normalizedLanguage = normalizeLanguageMode(language);
+  const languageInstruction = buildLanguageInstruction(normalizedLanguage);
+  const subjectLengthInstruction = buildSubjectLengthInstruction(
+    maxSubjectLength,
+    normalizedLanguage,
+  );
   const typeInstruction = buildTypeInstruction(defaultType, typePriority);
   const scopeInstruction = buildScopeInstruction(defaultScope, scopePriority, availableScopes);
   const scopeExample = availableScopes.length ? "<one available scope>" : "<empty string>";
@@ -164,6 +212,7 @@ ${overrideLines ? `Type-specific scopes:\n${overrideLines}\n` : ""}
 Return only one JSON object, without Markdown fences:
 {"type":"<one available type>","scope":"${scopeExample}","subject":"<concise imperative subject, no type/scope prefix, at most ${maxSubjectLength} characters>","body":"<detailed explanation; do not repeat the subject>"}
 
+${subjectLengthInstruction}
 ${typeInstruction}
 ${scopeInstruction}
 ${languageInstruction}
@@ -176,4 +225,5 @@ ${diff}
 
 module.exports = {
   buildAiPrompt,
+  normalizeLanguageMode,
 };

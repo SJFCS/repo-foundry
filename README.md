@@ -81,9 +81,11 @@ docs: 📝 refresh guide
 
 ![AI-assisted commit and commit conventions](docs/assets/repo-foundry-ai-commit.svg)
 
-AI is an optional accelerator. It can suggest type, scope, and subject from the staged diff, while
-repository rules and commitlint remain authoritative. If no key is available, a request fails, or
-AI is disabled, the commit flow falls back to plain czg.
+AI is an optional accelerator. The `prepare-commit-msg` hook enables AI priority for type and
+scope, requests bilingual subject/body output, and accepts the AI-selected type, so the model may
+choose either from the values allowed by repository policy. `czg` still confirms the message and
+commitlint validates it. If no key is available, a request fails, or AI is disabled, the commit
+flow falls back to plain czg.
 
 You can write OpenAI-compatible settings to the local czg configuration:
 

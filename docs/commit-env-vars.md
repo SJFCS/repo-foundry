@@ -1,0 +1,137 @@
+# 提交环境变量
+
+本文列出 `.report-foundry/commit` 提交流程会读取的环境变量、默认值和常见用法。实现入口是
+`.report-foundry/commit/cli/prepare-commit-msg.sh` 和
+`.report-foundry/commit/cli/commit.cjs`。
+
+## 覆盖顺序
+
+理解变量作用前，先确认覆盖顺序：
+
+1. 显式 `CZG_TYPE`、`CZG_SCOPE`、`CZG_SUBJECT`、`CZG_BODY` 优先级最高。
+2. `CZG_AI_*_PRIORITY=ai` 时，允许 AI 覆盖路径规则给出的 type/scope。
+3. 否则路径规则优先；没有有效结果时再使用 AI 结果。
+4. `CZG_AI_MANUAL_TYPE=1` / `CZG_AI_MANUAL_SCOPE=1` 不会清空当前答案，只会重新打开对应问题，
+   让 czg 以当前值作为默认答案继续询问。
+5. 最终消息仍由 commitlint 校验，任何变量都不能绕过 commit type/subject 的必填检查。
+
+> **LeFthook 注意**：`.lefthook.yaml` 的 `prepare-commit-msg.env` 会覆盖调用 shell 中的
+> 同名变量。当前钩子固定设置了 `CZG_AI_TYPE_PRIORITY`、`CZG_AI_SCOPE_PRIORITY`、
+> `CZG_AI_BILINGUAL`、`CZG_AI_MANUAL_TYPE` 和 `CZG_AI_MANUAL_SCOPE`。要修改 `git commit`
+> 的默认值应编辑 `.lefthook.yaml`；一次性覆盖可直接运行 `commit.cjs`。
+
+## 基础字段
+
+| 变量                | 默认值       | 取值                               | 作用                                                  |
+| ------------------- | ------------ | ---------------------------------- | ----------------------------------------------------- |
+| `CZG_TYPE`          | 未设置       | `policy.types` 中的 type           | 显式指定 type，优先于 AI 和路径规则                   |
+| `CZG_SCOPE`         | 未设置       | 单个 scope，或逗号分隔的多个 scope | 显式指定 scope，优先于 AI 和路径规则                  |
+| `CZG_SUBJECT`       | 未设置       | 任意单行文本                       | 显式指定 subject；设置后会跳过 AI 生成                |
+| `CZG_BODY`          | 未设置       | 任意多行文本                       | 显式指定正文；AI 仍可运行，但不会覆盖这里提供的正文   |
+| `CZG_MARK_BREAKING` | 未设置       | `0` / `1`                          | `1` 标记破坏性变更，`0` 明确不标记                    |
+| `CZG_ISSUES`        | 未设置       | 例如 `closes #12`、`refs #34`      | 预填 Issue footer，并跳过 footer 相关重复问题         |
+| `CZG_NO_RULES`      | `0`          | `0` / `1`                          | `1` 禁用路径规则自动填充                              |
+| `CZG_TYPE_MODE`     | `matched`    | `matched` / `all`                  | 多个不同 type 冲突时显示命中类型或完整类型列表        |
+| `CZG_SCOPE_MODE`    | `candidates` | `candidates` / `first` / `join`    | 同 type 多规则都提供 scope 时，恢复候选、取首个或合并 |
+
+## AI 行为
+
+| 变量                    | 代码默认 | 当前 LeFthook | 取值            | 作用                                           |
+| ----------------------- | -------- | ------------- | --------------- | ---------------------------------------------- |
+| `CZG_AI_TYPE_PRIORITY`  | `rule`   | `ai`          | `ai` / `rule`   | `ai` 时优先采用 AI 选择的 type                 |
+| `CZG_AI_SCOPE_PRIORITY` | `rule`   | `ai`          | `ai` / `rule`   | `ai` 时优先采用 AI 选择的 scope                |
+| `CZG_AI_MANUAL_TYPE`    | `0`      | `0`           | `0` / `1`       | `1` 时即使已有 type 也保留 type 选择           |
+| `CZG_AI_MANUAL_SCOPE`   | `0`      | `0`           | `0` / `1`       | `1` 时即使已有 scope 也保留 scope 选择         |
+| `CZG_AI_BILINGUAL`      | `2`      | `2`           | `0` / `1` / `2` | 语言模式：`0` 英文、`1` 中文、`2` 中英双语     |
+| `CZG_NO_AI`             | `0`      | 未设置        | `0` / `1`       | `1` 完全跳过 AI 和凭据适配器                   |
+| `CZ_ALL_CHANGE_MODE`    | `0`      | 未设置        | `0` / `1`       | `1` 把工作区变更也纳入 AI diff，而非只看暂存区 |
+
+补充说明：
+
+- type 的最终顺序是：`CZG_TYPE` > AI（仅 `CZG_AI_TYPE_PRIORITY=ai`）> 路径规则 > AI 回退。
+- scope 的最终顺序是：`CZG_SCOPE` > AI（仅 `CZG_AI_SCOPE_PRIORITY=ai`）> 路径规则 > AI 回退。
+- `CZG_AI_MANUAL_TYPE=1` 和 `CZG_AI_MANUAL_SCOPE=1` 只恢复交互问题，不会丢弃已经选出的值。
+- `CZG_AI_BILINGUAL` 同时兼容 `en` / `english`、`zh` / `chinese`、`bilingual`。
+- AI subject 的字符上限来自 `policy.ai.subjectLimit`，当前为 65。双语模式会明确告诉模型：
+  英文标题、中文标题、空格和标点的总长度都不能超过该上限。
+
+## 凭据与 Bitwarden
+
+| 变量                      | 默认值           | 取值                 | 作用                                          |
+| ------------------------- | ---------------- | -------------------- | --------------------------------------------- |
+| `CZ_OPENAI_TOKEN`         | 未设置           | API Token            | 最高优先级的 AI 凭据                          |
+| `CZ_OPENAI_API_KEY`       | 未设置           | API Key              | AI 凭据；`CZ_OPENAI_TOKEN` 未设置时使用       |
+| `CZG_CREDENTIAL_PROVIDER` | `bitwarden`      | `bitwarden` / `none` | 选择本地凭据适配器；`none` 只跳过 Bitwarden   |
+| `CZG_BITWARDEN_ACCOUNT`   | `$USER`          | Keychain account     | Bitwarden 主密码对应的 macOS Keychain account |
+| `CZG_BITWARDEN_SERVICE`   | `bw-duriantouch` | Keychain service     | Bitwarden 主密码对应的 macOS Keychain service |
+| `CZG_BITWARDEN_ITEM`      | `deepseek-key`   | 条目名称             | 从 Bitwarden 读取 AI Key 的条目名             |
+| `CZG_BITWARDEN_FIELD`     | `key`            | 自定义字段名         | 从 Bitwarden 条目中读取的字段名               |
+
+环境变量中已有 `CZ_OPENAI_TOKEN` 或 `CZ_OPENAI_API_KEY` 时，不会读取 Bitwarden。没有环境密钥
+且未设置 `CZG_NO_AI=1` 时，默认尝试从 Bitwarden 读取；读取失败只会回退到普通 czg，不会阻断
+提交。仓库本地 `.czrc` 的 `openAIToken` 也可以作为兜底来源。
+
+## 终端、调试与内部变量
+
+| 变量                 | 默认值   | 作用                                                      |
+| -------------------- | -------- | --------------------------------------------------------- |
+| `CZG_NO_SPINNER`     | `0`      | `1` 禁用等待动画，改为普通状态行                          |
+| `NO_COLOR`           | 未设置   | 只要存在就禁用状态行 ANSI 颜色                            |
+| `TERM=dumb`          | 未设置   | 禁用终端动画和控制序列                                    |
+| `COMMITLINT_DEBUG`   | 未设置   | `1` 时让 `.commitlintrc.cjs` 输出精简的提交上下文诊断信息 |
+| `CZG_COMMIT_CONTEXT` | 内部生成 | AI 流程传给 czg 的序列化统一上下文；普通用户不应手动设置  |
+
+## 常用示例
+
+### 显式指定字段
+
+```bash
+CZG_TYPE=docs CZG_SCOPE=docs CZG_SUBJECT="更新文档" git commit
+```
+
+如果同时提供 `CZG_BODY`，正文也会直接使用该值：
+
+```bash
+CZG_SUBJECT="更新文档" CZG_BODY="补充迁移步骤" git commit
+```
+
+### 关闭 AI 或凭据适配
+
+```bash
+# 完全跳过 AI
+CZG_NO_AI=1 git commit
+
+# 不读取 Bitwarden，但仍允许从环境变量或 .czrc 读取 AI 配置
+CZG_CREDENTIAL_PROVIDER=none git commit
+```
+
+### 直接运行 commit.cjs，一次性覆盖 AI 默认策略
+
+```bash
+CZG_AI_TYPE_PRIORITY=ai \
+CZG_AI_SCOPE_PRIORITY=ai \
+CZG_AI_MANUAL_TYPE=1 \
+CZG_AI_MANUAL_SCOPE=1 \
+CZG_AI_BILINGUAL=1 \
+node .report-foundry/commit/cli/commit.cjs
+```
+
+上例会优先采用 AI 建议，但 type 和 scope 都保留人工确认，并使用中文输出。
+
+### 修改 `git commit` 的默认行为
+
+编辑 `.lefthook.yaml` 的 `prepare-commit-msg.env`：
+
+```yaml
+env:
+  # ai：优先采用 AI；rule：优先采用路径规则
+  CZG_AI_TYPE_PRIORITY: ai
+  CZG_AI_SCOPE_PRIORITY: ai
+  # 0：英文；1：中文；2：中英双语
+  CZG_AI_BILINGUAL: "2"
+  # 1：保留 type/scope 人工选择
+  CZG_AI_MANUAL_TYPE: "0"
+  CZG_AI_MANUAL_SCOPE: "0"
+```
+
+修改后，后续交互式 `git commit` 都会使用新的钩子默认值。

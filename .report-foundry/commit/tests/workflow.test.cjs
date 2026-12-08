@@ -71,6 +71,86 @@ test("AI priorities can override rule defaults", async () => {
   assert.equal(enriched.commit.scope, "api");
 });
 
+test("manual type keeps defaults from the AI-selected type after a type conflict", async () => {
+  const env = {
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+    CZG_AI_MANUAL_TYPE: "1",
+    CZG_AI_MANUAL_SCOPE: "1",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", ".lefthook.yaml"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "docs",
+        scope: "docs",
+        subject: "update docs",
+      }),
+    env,
+  });
+
+  assert.equal(enriched.commit.type, "docs");
+  assert.equal(enriched.commit.scope, "docs");
+  assert.equal(enriched.commit.breaking, false);
+  assert.equal(enriched.interaction.typeInteractive, true);
+  assert.ok(!enriched.interaction.skip.includes("type"));
+  assert.ok(!enriched.interaction.skip.includes("scope"));
+  assert.ok(enriched.interaction.skip.includes("markBreaking"));
+  assert.ok(enriched.interaction.skip.includes("breaking"));
+});
+
+test("manual scope restores the scope question without clearing the rule default", () => {
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md"],
+    env: { CZG_AI_MANUAL_SCOPE: "1" },
+  });
+
+  assert.equal(context.commit.scope, "docs");
+  assert.ok(!context.interaction.skip.includes("scope"));
+});
+
+test("manual scope keeps the AI-selected value but reopens the question", async () => {
+  const env = {
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+    CZG_AI_MANUAL_SCOPE: "1",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["src/feature.js"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "feat",
+        scope: "api",
+        subject: "add feature",
+      }),
+    env,
+  });
+
+  assert.equal(enriched.commit.type, "feat");
+  assert.equal(enriched.commit.scope, "api");
+  assert.ok(enriched.interaction.skip.includes("type"));
+  assert.ok(!enriched.interaction.skip.includes("scope"));
+});
+
 test("AI-selected type and scope skip duplicate questions", async () => {
   const context = prepareContext({
     policy,

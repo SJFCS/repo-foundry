@@ -3,6 +3,7 @@
 相关文档：
 
 - [AI 提交与规范](../../docs/ai-commit.md)
+- [提交环境变量](../../docs/commit-env-vars.md)
 
 ## 分层
 
@@ -146,12 +147,23 @@ CZG_NO_RULES=1 git commit
 CZG_SCOPE_MODE=first git commit
 CZG_TYPE_MODE=all git commit
 
-CZG_AI_TYPE_PRIORITY=ai git commit
-CZG_AI_SCOPE_PRIORITY=ai git commit
-CZG_AI_BILINGUAL=0 git commit
-CZG_AI_MANUAL_TYPE=1 git commit
 CZG_NO_SPINNER=1 git commit
 ```
+
+AI 优先级已由 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用，type 和 scope
+均为 `ai`，同时默认启用中英双语并直接采用 AI 选择的 type。直接运行 `commit.cjs` 时可
+按需覆盖这些策略：
+
+```bash
+# 规则优先、中文、手动选择 type/scope
+CZG_AI_TYPE_PRIORITY=rule CZG_AI_SCOPE_PRIORITY=rule \
+  CZG_AI_BILINGUAL=1 CZG_AI_MANUAL_TYPE=1 CZG_AI_MANUAL_SCOPE=1 \
+  node .report-foundry/commit/cli/commit.cjs
+```
+
+通过 `git commit` 提交时，LeFthook 命令中的环境变量会覆盖调用 shell 的同名变量；如需改回
+规则优先、切换语言或手动选择 type/scope，应修改 `.lefthook.yaml` 中 `prepare-commit-msg`
+的 `env` 配置。
 
 等待动画只在 TTY 中启用；重定向、CI 或设置 `CZG_NO_SPINNER=1` 时自动输出普通文字。
 

@@ -192,6 +192,24 @@ test("multiple types do not inherit the first rule's breaking defaults", () => {
   assert.ok(!context.interaction.skip.includes("markBreaking"));
 });
 
+test("manual type keeps a unique type's breaking defaults while reopening type", () => {
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md"],
+    env: {
+      CZG_AI_MANUAL_TYPE: "1",
+      CZG_AI_MANUAL_SCOPE: "1",
+    },
+  });
+
+  assert.equal(context.interaction.typeInteractive, true);
+  assert.equal(context.commit.breaking, false);
+  assert.ok(!context.interaction.skip.includes("type"));
+  assert.ok(!context.interaction.skip.includes("scope"));
+  assert.ok(context.interaction.skip.includes("markBreaking"));
+  assert.ok(context.interaction.skip.includes("breaking"));
+});
+
 test("same-type rules merge breaking and request confirmation when they disagree", () => {
   const conflictPolicy = createPathPolicy([
     {

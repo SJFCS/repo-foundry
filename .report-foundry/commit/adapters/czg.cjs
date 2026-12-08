@@ -42,7 +42,7 @@ function buildAiQuestion(policy, context, question = {}) {
     defaultType: question.defaultType || question.type || context.commit.type || context.rule.type,
     defaultScope: question.defaultScope || context.commit.scope,
     maxSubjectLength,
-    bilingual: question.bilingual !== false,
+    language: question.bilingual === false ? "zh" : "bilingual",
     typePriority: question.typePriority,
     scopePriority: question.scopePriority,
   });

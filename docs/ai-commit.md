@@ -2,8 +2,9 @@
 
 ![AI-assisted commit and commit conventions](assets/repo-foundry-ai-commit.svg)
 
-repo-foundry 把 AI 放在“生成建议”的位置，而不是放在“决定规则”的位置。类型、emoji、
-scope、路径规则和最终校验都由仓库配置负责；AI 失败时，普通提交仍然可以完成。
+repo-foundry 允许 AI 在仓库策略给定的候选中生成建议，并可通过 LeFthook 钩子让 AI 优先
+决定 type 和 scope。emoji、允许的 type/scope 和最终校验仍由仓库配置负责；AI 失败时，
+普通提交仍然可以完成。
 
 ## 提交消息格式
 
@@ -34,6 +35,9 @@ docs: 📝 refresh repository guide
 5. 规则、AI 建议和用户覆盖按优先级合并成统一上下文。
 6. czg 展示最终答案并允许人工确认。
 7. commitlint 在 `commit-msg` 阶段做最后一次格式校验。
+
+当前 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用 AI 优先选择 type 和 scope，
+并要求中英双语 subject/body；AI 选择 type 后直接采用结果，不再额外询问 type。
 
 AI 输入有差异长度和 subject 长度限制，完整实现位于
 `.report-foundry/commit/ai/`。
@@ -154,10 +158,15 @@ CZG_MARK_BREAKING=1 git commit
 # 关闭路径规则自动填充
 CZG_NO_RULES=1 git commit
 
-# 让 AI 优先决定 type 或 scope
-CZG_AI_TYPE_PRIORITY=ai git commit
-CZG_AI_SCOPE_PRIORITY=ai git commit
+# 直接运行 commit.cjs 时覆盖 AI 默认策略（此处改为中文）
+CZG_AI_TYPE_PRIORITY=rule CZG_AI_SCOPE_PRIORITY=rule \
+  CZG_AI_BILINGUAL=1 CZG_AI_MANUAL_TYPE=1 CZG_AI_MANUAL_SCOPE=1 \
+  node .report-foundry/commit/cli/commit.cjs
 ```
+
+通过 `git commit` 提交时，LeFthook 命令中的环境变量会覆盖调用 shell 的同名变量；如需改回
+规则优先、切换语言或手动选择 type/scope，应修改 `.lefthook.yaml` 中 `prepare-commit-msg`
+的 `env` 配置。
 
 AI 优先确定 type 后，会重新解析该 type 下的全部路径规则，再计算 breaking、footer 和
 scope。因此 AI 选中的 type 不会沿用冲突前第一条规则的默认值；如果 type 仍由用户选择，
@@ -167,13 +176,16 @@ breaking/footer 则保留人工确认。
 
 | 变量                           | 作用                                               |
 | ------------------------------ | -------------------------------------------------- |
-| `CZG_AI_BILINGUAL=0`           | 关闭双语 subject                                   |
+| `CZG_AI_BILINGUAL=0/1/2`       | 语言模式：0 英文、1 中文、2 中英双语               |
 | `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择                   |
+| `CZG_AI_MANUAL_SCOPE=1`        | 即使已有 scope，也保留 scope 选择                  |
 | `CZG_TYPE_MODE=all`            | 多 type 冲突时显示完整类型列表；单 type 仍自动选用 |
 | `CZG_NO_SPINNER=1`             | 关闭等待动画                                       |
 | `CZG_ISSUES="closes #12"`      | 预填 Issue 引用                                    |
 | `CZG_NO_AI=1`                  | 完全跳过 AI 和凭据适配器                           |
 | `CZG_CREDENTIAL_PROVIDER=none` | 只跳过凭据适配器，保留 AI 能力                     |
+
+完整变量表和用法见 [提交环境变量](commit-env-vars.md)。
 
 ## 排障
 

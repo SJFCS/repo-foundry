@@ -21,7 +21,7 @@ const {
   scopesForTypeOptions,
   hasScopeOverrideOptions,
 } = require("./resolver.cjs");
-const { buildAiPrompt } = require("../ai/prompt.cjs");
+const { buildAiPrompt, normalizeLanguageMode } = require("../ai/prompt.cjs");
 const { parseAiResponse, normalizeScope } = require("../ai/parser.cjs");
 
 const CONTEXT_ENV = "CZG_COMMIT_CONTEXT";
@@ -44,6 +44,7 @@ function readEnvironmentOverrides(env = process.env) {
     scopeMode: env.CZG_SCOPE_MODE,
     typeMode: env.CZG_TYPE_MODE,
     manualType: env.CZG_AI_MANUAL_TYPE === "1",
+    manualScope: env.CZG_AI_MANUAL_SCOPE === "1",
   };
   if (env.CZG_MARK_BREAKING === "1") overrides.breaking = true;
   if (env.CZG_MARK_BREAKING === "0") overrides.breaking = false;
@@ -241,19 +242,25 @@ function normalizePriority(value) {
 }
 
 /**
- * 解释 CZG_AI_BILINGUAL 开关。
+ * 解释 CZG_AI_BILINGUAL 语言模式。
  *
- * 默认开启；0/false/no 关闭。空值视为未设置，因此仍保持双语。
+ * 0：英文；1：中文；2：中英双语。空值默认双语。
+ *
+ * @param {unknown} value 环境变量
+ * @returns {"en"|"zh"|"bilingual"} 语言模式
+ */
+function languageMode(value) {
+  return normalizeLanguageMode(value);
+}
+
+/**
+ * 兼容旧调用方的布尔语义。
  *
  * @param {unknown} value 环境变量
  * @returns {boolean} 是否要求中英双语
  */
 function bilingualEnabled(value) {
-  return !["0", "false", "no"].includes(
-    String(value || "")
-      .trim()
-      .toLowerCase(),
-  );
+  return languageMode(value) === "bilingual";
 }
 
 /**
@@ -343,7 +350,7 @@ async function requestGeneratedCommit({
     defaultType: fixedType || context.rule.type,
     defaultScope: fixedType ? "" : context.rule.scope.join(separator),
     maxSubjectLength: subjectLimit(policy),
-    bilingual: bilingualEnabled(env.CZG_AI_BILINGUAL),
+    language: languageMode(env.CZG_AI_BILINGUAL),
     typePriority,
     scopePriority,
   });
@@ -510,18 +517,20 @@ function applyAiInteractionPolicy(context, { env, generated, typeScopes, resolve
   const warnings = [...context.interaction.warnings];
   const explicitType = String(env.CZG_TYPE || "").trim();
   const explicitScope = String(env.CZG_SCOPE || "").trim();
+  const manualType = env.CZG_AI_MANUAL_TYPE === "1";
   const typeSelectionRequired =
-    !explicitType &&
-    (context.interaction.typeInteractive === true || env.CZG_AI_MANUAL_TYPE === "1");
+    !explicitType && (context.interaction.typeInteractive === true || manualType);
+  const scopeSelectionRequired =
+    !explicitScope && (typeSelectionRequired || env.CZG_AI_MANUAL_SCOPE === "1");
 
   if (typeSelectionRequired) {
     // 需要用户选择 type 时，scope 必须等 type 选定后再选，避免沿用另一个 type 的答案。
     skip.delete("type");
-    if (!explicitScope) skip.delete("scope");
   } else if (context.commit.type) {
     skip.add("type");
   }
-  if (explicitScope || (!typeSelectionRequired && context.commit.scope)) skip.add("scope");
+  if (scopeSelectionRequired) skip.delete("scope");
+  if (explicitScope || (!scopeSelectionRequired && context.commit.scope)) skip.add("scope");
 
   if (context.commit.subject) skip.add("subject");
   if (generated.body) skip.add("body");
@@ -536,10 +545,11 @@ function applyAiInteractionPolicy(context, { env, generated, typeScopes, resolve
     ...context,
     commit: {
       ...context.commit,
-      scope: typeSelectionRequired && !explicitScope ? "" : context.commit.scope,
+      scope: typeSelectionRequired && !explicitScope && !manualType ? "" : context.commit.scope,
     },
     interaction: {
       ...context.interaction,
+      typeInteractive: typeSelectionRequired || context.interaction.typeInteractive,
       skip: [...skip],
       warnings,
     },
@@ -594,25 +604,26 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
     env,
   });
   const aiTypeSelected = typePriority === "ai" && Boolean(String(generated.type || "").trim());
+  const manualType = env.CZG_AI_MANUAL_TYPE === "1";
   const typeSelectionRequired =
     !explicitType &&
-    (env.CZG_AI_MANUAL_TYPE === "1" ||
-      (context.interaction.typeInteractive === true && !aiTypeSelected));
+    (manualType || (context.interaction.typeInteractive === true && !aiTypeSelected));
   const resolvedType = resolveGeneratedType({
     env,
     typePriority,
     ruleType,
     generatedType: generated.type,
   });
-  const baseContext = typeSelectionRequired
-    ? context
-    : resolveSelectedTypeContext({
-        policy,
-        context,
-        diff,
-        type: resolvedType,
-        env,
-      });
+  const baseContext =
+    typeSelectionRequired && !manualType
+      ? context
+      : resolveSelectedTypeContext({
+          policy,
+          context,
+          diff,
+          type: resolvedType,
+          env,
+        });
   const resolvedScopeOptions = typeSelectionRequired
     ? scopeOptions
     : createScopeOptions(policy, scopeCandidates(baseContext), scopeCandidatesByType(baseContext));
@@ -625,7 +636,8 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
         .filter(Boolean),
     ]),
   ];
-  let resolvedScope = String(env.CZG_SCOPE || "").trim();
+  let resolvedScope =
+    String(env.CZG_SCOPE || "").trim() || (typeSelectionRequired ? baseContext.commit.scope : "");
   let typeScopes = [];
   if (!typeSelectionRequired) {
     const scopeResult = await resolveGeneratedScope({
@@ -705,5 +717,6 @@ module.exports = {
   parseContext,
   enrichWithAi,
   normalizePriority,
+  languageMode,
   bilingualEnabled,
 };

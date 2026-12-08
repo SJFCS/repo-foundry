@@ -557,8 +557,9 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
   const typeConflict = typeCandidates.length > 0;
   const typeInteractive = !explicitType && (typeConflict || overrides.manualType === true);
   const type = explicitType || String(defaultRule.type || "").trim();
-  // type 未最终确定时不能沿用任何一条规则的 skip 和 breaking 默认值。
-  const typeRuleMatches = typeInteractive || !type ? [] : groups[type] || [];
+  // 真正冲突时不能猜某一条规则的默认值；但手动确认 type 仍有唯一默认 type，
+  // 可以继续应用该 type 的 skip/breaking 默认值。
+  const typeRuleMatches = typeConflict || !type ? [] : groups[type] || [];
   const defaults = mergeRuleDefaults(typeRuleMatches);
   const skip = new Set(defaults.skip);
 
@@ -570,15 +571,18 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
   }
   if (overrides.manualType === true) skip.delete("type");
 
+  const explicitScope = String(overrides.scope || "").trim();
   const scopeState = resolveScopeState({
     type,
     typeInteractive,
     groups,
     scopeMode,
     separator,
-    explicitScope: String(overrides.scope || "").trim(),
+    explicitScope,
   });
-  if (scopeState.skipScope) {
+  if (overrides.manualScope === true && !explicitScope) {
+    skip.delete("scope");
+  } else if (scopeState.skipScope) {
     skip.add("scope");
   } else if (scopeState.candidates.length > 0 || typeInteractive) {
     // candidates 和交互式 type 都必须恢复 scope 提问，不能沿用第一条规则的 skip。
