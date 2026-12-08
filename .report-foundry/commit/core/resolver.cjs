@@ -258,6 +258,54 @@ function matchesRule(rule, files) {
 }
 
 /**
+ * 生成路径规则的文件级诊断结果。
+ *
+ * 与 matchesRule() 使用相同的 include/exclude 语义，但额外记录最终命中的文件和
+ * “先命中 include、后被 exclude 排除”的文件，供 CZG_DEBUG 定位规则。
+ *
+ * @param {object[]} rules 路径规则
+ * @param {string[]} files 暂存文件
+ * @param {boolean} [disabled] 是否禁用规则
+ * @returns {object[]} 每条规则的匹配详情
+ */
+function inspectRuleMatches(rules, files, disabled = false) {
+  return rules.filter(Boolean).map((rule) => {
+    const patterns = asArray(rule.files);
+    const includes = patterns.filter((pattern) => !pattern.startsWith("!"));
+    const excludes = patterns
+      .filter((pattern) => pattern.startsWith("!"))
+      .map((pattern) => pattern.slice(1));
+    const matchedFiles = [];
+    const excludedFiles = [];
+
+    if (!disabled) {
+      for (const file of files) {
+        if (!matchesGlobList(file, includes)) continue;
+        if (matchesGlobList(file, excludes)) {
+          excludedFiles.push(file);
+        } else {
+          matchedFiles.push(file);
+        }
+      }
+    }
+
+    return {
+      name: rule.name || "",
+      matched: matchedFiles.length > 0,
+      type: String(rule.type || "").trim(),
+      scope: asArray(rule.scope),
+      defaultSubject: String(rule.defaultSubject || "").trim(),
+      markBreaking: rule.markBreaking,
+      skip: toList(rule.skip),
+      includePatterns: includes,
+      excludePatterns: excludes,
+      matchedFiles,
+      excludedFiles,
+    };
+  });
+}
+
+/**
  * 查找第一条命中的自动填充规则。
  *
  * 返回值保留 policy 中的顺序语义，调用方不应重新排序 rules。
@@ -844,6 +892,7 @@ module.exports = {
   resolveCommitContext,
   findRule,
   detectRuleMatches,
+  inspectRuleMatches,
   matchesRule,
   createScopeOptions,
   allowedScopeValues,

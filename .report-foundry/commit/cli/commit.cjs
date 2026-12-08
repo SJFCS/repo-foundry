@@ -23,6 +23,11 @@ const {
   serializeContext,
   enrichWithAi,
 } = require("../core/workflow.cjs");
+const {
+  createCzgDebugSnapshot,
+  isDebugEnabled,
+  printCzgDebugSnapshot,
+} = require("../core/debug.cjs");
 const { createSpinner } = require("../core/spinner.cjs");
 
 const NO_AI_FLAG = "--no-ai";
@@ -36,9 +41,23 @@ const NO_AI_FLAG = "--no-ai";
  * @param {string} repoRoot 仓库根目录
  * @param {string[]} args czg 参数
  * @param {NodeJS.ProcessEnv} env 子进程环境
+ * @param {object} options
+ * @param {object} options.context 启动 czg 使用的统一上下文
+ * @param {string} options.phase 当前规则/AI 阶段
  * @returns {never} 函数通过 process.exit() 结束进程
  */
-function runCzg(repoRoot, args, env) {
+function runCzg(repoRoot, args, env, { context, phase }) {
+  if (isDebugEnabled(env)) {
+    printCzgDebugSnapshot(
+      createCzgDebugSnapshot({
+        policy,
+        context,
+        env,
+        phase,
+      }),
+    );
+  }
+
   const result = spawnSync("czg", args, {
     cwd: repoRoot,
     env,
@@ -66,19 +85,26 @@ async function main() {
   const baseEnv = { ...process.env };
   delete baseEnv[CONTEXT_ENV];
 
-  // 显式 --no-ai、环境禁用或已提供完整 subject 时，无需请求 AI。
-  if (args.includes(NO_AI_FLAG) || baseEnv.CZG_NO_AI === "1" || baseEnv.CZG_SUBJECT) {
-    runCzg(repoRoot, czgArgs, baseEnv);
-    return;
-  }
-
-  // 先解析规则上下文，再读取 AI 设置；缺少凭据时仍可把规则上下文交给普通 czg。
+  // 提前解析统一上下文，确保所有启动 czg 的分支都能输出同一份诊断快照。
   const files = readStagedFiles(repoRoot);
   const context = prepareContext({
     policy,
     files,
     env: baseEnv,
   });
+
+  // 显式 --no-ai、环境禁用或已提供完整 subject 时，无需请求 AI。
+  if (args.includes(NO_AI_FLAG) || baseEnv.CZG_NO_AI === "1" || baseEnv.CZG_SUBJECT) {
+    const phase = args.includes(NO_AI_FLAG)
+      ? "no-ai-flag"
+      : baseEnv.CZG_NO_AI === "1"
+        ? "no-ai-env"
+        : "explicit-subject";
+    runCzg(repoRoot, czgArgs, baseEnv, { context, phase });
+    return;
+  }
+
+  // 先解析规则上下文，再读取 AI 设置；缺少凭据时仍可把规则上下文交给普通 czg。
   const settings = loadAiSettings({
     repoRoot,
     env: baseEnv,
@@ -87,7 +113,7 @@ async function main() {
   });
   if (!settings.token) {
     console.error("[czg-ai] 未配置 AI Key，使用普通提交模式。");
-    runCzg(repoRoot, czgArgs, baseEnv);
+    runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-no-key" });
     return;
   }
 
@@ -99,7 +125,7 @@ async function main() {
     limit: policy.ai.diffLimit,
   });
   if (!diff.trim()) {
-    runCzg(repoRoot, czgArgs, baseEnv);
+    runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-empty-diff" });
     return;
   }
 
@@ -118,17 +144,22 @@ async function main() {
   } catch (error) {
     spinner.fail("[czg-ai] AI 生成失败");
     console.error(`[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`);
-    runCzg(repoRoot, czgArgs, baseEnv);
+    runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-ai-error" });
     return;
   }
 
   for (const warning of enriched.interaction.warnings) {
     console.error(warning);
   }
-  runCzg(repoRoot, czgArgs, {
-    ...baseEnv,
-    [CONTEXT_ENV]: serializeContext(enriched),
-  });
+  runCzg(
+    repoRoot,
+    czgArgs,
+    {
+      ...baseEnv,
+      [CONTEXT_ENV]: serializeContext(enriched),
+    },
+    { context: enriched, phase: "ai-enriched" },
+  );
 }
 
 main().catch((error) => {

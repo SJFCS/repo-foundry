@@ -69,6 +69,21 @@ const defaultScopeOverrides = {
 
 // skip: ["scope", "breaking", "footerPrefix", "footer"],
 
+// 不是“100% 匹配”，而是最终 type 必须先确定为 docs，并且要在生成 czg 配置之前确定。
+// - 只暂存了 docs/**：docs 规则直接生效。
+// - 同时暂存了 docs 和 .lefthook.yaml，但设置 CZG_TYPE=docs：docs 规则仍生效。
+// - 同时暂存了多种文件，AI 选中 docs，用户接受该默认 type：当前实现会按 docs 规则计算 skip。
+// - 用户在 czg 菜单里把 docs 改成 fix：已经生成的 skipQuestions 不会动态切换，不能可靠使用 fix 规则。
+// - docs 文件没有暂存：docs 规则不生效，即使工作区里有 docs 改动。
+
+// 路径匹配本身也不是比例判断：只要有一个暂存文件命中 docs/**，docs 规则就算命中。但多个不同 type 同时命中时，必须先解决 type，才能谈该 type 的 skip。
+
+// czg 启动前必须先确定唯一 type，再按这个 type 生成一份静态配置。skip、markBreaking、scope 等规则本身支持按不同 type 分别配置，但一次 czg 进程只能让一个 type 的配置生效。
+
+// - 规则唯一命中 docs，或 AI 先选中 docs：docs 的 skip: ["scope", "breaking"] 生效。
+// - 进入 czg 菜单后又改选 feat：仍沿用启动时按 docs 生成的那份 skipQuestions，不会重新计算 feat 的规则。
+// - 多个规则同属一个 type：可以合并生效；只有出现不同 type 时才需要先选唯一 type。
+
 const pathRules = {
   // typeMode 只在多个不同 type 冲突时生效：
   // matched 只显示命中的 type；all 显示 policy.types 的完整列表。

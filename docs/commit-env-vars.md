@@ -78,8 +78,39 @@
 | `CZG_NO_SPINNER`     | `0`      | `1` 禁用等待动画，改为普通状态行                          |
 | `NO_COLOR`           | 未设置   | 只要存在就禁用状态行 ANSI 颜色                            |
 | `TERM=dumb`          | 未设置   | 禁用终端动画和控制序列                                    |
+| `CZG_DEBUG`          | 未设置   | `1` 时在每次启动 czg 前输出规则匹配和最终上下文诊断       |
 | `COMMITLINT_DEBUG`   | 未设置   | `1` 时让 `.commitlintrc.cjs` 输出精简的提交上下文诊断信息 |
 | `CZG_COMMIT_CONTEXT` | 内部生成 | AI 流程传给 czg 的序列化统一上下文；普通用户不应手动设置  |
+
+### czg 启动前诊断
+
+设置 `CZG_DEBUG=1` 后，`.report-foundry/commit/cli/commit.cjs` 会在真正启动 czg 前把
+诊断快照写入 stderr：
+
+```bash
+CZG_DEBUG=1 git commit
+```
+
+当前 `.lefthook.yaml` 的 `prepare-commit-msg.env` 已默认设置 `CZG_DEBUG: "1"`，因此
+交互式 `git commit` 会自动输出该诊断。需要关闭时应修改 LeFthook 配置；LeFthook 的 `env`
+会覆盖调用 shell 中的同名变量。
+
+主要字段：
+
+- `phase`：启动时走到了哪条路径，例如 `no-ai-flag`、`rules-no-key`、
+  `rules-empty-diff`、`rules-ai-error` 或 `ai-enriched`。
+- `environment`：本次实际生效的 `CZG_*` 提交变量白名单；不会输出 AI Key、Bitwarden
+  会话、完整内部上下文或 diff。
+- `rules`：每条路径规则是否命中、命中的文件、被排除的文件、include/exclude glob 和规则
+  默认值。
+- `ruleResult`：完全不考虑环境变量和 AI 时，纯路径规则得到的 type/scope/subject。
+- `final`：叠加显式变量和 AI 后，真正交给 czg 的默认提交字段。
+- `interaction`：type/scope 候选、是否需要人工选择以及内部 skip 集合。
+- `czgPrompt.skipQuestions`：最终生效的跳过问题列表，包含 footer 自动跳过项。
+
+如果仍看到不该出现的 breaking 问题，先在该输出中确认 `czgPrompt.markBreaking`、
+`final.breaking` 和
+`czgPrompt.skipQuestions`，再对照 `rules[].skip` 与 `rules[].markBreaking` 定位来源。
 
 ## 常用示例
 

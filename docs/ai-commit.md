@@ -195,6 +195,15 @@ breaking/footer 则保留人工确认。
 node .commitlintrc.cjs
 ```
 
+查看 czg 启动前的规则匹配、最终默认值和实际跳过项：
+
+```bash
+CZG_DEBUG=1 git commit
+```
+
+该输出会区分纯路径规则结果 `ruleResult` 和叠加 AI/环境变量后的 `final`，并列出每条
+规则命中的文件、被排除的文件以及 `czgPrompt.skipQuestions`。
+
 运行提交模块测试：
 
 ```bash

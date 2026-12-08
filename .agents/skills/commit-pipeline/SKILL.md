@@ -59,6 +59,8 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - `git commit` starts `prepare-commit-msg.sh`; interactive messages continue through `commit.cjs`
   and czg, then commitlint validates the result.
 - `git commit -m ...` skips the interactive czg path but still runs commitlint.
+- `CZG_DEBUG=1 git commit` prints the per-rule file matches, final context, and effective
+  `skipQuestions` immediately before czg starts.
 - `COMMITLINT_DEBUG=1 node .commitlintrc.cjs` prints the resolved context for the staged files.
 - `node --test .report-foundry/commit/tests` runs the commit pipeline tests.
 - `mise exec -- commitlint --edit <message-file>` validates a message without committing.

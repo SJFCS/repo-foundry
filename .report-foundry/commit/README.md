@@ -34,6 +34,7 @@
 │   └── prompt.cjs
 ├── core/
 │   ├── context.cjs
+│   ├── debug.cjs
 │   ├── message.cjs
 │   ├── resolver.cjs
 │   ├── spinner.cjs
@@ -172,6 +173,16 @@ CZG_AI_TYPE_PRIORITY=rule CZG_AI_SCOPE_PRIORITY=rule \
 ```bash
 node .commitlintrc.cjs
 ```
+
+查看 czg 启动前的规则命中与最终上下文：
+
+```bash
+CZG_DEBUG=1 git commit
+```
+
+调试输出写入 stderr，包含每条规则命中和排除的文件、纯规则结果、AI/环境变量覆盖后的
+最终值、交互 skip 以及实际 `czgPrompt.skipQuestions`。输出不会包含 diff、AI Key、
+Bitwarden 会话或完整内部上下文。
 
 运行测试：
 
