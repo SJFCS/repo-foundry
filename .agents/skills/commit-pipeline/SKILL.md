@@ -28,9 +28,8 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - `.report-foundry/commit/cli/commit.cjs`: prepares commit context and launches czg.
 - `.commitlintrc.cjs` and `.report-foundry/commit/adapters/`: adapter layer for czg and
   commitlint.
-- `.report-foundry/commit/cli/prepare-commit-msg.sh`: Git hook entry and credential-provider
-  selection.
-- `.report-foundry/commit/cli/bitwarden.sh`: optional Bitwarden AI-key adapter.
+- `.report-foundry/commit/cli/prepare-commit-msg.sh`: Git hook entry and optional Bitwarden
+  AI-key loading.
 
 ## Type and scope resolution
 

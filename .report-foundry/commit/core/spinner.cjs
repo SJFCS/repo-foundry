@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * 提交流程的无依赖终端 spinner。
+ * 提交流程的共享终端 spinner。
  *
  * 动画只写入传入的 stream（默认 stderr），因此不会污染 stdout；非 TTY、TERM=dumb 或
  * CZG_NO_SPINNER=1 时自动降级为普通状态行。finish 是一次性的，防止 stop/fail 重复输出。

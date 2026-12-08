@@ -192,7 +192,17 @@ prepare-commit-msg:
   commands:
     czg:
       interactive: true
-      run: bash .report-foundry/commit/cli/prepare-commit-msg.sh "{1}" "{2}"
+      run: |
+        # git commit -m/-F 跳过 czg
+
+        # 方案 1：czg 原生 hook 模式，无仓库 AI，无 Bitwarden
+        # [ "{2}" = "message" ] || czg --hook
+
+        # 方案 2：仓库 AI + czg，使用已有环境变量，不读 Bitwarden
+        # [ "{2}" = "message" ] || exec node .report-foundry/commit/cli/commit.cjs --hook "{1}"
+
+        # 方案 3：仓库 AI + czg + Bitwarden 凭据（当前启用）
+        [ "{2}" = "message" ] || exec bash .report-foundry/commit/cli/prepare-commit-msg.sh "{1}"
 
 commit-msg:
   commands:

@@ -67,9 +67,8 @@ czg ai -N=3 -M="gpt-4o-mini"
 
 ## 本仓库的 AI 密钥来源
 
-交互式 `git commit` 由 `.report-foundry/commit/cli/prepare-commit-msg.sh` 启动。它默认调用
-`.report-foundry/commit/cli/bitwarden.sh`，从 Bitwarden 的 `deepseek-key` 条目读取密钥并
-注入 `CZ_OPENAI_API_KEY`。
+交互式 `git commit` 由 `.report-foundry/commit/cli/prepare-commit-msg.sh` 启动。它默认从
+Bitwarden 的 `deepseek-key` 条目读取密钥并注入 `CZ_OPENAI_API_KEY`。
 
 如果 Bitwarden 未配置、解锁失败或条目不存在，脚本不会阻断提交，而是退回普通 czg 模式。
 如果已经提供 `CZ_OPENAI_TOKEN` 或 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。也可以直接

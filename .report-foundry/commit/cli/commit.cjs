@@ -23,7 +23,7 @@ const {
   serializeContext,
   enrichWithAi,
 } = require("../core/workflow.cjs");
-const { createSpinner } = require("./spinner.cjs");
+const { createSpinner } = require("../core/spinner.cjs");
 
 const NO_AI_FLAG = "--no-ai";
 

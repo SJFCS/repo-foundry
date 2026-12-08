@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const { createSpinner } = require("../cli/spinner.cjs");
+const { createSpinner } = require("../../core/spinner.cjs");
 
 function createCaptureStream(isTTY) {
   const chunks = [];

@@ -8,19 +8,17 @@
 
 提交逻辑按职责拆分，业务规则只维护一份：
 
-| 层           | 位置                                                                                                             | 职责                                                |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Policy       | `.report-foundry/commit/policy.cjs`                                                                              | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core         | `.report-foundry/commit/core/context.cjs`、`.report-foundry/commit/core/resolver.cjs`                            | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow     | `.report-foundry/commit/core/workflow.cjs`                                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
-| Adapter      | `.commitlintrc.cjs`、`.report-foundry/commit/adapters/czg.cjs`、`.report-foundry/commit/adapters/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
-| Presentation | `.report-foundry/commit/core/message.cjs`、`.report-foundry/commit/cli/spinner.cjs`                              | 组合最终提交消息、输出终端状态                      |
-| Entry        | `.report-foundry/commit/cli/prepare-commit-msg.sh`、`.report-foundry/commit/cli/commit.cjs`                      | Git 钩子衔接、生成 AI 摘要、启动 czg                |
-| Credential   | `.report-foundry/commit/cli/bitwarden.sh`                                                                        | 可选 Bitwarden 凭据适配器                           |
-| Helper       | `.report-foundry/commit/cli/issue-github-czg.sh`                                                                 | 从 GitHub 选择 Issue 并写入 `CZG_ISSUES`            |
+| 层           | 位置                                                                                                             | 职责                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Policy       | `.report-foundry/commit/policy.cjs`                                                                              | types、emoji、scopes、Issue 前缀、路径规则、AI 策略  |
+| Core         | `.report-foundry/commit/core/context.cjs`、`.report-foundry/commit/core/resolver.cjs`                            | 读取 staged 文件、路径匹配、scope 合并、默认值       |
+| Workflow     | `.report-foundry/commit/core/workflow.cjs`                                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文        |
+| Adapter      | `.commitlintrc.cjs`、`.report-foundry/commit/adapters/czg.cjs`、`.report-foundry/commit/adapters/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验               |
+| Presentation | `.report-foundry/commit/core/message.cjs`、`.report-foundry/commit/core/spinner.cjs`                             | 组合最终提交消息、输出终端状态                       |
+| Entry        | `.report-foundry/commit/cli/prepare-commit-msg.sh`、`.report-foundry/commit/cli/commit.cjs`                      | Git 钩子衔接、Bitwarden 凭据、生成 AI 摘要、启动 czg |
+| Helper       | `.report-foundry/commit/cli/issue-github-czg.sh`                                                                 | 从 GitHub 选择 Issue 并写入 `CZG_ISSUES`             |
 
-`.report-foundry/commit/cli/prepare-commit-msg.sh` 负责 Git 钩子衔接和选择凭据适配器，
-`.report-foundry/commit/cli/bitwarden.sh` 负责读取 Bitwarden Key，
+`.report-foundry/commit/cli/prepare-commit-msg.sh` 负责 Git 钩子衔接和读取 Bitwarden Key，
 `.report-foundry/commit/cli/commit.cjs` 负责 AI 摘要与 czg 交互。
 
 ### 目录结构
@@ -37,21 +35,19 @@
 │   ├── context.cjs
 │   ├── message.cjs
 │   ├── resolver.cjs
+│   ├── spinner.cjs
 │   └── workflow.cjs
 ├── adapters/
 │   ├── commitlint.cjs
 │   └── czg.cjs
 ├── cli/
-│   ├── bitwarden.sh
 │   ├── commit.cjs
 │   ├── issue-github-czg.sh
-│   ├── prepare-commit-msg.sh
-│   └── spinner.cjs
+│   └── prepare-commit-msg.sh
 └── tests/
     ├── ai/
     ├── core/
     ├── commitlint.test.cjs
-    ├── spinner.test.cjs
     └── workflow.test.cjs
 ```
 
