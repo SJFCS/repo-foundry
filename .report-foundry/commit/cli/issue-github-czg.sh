@@ -6,7 +6,7 @@
 # 维护: SongJinfeng <song.jinfeng@outlook.com>
 #
 # 用法:
-#   ./tool/issue-github-czg.sh [czg 参数...]
+#   .report-foundry/commit/cli/issue-github-czg.sh [czg 参数...]
 #
 # 说明:
 #   从 GitHub 拉取 issue，多选“类型 + issue”后，通过 CZG_ISSUES 变量
@@ -18,10 +18,18 @@
 #   CZ_ISSUE_PREFIX  只显示 closes 或 refs 一种类型
 #
 # 依赖: gh fzf czg
+#
+# 执行流程:
+#   1. 校验 gh/fzf/czg 与 GitHub remote；
+#   2. 后台读取 issue，TTY 下显示等待动画；
+#   3. 把每个 issue 展开成“closes/refs + issue”候选；
+#   4. 通过 fzf 多选，拼接 CZG_ISSUES 后交给 czg。
+#
+# 所有诊断和进度输出都写入 stderr，stdout 只保留函数返回值，避免污染命令替换。
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
-# 检查命令是否存在，缺失时一次性列出后返回非零。
+# 检查命令是否存在，缺失时一次性列出，避免用户逐个安装后才发现下一个依赖。
 require_command() {
   local missing=() cmd
   for cmd in "$@"; do
@@ -35,7 +43,12 @@ require_command() {
 
 require_command gh fzf czg
 
-# 解析 remote URL 的主机名，兼容 https、ssh 和 scp 风格地址。
+# 解析 remote URL 的主机名。
+#
+# 支持:
+#   https://github.com/owner/repo.git -> github.com
+#   ssh://git@github.com/owner/repo   -> github.com
+#   git@github.com:owner/repo.git     -> github.com
 remote_host() {
   local url="$1" host
   case "$url" in
@@ -54,7 +67,9 @@ remote_host() {
   printf '%s' "${host%%:*}"
 }
 
-# 从 remote URL 提取 owner/repo，兼容 https、ssh 和 scp 风格地址。
+# 从 remote URL 提取 owner/repo。
+#
+# 无法识别 URL 形态或路径不足两段时返回非零，让调用方输出具体错误。
 remote_repository() {
   local url="$1" path
   case "$url" in
@@ -82,7 +97,9 @@ remote_repository() {
   esac
 }
 
-# gh 默认优先使用 origin；没有时回退到当前分支上游或第一个 remote。
+# 选择一个 remote 供 gh 使用。
+#
+# 优先 origin，其次当前分支上游，最后第一个 remote；没有 remote 时输出空字符串。
 resolve_remote() {
   local remote
   for remote in $(git remote); do
@@ -101,8 +118,11 @@ resolve_remote() {
   git remote | head -n 1
 }
 
-# 确认当前目录可向 GitHub 仓库取 issue，并给出对应的错误提示。
-require_github_repository() {
+# 校验当前仓库并输出 owner/repo。
+#
+# 成功时 stdout 只包含仓库名；所有错误都写 stderr 并返回非零。该函数不再通过全局
+# 变量回传结果，调用方可直接使用命令替换。
+resolve_github_repository() {
   if [[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]]; then
     echo "错误: 当前目录不是 git 仓库" >&2
     return 1
@@ -123,7 +143,8 @@ require_github_repository() {
     return 1
   fi
 
-  repository_name=$(remote_repository "$url") || {
+  local repository
+  repository=$(remote_repository "$url") || {
     echo "错误: 无法从 remote 地址识别仓库名: $url" >&2
     return 1
   }
@@ -144,10 +165,13 @@ require_github_repository() {
     echo "错误: GitHub 未登录 ($host)，请执行: gh auth login --hostname $host" >&2
     return 1
   }
+
+  printf '%s' "$repository"
 }
 
-require_github_repository
+repository_name=$(resolve_github_repository)
 
+# issue 查询范围来自环境变量；limit 必须是正整数，避免 gh 收到 0、负数或任意文本。
 state="${CZ_ISSUE_STATE:-open}"
 limit="${CZ_ISSUE_LIMIT:-100}"
 if ! [[ "$limit" =~ ^[1-9][0-9]*$ ]]; then
@@ -155,7 +179,9 @@ if ! [[ "$limit" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
-# 在 stderr 上显示耗时任务的进度，结束后清理整行。
+# 等待后台 PID 并在 stderr 上显示动画。
+#
+# 循环结束后使用 wait 获取子进程真实退出码；调用方据此决定是否打印 gh 错误日志。
 spinner() {
   local pid="$1"
   local message="$2"
@@ -172,7 +198,9 @@ spinner() {
   wait "$pid"
 }
 
-# 以 TAB 分隔 id、编号、标题，便于后续解析。
+# 以 TAB 分隔 id、编号、标题。
+#
+# 第一列 id 当前只用于保持稳定的三列格式；后续列表使用编号和标题。
 fetch_issues() {
   gh issue list \
     --state "$state" \
@@ -211,6 +239,7 @@ if [[ -z "${issues:-}" ]]; then
   exit 0
 fi
 
+# prefix_options 的第一列是写入 footer 的前缀，第二列是 fzf header 中的中文说明。
 # 每行选择一种关联类型：closes 关闭，refs 仅引用。
 prefix_options=(
   $'closes\t关闭'
@@ -226,6 +255,7 @@ else
   done
 fi
 
+# 把 prefix 值转换为中文说明；未知自定义值原样显示。
 prefix_label() {
   local wanted="$1"
   local option
@@ -254,6 +284,7 @@ done <<<"$issues"
 
 column_header=$(printf '%-7s %-*s  %s' 'TYPE' "$number_width" 'ISSUE' 'TITLE')
 
+# 关联候选：第一列是 prefix，第二列是 issue 编号，第三列是 fzf 展示文本。
 # 展开为“类型 + issue”行，第 3 列是 fzf 实际展示的文本。
 association_options=()
 while IFS=$'\t' read -r _ number title; do
@@ -302,6 +333,7 @@ while IFS=$'\t' read -r prefix number _; do
   association_rows+=("$prefix"$'\t'"$number")
 done <<<"$selected_associations"
 
+# association_rows 已完成前两列解耦，不再依赖 fzf 的对齐展示文本。
 # 拼接成 czg 需要的 footer 引用，例如：closes #1, refs #2。
 issue_refs=""
 for association in "${association_rows[@]}"; do

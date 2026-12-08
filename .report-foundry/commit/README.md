@@ -3,21 +3,57 @@
 相关文档：
 
 - [AI 提交与规范](../../docs/ai-commit.md)
-- [Lefthook 提交钩子](../../docs/lefthook.md)
 
 ## 分层
 
-提交逻辑按四层拆分，业务规则只维护一份：
+提交逻辑按职责拆分，业务规则只维护一份：
 
-| 层       | 位置                                                                                           | 职责                                                |
-| -------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Policy   | `.report-foundry/commit/policy.cjs`                                                            | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
-| Core     | `.report-foundry/commit/context.cjs`、`.report-foundry/commit/resolver.cjs`                    | 读取 staged 文件、路径匹配、scope 合并、默认值      |
-| Workflow | `.report-foundry/commit/workflow.cjs`                                                          | 环境变量输入、AI 优先级、失败回退、统一上下文       |
-| Adapter  | `.commitlintrc.cjs`、`.report-foundry/commit/czg.cjs`、`.report-foundry/commit/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
+| 层           | 位置                                                                                                             | 职责                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Policy       | `.report-foundry/commit/policy.cjs`                                                                              | types、emoji、scopes、Issue 前缀、路径规则、AI 策略 |
+| Core         | `.report-foundry/commit/core/context.cjs`、`.report-foundry/commit/core/resolver.cjs`                            | 读取 staged 文件、路径匹配、scope 合并、默认值      |
+| Workflow     | `.report-foundry/commit/core/workflow.cjs`                                                                       | 环境变量输入、AI 优先级、失败回退、统一上下文       |
+| Adapter      | `.commitlintrc.cjs`、`.report-foundry/commit/adapters/czg.cjs`、`.report-foundry/commit/adapters/commitlint.cjs` | 转换 cz-git 配置并执行 commitlint 校验              |
+| Presentation | `.report-foundry/commit/core/message.cjs`、`.report-foundry/commit/cli/spinner.cjs`                              | 组合最终提交消息、输出终端状态                      |
+| Entry        | `.report-foundry/commit/cli/prepare-commit-msg.sh`、`.report-foundry/commit/cli/commit.cjs`                      | Git 钩子衔接、生成 AI 摘要、启动 czg                |
+| Credential   | `.report-foundry/commit/cli/bitwarden.sh`                                                                        | 可选 Bitwarden 凭据适配器                           |
+| Helper       | `.report-foundry/commit/cli/issue-github-czg.sh`                                                                 | 从 GitHub 选择 Issue 并写入 `CZG_ISSUES`            |
 
-`.report-foundry/commit/prepare-commit-msg.sh` 负责准备 Bitwarden 环境并显示等待动画，
-`.report-foundry/commit/commit.cjs` 负责 AI 摘要与 czg 交互。
+`.report-foundry/commit/cli/prepare-commit-msg.sh` 负责 Git 钩子衔接和选择凭据适配器，
+`.report-foundry/commit/cli/bitwarden.sh` 负责读取 Bitwarden Key，
+`.report-foundry/commit/cli/commit.cjs` 负责 AI 摘要与 czg 交互。
+
+### 目录结构
+
+```text
+.report-foundry/commit/
+├── README.md
+├── policy.cjs
+├── ai/
+│   ├── client.cjs
+│   ├── parser.cjs
+│   └── prompt.cjs
+├── core/
+│   ├── context.cjs
+│   ├── message.cjs
+│   ├── resolver.cjs
+│   └── workflow.cjs
+├── adapters/
+│   ├── commitlint.cjs
+│   └── czg.cjs
+├── cli/
+│   ├── bitwarden.sh
+│   ├── commit.cjs
+│   ├── issue-github-czg.sh
+│   ├── prepare-commit-msg.sh
+│   └── spinner.cjs
+└── tests/
+    ├── ai/
+    ├── core/
+    ├── commitlint.test.cjs
+    ├── spinner.test.cjs
+    └── workflow.test.cjs
+```
 
 ## 统一上下文
 
@@ -56,11 +92,11 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 
 - 类型、emoji、默认 scope、Issue 前缀：`.report-foundry/commit/policy.cjs`
 - 暂存路径自动填充：`.report-foundry/commit/policy.cjs` 的 `pathRules.rules`
-- 路径匹配或 scope 合并：`.report-foundry/commit/resolver.cjs`
+- 路径匹配或 scope 合并：`.report-foundry/commit/core/resolver.cjs`
 - AI Prompt：`.report-foundry/commit/ai/prompt.cjs`
 - AI 返回校验：`.report-foundry/commit/ai/parser.cjs`
-- AI、规则和用户覆盖的优先级：`.report-foundry/commit/workflow.cjs`
-- czg 提示文案或 commitlint rules：`.report-foundry/commit/czg.cjs`、`.report-foundry/commit/commitlint.cjs`
+- AI、规则和用户覆盖的优先级：`.report-foundry/commit/core/workflow.cjs`
+- czg 提示文案或 commitlint rules：`.report-foundry/commit/adapters/czg.cjs`、`.report-foundry/commit/adapters/commitlint.cjs`
 
 路径规则字段：
 
@@ -70,7 +106,8 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 - `markBreaking`：`true` / `false` 自动回答破坏性变更。
 - `defaultSubject`：描述输入框预置值。
 - `skip`：额外跳过 `body`、`breaking`、`footer` 等问题。
-- `scopeMode`：`candidates`、`first` 或 `join`，控制多条规则命中时的 scope 行为。
+- `scopeMode`：`candidates`、`first` 或 `join`。多条同 type 规则都提供 scope 时生效；
+  `first` 取第一个，`join` 自动合并，`candidates` 恢复 scope 问题并由用户选择。
 
 ## 常用覆盖
 

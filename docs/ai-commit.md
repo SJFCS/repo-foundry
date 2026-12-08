@@ -27,7 +27,7 @@ docs: 📝 refresh repository guide
 
 ## AI 摘要如何参与提交
 
-1. `prepare-commit-msg.sh` 准备可用的模型密钥。
+1. `prepare-commit-msg.sh` 通过可选凭据适配器准备模型密钥。
 2. `commit.cjs` 读取暂存文件和差异。
 3. `workflow.cjs` 先用路径规则计算 type、scope 和候选值。
 4. AI 根据差异建议 type、scope 和 subject。
@@ -67,14 +67,29 @@ czg ai -N=3 -M="gpt-4o-mini"
 
 ## 本仓库的 AI 密钥来源
 
-交互式 `git commit` 由 `.report-foundry/commit/prepare-commit-msg.sh` 启动。默认流程会尝试
-从 Bitwarden 的 `deepseek-key` 条目读取密钥并注入 `CZ_OPENAI_API_KEY`。
+交互式 `git commit` 由 `.report-foundry/commit/cli/prepare-commit-msg.sh` 启动。它默认调用
+`.report-foundry/commit/cli/bitwarden.sh`，从 Bitwarden 的 `deepseek-key` 条目读取密钥并
+注入 `CZ_OPENAI_API_KEY`。
 
 如果 Bitwarden 未配置、解锁失败或条目不存在，脚本不会阻断提交，而是退回普通 czg 模式。
-如果已经提供 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。也可以直接这样启动提交：
+如果已经提供 `CZ_OPENAI_TOKEN` 或 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。也可以直接
+这样启动提交：
 
 ```bash
 CZ_OPENAI_API_KEY="$OPENAI_API_KEY" git commit
+```
+
+不使用 Bitwarden，但仍希望走 `git commit` 钩子时，可以显式关闭凭据适配器：
+
+```bash
+CZG_CREDENTIAL_PROVIDER=none git commit
+```
+
+此时 `commit.cjs` 会继续读取环境变量或 `.czrc` 中的 AI 配置；没有可用 Key 时退回普通
+提交模式。也可以完全绕过钩子中的凭据准备，直接运行：
+
+```bash
+node .report-foundry/commit/cli/commit.cjs
 ```
 
 或者显式关闭 AI：
@@ -84,7 +99,7 @@ CZG_NO_AI=1 git commit
 ```
 
 Git 本身不认识 `--no-ai`；需要交给 `commit.cjs` 的参数时，应直接运行
-`node .report-foundry/commit/commit.cjs --no-ai`，而不是把该参数传给 `git commit`。
+`node .report-foundry/commit/cli/commit.cjs --no-ai`，而不是把该参数传给 `git commit`。
 
 ## type 与 emoji
 
@@ -147,13 +162,15 @@ CZG_AI_SCOPE_PRIORITY=ai git commit
 
 其他常用参数：
 
-| 变量                      | 作用                             |
-| ------------------------- | -------------------------------- |
-| `CZG_AI_FAST=0`           | 保留更多人工确认问题             |
-| `CZG_AI_BILINGUAL=0`      | 关闭双语 subject                 |
-| `CZG_AI_MANUAL_TYPE=1`    | 即使 AI 已选类型，也保留类型选择 |
-| `CZG_NO_SPINNER=1`        | 关闭等待动画                     |
-| `CZG_ISSUES="closes #12"` | 预填 Issue 引用                  |
+| 变量                           | 作用                             |
+| ------------------------------ | -------------------------------- |
+| `CZG_AI_FAST=0`                | 保留更多人工确认问题             |
+| `CZG_AI_BILINGUAL=0`           | 关闭双语 subject                 |
+| `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择 |
+| `CZG_NO_SPINNER=1`             | 关闭等待动画                     |
+| `CZG_ISSUES="closes #12"`      | 预填 Issue 引用                  |
+| `CZG_NO_AI=1`                  | 完全跳过 AI 和凭据适配器         |
+| `CZG_CREDENTIAL_PROVIDER=none` | 只跳过凭据适配器，保留 AI 能力   |
 
 ## 排障
 

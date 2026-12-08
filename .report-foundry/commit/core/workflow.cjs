@@ -1,0 +1,611 @@
+"use strict";
+
+/**
+ * 提交上下文编排层。
+ *
+ * 统一上下文是这个模块的核心数据契约：
+ *   - staged：暂存文件与 diff；
+ *   - rule：只反映路径规则，不受 CZG_* 或 AI 覆盖影响；
+ *   - commit：应用所有覆盖后的最终答案；
+ *   - interaction：skip 问题、scope 候选和 warning。
+ *
+ * 本模块负责读取环境变量、选择 AI/规则优先级、组织 Prompt 请求，并把最终上下文序列化
+ * 给 czg 子进程；Git 读取、纯规则匹配、AI 文本解析分别留在独立模块。
+ */
+
+const { readStagedFiles } = require("./context.cjs");
+const {
+  resolveCommitContext,
+  createScopeOptions,
+  allowedScopeValues,
+  scopesForTypeOptions,
+  hasScopeOverrideOptions,
+  AI_FAST_SKIP_QUESTIONS,
+} = require("./resolver.cjs");
+const { buildAiPrompt } = require("../ai/prompt.cjs");
+const { parseAiResponse, normalizeScope } = require("../ai/parser.cjs");
+
+const CONTEXT_ENV = "CZG_COMMIT_CONTEXT";
+
+/**
+ * 把稳定的 CZG_* 环境变量转换为 resolver 覆盖对象。
+ *
+ * 空字符串仍表示“未覆盖”；布尔值只接受明确的 1/0，避免把任意非空文本误判为 true。
+ *
+ * @param {NodeJS.ProcessEnv} [env] 环境变量
+ * @returns {object} resolver overrides
+ */
+function readEnvironmentOverrides(env = process.env) {
+  const overrides = {
+    type: String(env.CZG_TYPE || "").trim(),
+    scope: String(env.CZG_SCOPE || "").trim(),
+    subject: String(env.CZG_SUBJECT || "").trim(),
+    body: String(env.CZG_BODY || "").trim(),
+    noRules: env.CZG_NO_RULES === "1",
+    scopeMode: env.CZG_SCOPE_MODE,
+    aiFast: env.CZG_AI_FAST === "1",
+    manualType: env.CZG_AI_MANUAL_TYPE === "1",
+  };
+  if (env.CZG_MARK_BREAKING === "1") overrides.breaking = true;
+  if (env.CZG_MARK_BREAKING === "0") overrides.breaking = false;
+  return overrides;
+}
+
+/**
+ * 将 CZG_ISSUES 写入上下文，并跳过重复的 footer 问题。
+ *
+ * 返回新对象而不是原地修改，确保调用方持有的纯规则上下文不会被意外污染。
+ *
+ * @param {object} context 统一上下文
+ * @param {unknown} issues Issue 引用文本
+ * @returns {object} 更新后的上下文
+ */
+function withIssues(context, issues) {
+  const value = String(issues || "").trim();
+  if (!value) return context;
+
+  const skip = new Set(context.interaction.skip);
+  skip.add("footerPrefix");
+  skip.add("footer");
+  return {
+    ...context,
+    commit: {
+      ...context.commit,
+      footer: value,
+    },
+    interaction: {
+      ...context.interaction,
+      skip: [...skip],
+    },
+  };
+}
+
+/**
+ * 准备统一提交上下文。
+ *
+ * 数据来源优先级：显式 staged 对象 > 显式 files/diff > 读取 Git 暂存区。解析完成后
+ * 再叠加 CZG_ISSUES，并把规则层 warning 输出到 stderr（不污染 stdout）。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {{files?: string[], diff?: string}} [options.staged] 预读取的 staged 数据
+ * @param {string[]} [options.files] 暂存文件
+ * @param {string} [options.diff] diff
+ * @param {NodeJS.ProcessEnv} [options.env] 环境变量
+ * @returns {object} 统一上下文
+ */
+function prepareContext({ policy, staged, files, diff = "", env = process.env }) {
+  const stagedFiles = staged ? staged.files || [] : files || readStagedFiles();
+  const stagedDiff = staged ? staged.diff || "" : diff;
+  const context = withIssues(
+    resolveCommitContext({
+      policy,
+      files: stagedFiles,
+      diff: stagedDiff,
+      overrides: readEnvironmentOverrides(env),
+    }),
+    env.CZG_ISSUES,
+  );
+
+  for (const warning of context.interaction.warnings) {
+    console.warn(warning);
+  }
+  return context;
+}
+
+/**
+ * 序列化上下文给 czg 子进程。
+ *
+ * diff 可能很大且已经完成 AI 分析，因此不随环境变量传递；其余字段必须完整保留，保证
+ * commit.cjs 与 czg/commitlint 看到同一份默认值和 skip 状态。
+ *
+ * @param {object} context 统一上下文
+ * @returns {string} JSON 字符串
+ */
+function serializeContext(context) {
+  return JSON.stringify({
+    ...context,
+    staged: {
+      ...context.staged,
+      diff: "",
+    },
+  });
+}
+
+/**
+ * 解析并校验来自 CZG_COMMIT_CONTEXT 的上下文。
+ *
+ * 只有 `commit` 和 `interaction` 都存在时才视为有效；其余字段用稳定默认值重建，避免
+ * 旧版本或外部注入的残缺 JSON 让后续代码访问 undefined。
+ *
+ * @param {unknown} value 环境变量值
+ * @returns {object|null} 规范化上下文或 null
+ */
+function parseContext(value) {
+  if (!value || typeof value !== "string") return null;
+  try {
+    const context = JSON.parse(value);
+    if (
+      !context ||
+      typeof context !== "object" ||
+      !context.commit ||
+      typeof context.commit !== "object" ||
+      !context.interaction ||
+      typeof context.interaction !== "object"
+    ) {
+      return null;
+    }
+    return {
+      staged: {
+        files: Array.isArray(context.staged?.files) ? context.staged.files : [],
+        diff: "",
+      },
+      rule: context.rule || {
+        matched: [],
+        name: "",
+        type: "",
+        scope: [],
+        subject: "",
+        breaking: undefined,
+      },
+      commit: {
+        type: context.commit.type || "",
+        scope: context.commit.scope || "",
+        subject: context.commit.subject || "",
+        body: context.commit.body || "",
+        breaking: context.commit.breaking,
+        footer: context.commit.footer || "",
+      },
+      interaction: {
+        skip: Array.isArray(context.interaction.skip) ? context.interaction.skip : [],
+        candidates: context.interaction.candidates || {},
+        warnings: Array.isArray(context.interaction.warnings) ? context.interaction.warnings : [],
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 优先复用环境中的序列化上下文，否则根据当前暂存区重新解析。
+ *
+ * @param {NodeJS.ProcessEnv} [env] 环境变量
+ * @param {object} [options] prepareContext 参数
+ * @returns {object} 统一上下文
+ */
+function contextFromEnvironment(env = process.env, { policy, staged, files, diff } = {}) {
+  return parseContext(env[CONTEXT_ENV]) || prepareContext({ policy, staged, files, diff, env });
+}
+
+/**
+ * 规范化 AI 覆盖优先级。
+ *
+ * 只有显式值 `ai` 允许 AI 覆盖规则；其他值一律由规则优先。
+ *
+ * @param {unknown} value CZG_AI_*_PRIORITY
+ * @returns {"rule"|"ai"} 优先级
+ */
+function normalizePriority(value) {
+  return String(value || "rule").toLowerCase() === "ai" ? "ai" : "rule";
+}
+
+/**
+ * 解释 CZG_AI_BILINGUAL 开关。
+ *
+ * 默认开启；0/false/no 关闭。空值视为未设置，因此仍保持双语。
+ *
+ * @param {unknown} value 环境变量
+ * @returns {boolean} 是否要求中英双语
+ */
+function bilingualEnabled(value) {
+  return !["0", "false", "no"].includes(
+    String(value || "")
+      .trim()
+      .toLowerCase(),
+  );
+}
+
+/**
+ * 计算发送给 AI 的 subject 长度上限。
+ *
+ * czg 可能传入很大的内部默认上限；超过 policy 阈值的值不予采信，回退到 policy 尺寸。
+ *
+ * @param {object} policy 提交策略
+ * @returns {number} subject 字符上限
+ */
+function subjectLimit(policy) {
+  const value = Number(policy.ai.subjectLimit);
+  const threshold = Number(policy.ai.subjectLimitThreshold);
+  return !value || value > threshold ? policy.ai.subjectLimit : value;
+}
+
+/**
+ * 提取当前上下文中的 scope 冲突候选。
+ *
+ * @param {object} context 统一上下文
+ * @returns {object[]} scope 候选列表
+ */
+function scopeCandidates(context) {
+  const candidates = context.interaction.candidates;
+  return candidates?.scope || [];
+}
+
+/**
+ * 请求一次 AI 生成并解析结果。
+ *
+ * fixedType 用于“type 已确定，仅重试 scope”的场景；此时只向模型暴露该 type 以及其
+ * 专属 scope，避免模型再次改变已经确认的提交类型。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {object} options.context 统一上下文
+ * @param {string} options.diff diff 文本
+ * @param {object} options.settings AI 设置
+ * @param {Function} options.request 请求函数
+ * @param {string} [options.fixedType] 固定的 type
+ * @param {object|null} [options.scopeOptions] czg scope 配置
+ * @param {string[]|null} [options.scopeValues] 已计算的可选 scope
+ * @param {"rule"|"ai"} [options.typePriority] type 优先级
+ * @param {"rule"|"ai"} [options.scopePriority] scope 优先级
+ * @param {NodeJS.ProcessEnv} [options.env] 环境变量
+ * @returns {Promise<{type: string, scope: string, subject: string, body: string}>}
+ *   AI 解析结果
+ */
+async function requestGeneratedCommit({
+  policy,
+  context,
+  diff,
+  settings,
+  request,
+  fixedType = "",
+  scopeOptions = null,
+  scopeValues = null,
+  typePriority = "rule",
+  scopePriority = "rule",
+  env = process.env,
+}) {
+  const types = fixedType ? [fixedType] : policy.types.map(({ value }) => value);
+  const options = scopeOptions || createScopeOptions(policy, scopeCandidates(context));
+  const scopes = scopeValues || allowedScopeValues(options);
+  const separator = policy.scopeEnumSeparator || ",";
+  const question = buildAiPrompt({
+    policy,
+    context,
+    diff,
+    types,
+    scopes,
+    scopeOverrides: fixedType ? {} : options.scopeOverrides,
+    defaultType: fixedType || context.rule.type,
+    defaultScope: fixedType ? "" : context.rule.scope.join(separator),
+    maxSubjectLength: subjectLimit(policy),
+    bilingual: bilingualEnabled(env.CZG_AI_BILINGUAL),
+    typePriority,
+    scopePriority,
+  });
+  const content = await request({ settings, question });
+  const result = parseAiResponse(content, types);
+  if (!result.subject) throw new Error("AI 返回了空摘要");
+  return result;
+}
+
+/**
+ * 按最终 type/scope 优先级选择 type。
+ *
+ * 顺序：环境变量 CZG_TYPE > AI（仅 ai 优先级）> 规则 > AI 回退。
+ *
+ * @param {object} options
+ * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @param {"rule"|"ai"} options.typePriority type 优先级
+ * @param {string} options.ruleType 规则选出的 type
+ * @param {string} options.generatedType AI 返回的 type
+ * @returns {string} 最终 type
+ */
+function resolveGeneratedType({ env, typePriority, ruleType, generatedType }) {
+  return (
+    String(env.CZG_TYPE || "").trim() ||
+    (typePriority === "ai" ? generatedType : "") ||
+    ruleType ||
+    generatedType
+  );
+}
+
+/**
+ * 按最终 type/scope 优先级选择 scope，并在需要时重试一次。
+ *
+ * 首次 AI 结果可能给出了当前 type 下无效的 scope；如果规则也没有提供有效 scope，就
+ * 固定 type 再请求一次。重试失败不会中断提交流程，最终由用户在 czg 中手动选择。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {object} options.context 统一上下文
+ * @param {string} options.diff diff
+ * @param {object} options.settings AI 设置
+ * @param {Function} options.request 请求函数
+ * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @param {object} options.scopeOptions scope 配置
+ * @param {string[]} options.availableScopes 初始可用 scope
+ * @param {string} options.resolvedType 已确定 type
+ * @param {string} options.generatedScope AI 首次返回 scope
+ * @param {string} options.ruleScope 规则 scope
+ * @param {"rule"|"ai"} options.scopePriority scope 优先级
+ * @returns {Promise<{resolvedScope: string, typeScopes: string[]}>}
+ *   最终 scope 与该 type 下的允许值
+ */
+async function resolveGeneratedScope({
+  policy,
+  context,
+  diff,
+  settings,
+  request,
+  env,
+  scopeOptions,
+  availableScopes,
+  resolvedType,
+  generatedScope,
+  ruleScope,
+  scopePriority,
+}) {
+  const typeScopes = hasScopeOverrideOptions(scopeOptions, resolvedType)
+    ? scopesForTypeOptions(scopeOptions, resolvedType)
+    : availableScopes;
+  const aiScope = parseAiScope(policy, generatedScope, typeScopes, resolvedType, scopeOptions);
+  const ruleScopeForType = parseRuleScope(policy, ruleScope, typeScopes);
+  let retriedScope = aiScope;
+
+  if (!retriedScope && !ruleScopeForType && resolvedType && typeScopes.length > 0) {
+    try {
+      const scopeResult = await requestGeneratedCommit({
+        policy,
+        context,
+        diff,
+        settings,
+        request,
+        fixedType: resolvedType,
+        scopeOptions,
+        scopeValues: typeScopes,
+        typePriority: "rule",
+        scopePriority: "ai",
+        env,
+      });
+      retriedScope = parseAiScope(
+        policy,
+        scopeResult.scope,
+        typeScopes,
+        resolvedType,
+        scopeOptions,
+      );
+    } catch {
+      // 重试只用于提高命中率；失败时保留手动选择作为最终回退。
+    }
+  }
+
+  return {
+    resolvedScope:
+      String(env.CZG_SCOPE || "").trim() ||
+      (scopePriority === "ai" ? retriedScope : "") ||
+      ruleScopeForType ||
+      retriedScope,
+    typeScopes,
+  };
+}
+
+/**
+ * 将 AI 结果合并到上下文。
+ *
+ * subject 始终采用 AI 结果；body 只有用户在 CZG_BODY 中显式提供时才保留规则/人工值。
+ *
+ * @param {object} options
+ * @param {object} options.context 原上下文
+ * @param {string} options.diff 本次分析的 diff
+ * @param {object} options.generated AI 解析结果
+ * @param {string} options.type 最终 type
+ * @param {string} options.scope 最终 scope
+ * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @returns {object} 新上下文
+ */
+function mergeGeneratedCommit({ context, diff, generated, type, scope, env }) {
+  return {
+    ...context,
+    staged: {
+      ...context.staged,
+      diff,
+    },
+    commit: {
+      ...context.commit,
+      type,
+      scope,
+      subject: generated.subject,
+      body: !env.CZG_BODY && generated.body ? generated.body : context.commit.body,
+    },
+    interaction: {
+      ...context.interaction,
+      skip: [...context.interaction.skip],
+      warnings: [...(context.interaction.warnings || [])],
+    },
+  };
+}
+
+/**
+ * 根据 AI fast 模式与最终答案更新交互问题。
+ *
+ * CZG_AI_FAST 未设置时默认开启，只有明确设为其他值才保留 body/breaking/footer 提问。
+ * 已经得到的 type、scope、subject 会跳过；CZG_AI_MANUAL_TYPE=1 可强制重新选择 type。
+ *
+ * @param {object} context 合并 AI 结果后的上下文
+ * @param {object} options
+ * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @param {string[]} options.typeScopes 当前 type 的允许 scope
+ * @param {string} options.resolvedScope 最终 scope
+ * @returns {object} 更新后的上下文
+ */
+function applyAiInteractionPolicy(context, { env, typeScopes, resolvedScope }) {
+  const skip = new Set(context.interaction.skip);
+  const warnings = [...context.interaction.warnings];
+  const aiFast = env.CZG_AI_FAST === undefined ? true : env.CZG_AI_FAST === "1";
+
+  if (aiFast) {
+    for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question);
+    if (context.commit.subject) skip.add("subject");
+  }
+  if (context.commit.type) skip.add("type");
+  if (context.commit.scope) skip.add("scope");
+  if (env.CZG_AI_MANUAL_TYPE === "1") skip.delete("type");
+
+  if (!resolvedScope && typeScopes.length > 0) {
+    warnings.push(
+      `[czg-ai] AI 已选择 type=${context.commit.type}，但未返回有效 scope，请手动选择。`,
+    );
+  }
+
+  return {
+    ...context,
+    interaction: {
+      ...context.interaction,
+      skip: [...skip],
+      warnings,
+    },
+  };
+}
+
+/**
+ * 使用 AI 摘要增强统一上下文。
+ *
+ * 本函数只负责编排；Prompt 构造、HTTP 请求和响应解析分别由 ai/ 和调用方注入。任何
+ * 单次 scope 重试失败都不会向上抛出，真正需要回退普通模式的是首次生成失败。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {object} options.context 统一上下文
+ * @param {string} options.diff diff
+ * @param {object} options.settings AI 设置
+ * @param {Function} options.request 请求函数
+ * @param {NodeJS.ProcessEnv} [options.env] 环境变量
+ * @returns {Promise<object>} 增强后的统一上下文
+ */
+async function enrichWithAi({ policy, context, diff, settings, request, env = process.env }) {
+  const separator = policy.scopeEnumSeparator || ",";
+  const typePriority = normalizePriority(env.CZG_AI_TYPE_PRIORITY);
+  const scopePriority = normalizePriority(env.CZG_AI_SCOPE_PRIORITY);
+  const ruleType = String(context.rule.type || "").trim();
+  const ruleScope = context.rule.scope.join(separator);
+  const scopeOptions = createScopeOptions(policy, scopeCandidates(context));
+  const availableScopes = [
+    ...new Set([
+      ...allowedScopeValues(scopeOptions),
+      ...context.commit.scope
+        .split(separator)
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ]),
+  ];
+  const generated = await requestGeneratedCommit({
+    policy,
+    context,
+    diff,
+    settings,
+    request,
+    scopeOptions,
+    scopeValues: availableScopes,
+    typePriority,
+    scopePriority,
+    env,
+  });
+  const resolvedType = resolveGeneratedType({
+    env,
+    typePriority,
+    ruleType,
+    generatedType: generated.type,
+  });
+  const { resolvedScope, typeScopes } = await resolveGeneratedScope({
+    policy,
+    context,
+    diff,
+    settings,
+    request,
+    env,
+    scopeOptions,
+    availableScopes,
+    resolvedType,
+    generatedScope: generated.scope,
+    ruleScope,
+    scopePriority,
+  });
+  const merged = mergeGeneratedCommit({
+    context,
+    diff,
+    generated,
+    type: resolvedType,
+    scope: resolvedScope,
+    env,
+  });
+
+  return applyAiInteractionPolicy(merged, {
+    env,
+    typeScopes,
+    resolvedScope,
+  });
+}
+
+/**
+ * 校验 AI scope 并决定是否允许自定义 scope。
+ *
+ * @param {object} policy 提交策略
+ * @param {string} value AI 返回 scope
+ * @param {string[]} scopes 当前 type 允许 scope
+ * @param {string} type 当前 type
+ * @param {object} scopeOptions scope 配置
+ * @returns {string} 有效 scope 或空字符串
+ */
+function parseAiScope(policy, value, scopes, type, scopeOptions) {
+  return normalizeScope(
+    value,
+    scopes,
+    policy.scopeEnumSeparator || ",",
+    !hasScopeOverrideOptions(scopeOptions, type),
+  );
+}
+
+/**
+ * 严格校验规则 scope；规则值不允许绕过 type 专属列表。
+ *
+ * @param {object} policy 提交策略
+ * @param {string} value 规则 scope
+ * @param {string[]} scopes 当前 type 允许 scope
+ * @returns {string} 有效 scope 或空字符串
+ */
+function parseRuleScope(policy, value, scopes) {
+  return normalizeScope(value, scopes, policy.scopeEnumSeparator || ",", false);
+}
+
+module.exports = {
+  CONTEXT_ENV,
+  readEnvironmentOverrides,
+  prepareContext,
+  contextFromEnvironment,
+  serializeContext,
+  parseContext,
+  enrichWithAi,
+  normalizePriority,
+  bilingualEnabled,
+};

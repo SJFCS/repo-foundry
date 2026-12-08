@@ -8,9 +8,9 @@
  */
 
 const policy = require("./.report-foundry/commit/policy.cjs");
-const { createCommitlintConfig } = require("./.report-foundry/commit/commitlint.cjs");
-const { createCzgPrompt, toPromptState } = require("./.report-foundry/commit/czg.cjs");
-const { contextFromEnvironment } = require("./.report-foundry/commit/workflow.cjs");
+const { createCommitlintConfig } = require("./.report-foundry/commit/adapters/commitlint.cjs");
+const { createCzgPrompt, toPromptState } = require("./.report-foundry/commit/adapters/czg.cjs");
+const { contextFromEnvironment } = require("./.report-foundry/commit/core/workflow.cjs");
 
 const context = contextFromEnvironment(process.env, { policy });
 const prompt = createCzgPrompt(policy, context);

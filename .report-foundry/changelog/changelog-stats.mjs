@@ -922,7 +922,7 @@ try {
   // 主流程保持线性：解析选项 -> 获取上下文 -> 归一化统计 -> 渲染 -> 原子写出。
   const options = readArgs(process.argv.slice(2));
   const release = loadContext(options);
-  const stats = collectStats(release, options.tag, options);
+  const stats = collectStats(release, options);
   const output =
     options.output ||
     resolve(ROOT_DIR, `CHANGELOG/assets/stats/CHANGELOG-${stats.normalizedVersion}.svg`);

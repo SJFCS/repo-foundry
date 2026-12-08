@@ -21,13 +21,16 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 ## Architecture
 
 - `.report-foundry/commit/policy.cjs`: types, emoji, scopes, issue prefixes, path rules, AI limits.
-- `.report-foundry/commit/context.cjs` and `resolver.cjs`: staged paths, scope resolution, and
-  diff context.
-- `.report-foundry/commit/workflow.cjs`: environment overrides, AI priority, and fallback.
-- `.report-foundry/commit/commit.cjs`: prepares commit context and launches czg.
-- `.commitlintrc.cjs` and `.report-foundry/commit/commitlint.cjs`: adapter layer for czg and
+- `.report-foundry/commit/core/context.cjs` and `core/resolver.cjs`: staged paths, scope
+  resolution, and diff context.
+- `.report-foundry/commit/core/workflow.cjs`: environment overrides, AI priority, and
+  fallback.
+- `.report-foundry/commit/cli/commit.cjs`: prepares commit context and launches czg.
+- `.commitlintrc.cjs` and `.report-foundry/commit/adapters/`: adapter layer for czg and
   commitlint.
-- `.report-foundry/commit/prepare-commit-msg.sh`: optional Bitwarden and AI-key preparation.
+- `.report-foundry/commit/cli/prepare-commit-msg.sh`: Git hook entry and credential-provider
+  selection.
+- `.report-foundry/commit/cli/bitwarden.sh`: optional Bitwarden AI-key adapter.
 
 ## Entry points
 

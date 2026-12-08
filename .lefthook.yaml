@@ -192,7 +192,7 @@ prepare-commit-msg:
   commands:
     czg:
       interactive: true
-      run: bash .report-foundry/commit/prepare-commit-msg.sh "{1}" "{2}"
+      run: bash .report-foundry/commit/cli/prepare-commit-msg.sh "{1}" "{2}"
 
 commit-msg:
   commands:
