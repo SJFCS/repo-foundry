@@ -38,6 +38,7 @@
 │   ├── message.cjs
 │   ├── resolver.cjs
 │   ├── spinner.cjs
+│   ├── type-selection.cjs
 │   └── workflow.cjs
 ├── adapters/
 │   ├── commitlint.cjs
@@ -45,7 +46,8 @@
 ├── cli/
 │   ├── commit.cjs
 │   ├── issue-github-czg.sh
-│   └── prepare-commit-msg.sh
+│   ├── prepare-commit-msg.sh
+│   └── type-picker.cjs
 └── tests/
     ├── ai/
     ├── core/
@@ -123,6 +125,14 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
   默认值。最终 type 确定后会重新解析该 type 下的全部规则，因此 AI type 优先、显式
   `CZG_TYPE` 和普通唯一 type 都能得到正确的 breaking/footer 状态。
 - 如果最终 type 仍需用户选择，则不会猜 breaking/footer 默认值，相关问题上交人工确认。
+- `CZG_AI_MANUAL_TYPE=1` 会在 AI 和 czg 之前绘制紧凑型 type 选择器，只展示路径规则
+  命中的 type。设置 `CZG_DEBUG=1` 后才额外展示规则名、scope、breaking 行为和文件依据。
+  选中后会写入 `CZG_TYPE` 并重新解析规则，然后才请求 AI 和启动 czg。
+- 自动 AI 模式只会在路径规则命中的 type 中分类；只有完全没有规则命中时，AI 才会看到
+  完整 `policy.types`。
+- 最终提交还会经过 policy 校验：scope 不能是其他 type 已占用的值，subject 必须带有
+  当前 type 的 gitmoji，且标题长度不能超过 `policy.ai.subjectLimit`。自定义 scope 仍然
+  允许，只要它没有被其他 type 的默认菜单或路径规则占用。
 
 排除规则的完整示例：
 
@@ -142,6 +152,10 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 
 czg 在启动时只接收一份静态 prompt 配置。resolver 可以在启动前按 type 计算出多套值，
 但 czg 原生只支持部分配置按 type 隔离，不能把所有交互状态都做成动态配置。
+
+`commit.cjs` 已通过前置 type 阶段规避主要限制：正常 `git commit` 流程会先确定唯一
+type，再按该 type 生成静态配置并启动 czg。下表描述的是 czg 自身的配置能力，主要影响
+绕过 `commit.cjs` 直接运行 czg 或新增其他自定义菜单的场景。
 
 | 配置                         | 能否按 type 隔离 | 实际行为                                                                   |
 | ---------------------------- | ---------------- | -------------------------------------------------------------------------- |
@@ -172,9 +186,9 @@ czg 在启动时只接收一份静态 prompt 配置。resolver 可以在启动�
   czg 的只有一个数组。多 type 冲突时无法预知用户最终选择，因此不能可靠地对某个 type
   跳过 breaking/footer；这些问题上交人工确认。
 
-- 用户在 czg 菜单中改选另一个 type 后，scope 菜单可以变化，因为 czg 支持
-  `scopeOverrides[type]`；但 `skipQuestions`、`defaultScope`、subject 和 footer 默认值
-  不会重新计算。
+- 如果绕过 `commit.cjs`，直接在 czg 菜单中改选另一个 type，scope 菜单可以变化，因为
+  czg 支持 `scopeOverrides[type]`；但 `skipQuestions`、`defaultScope`、subject 和 footer
+  默认值不会重新计算。
 
 需要让某个 type 的规则稳定生效时，应在启动 czg 前确定 type：
 
@@ -186,8 +200,9 @@ CZG_TYPE=docs git commit
 CZG_TYPE=docs CZG_SCOPE=docs git commit
 ```
 
-若必须让用户先在 czg 中选 type、再按该 type 动态重算全部问题，就需要把 type 选择拆到
-czg 之前的两阶段流程，而不是继续增加 `skipQuestions` 配置。当前实现没有这个两阶段入口。
+`CZG_AI_MANUAL_TYPE=1` 会自动启动前置 type 选择器；`CZG_AI_TYPE_PRIORITY=ai` 的自动模式
+则先让 AI 在路径命中的 type 中选择。两者都会在请求 AI 和启动 czg 前重新解析规则，因此
+不需要在 czg 内实现动态 `skipQuestions`。
 
 ## 常用覆盖
 

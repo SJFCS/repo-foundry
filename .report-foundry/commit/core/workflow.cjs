@@ -18,8 +18,8 @@ const {
   resolveCommitContext,
   createScopeOptions,
   allowedScopeValues,
-  scopesForTypeOptions,
-  hasScopeOverrideOptions,
+  scopesForTypeContext,
+  forbiddenScopesForTypeContext,
 } = require("./resolver.cjs");
 const { buildAiPrompt, normalizeLanguageMode } = require("../ai/prompt.cjs");
 const { parseAiResponse, normalizeScope } = require("../ai/parser.cjs");
@@ -301,6 +301,26 @@ function scopeCandidatesByType(context) {
 }
 
 /**
+ * 计算本次 AI 请求允许选择的 type。
+ *
+ * type 已通过 CZG_TYPE 或 fixedType 固定时只暴露该值；自动模式优先使用路径规则命中的
+ * type，只有完全没有规则命中时才回退到 policy 的完整类型列表。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @param {NodeJS.ProcessEnv} env 环境变量
+ * @param {string} [fixedType] 固定 type
+ * @returns {string[]} 可用 type
+ */
+function aiTypeValues(policy, context, env, fixedType = "") {
+  if (fixedType) return [fixedType];
+  const explicitType = String(env.CZG_TYPE || "").trim();
+  if (explicitType) return [explicitType];
+  const matchedTypes = [...new Set(context.rule.matched.map(({ type }) => type).filter(Boolean))];
+  return matchedTypes.length > 0 ? matchedTypes : policy.types.map(({ value }) => value);
+}
+
+/**
  * 请求一次 AI 生成并解析结果。
  *
  * fixedType 用于“type 已确定，仅重试 scope”的场景；此时只向模型暴露该 type 以及其
@@ -334,7 +354,8 @@ async function requestGeneratedCommit({
   scopePriority = "rule",
   env = process.env,
 }) {
-  const types = fixedType ? [fixedType] : policy.types.map(({ value }) => value);
+  const types = aiTypeValues(policy, context, env, fixedType);
+  const selectedType = fixedType || String(env.CZG_TYPE || "").trim();
   const options =
     scopeOptions ||
     createScopeOptions(policy, scopeCandidates(context), scopeCandidatesByType(context));
@@ -346,9 +367,9 @@ async function requestGeneratedCommit({
     diff,
     types,
     scopes,
-    scopeOverrides: fixedType ? {} : options.scopeOverrides,
-    defaultType: fixedType || context.rule.type,
-    defaultScope: fixedType ? "" : context.rule.scope.join(separator),
+    scopeOverrides: selectedType ? { [selectedType]: scopes } : options.scopeOverrides,
+    defaultType: selectedType || context.commit.type || context.rule.type,
+    defaultScope: context.commit.scope || context.rule.scope.join(separator),
     maxSubjectLength: subjectLimit(policy),
     language: languageMode(env.CZG_AI_BILINGUAL),
     typePriority,
@@ -394,8 +415,6 @@ function resolveGeneratedType({ env, typePriority, ruleType, generatedType }) {
  * @param {object} options.settings AI 设置
  * @param {Function} options.request 请求函数
  * @param {NodeJS.ProcessEnv} options.env 环境变量
- * @param {object} options.scopeOptions scope 配置
- * @param {string[]} options.availableScopes 初始可用 scope
  * @param {string} options.resolvedType 已确定 type
  * @param {string} options.generatedScope AI 首次返回 scope
  * @param {string} options.ruleScope 规则 scope
@@ -410,17 +429,18 @@ async function resolveGeneratedScope({
   settings,
   request,
   env,
-  scopeOptions,
-  availableScopes,
   resolvedType,
   generatedScope,
   ruleScope,
   scopePriority,
 }) {
-  const typeScopes = hasScopeOverrideOptions(scopeOptions, resolvedType)
-    ? scopesForTypeOptions(scopeOptions, resolvedType)
-    : availableScopes;
-  const aiScope = parseAiScope(policy, generatedScope, typeScopes, resolvedType, scopeOptions);
+  const typeScopes = scopesForTypeContext(policy, context, resolvedType, {
+    includeCommitScope: true,
+  });
+  const forbiddenScopes = forbiddenScopesForTypeContext(policy, context, resolvedType, {
+    includeCommitScope: true,
+  });
+  const aiScope = parseAiScope(policy, generatedScope, typeScopes, forbiddenScopes);
   const ruleScopeForType = parseRuleScope(policy, ruleScope, typeScopes);
   let retriedScope = aiScope;
 
@@ -433,19 +453,12 @@ async function resolveGeneratedScope({
         settings,
         request,
         fixedType: resolvedType,
-        scopeOptions,
         scopeValues: typeScopes,
         typePriority: "rule",
         scopePriority: "ai",
         env,
       });
-      retriedScope = parseAiScope(
-        policy,
-        scopeResult.scope,
-        typeScopes,
-        resolvedType,
-        scopeOptions,
-      );
+      retriedScope = parseAiScope(policy, scopeResult.scope, typeScopes, forbiddenScopes);
     } catch {
       // 重试只用于提高命中率；失败时保留手动选择作为最终回退。
     }
@@ -582,21 +595,29 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
     scopeCandidates(context),
     scopeCandidatesByType(context),
   );
-  const availableScopes = [
-    ...new Set([
-      ...allowedScopeValues(scopeOptions),
-      ...context.commit.scope
-        .split(separator)
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ]),
-  ];
+  const promptType =
+    explicitType ||
+    (context.interaction.typeInteractive === true
+      ? ""
+      : String(context.commit.type || ruleType || "").trim());
+  const availableScopes = promptType
+    ? scopesForTypeContext(policy, context, promptType, { includeCommitScope: true })
+    : [
+        ...new Set([
+          ...allowedScopeValues(scopeOptions),
+          ...context.commit.scope
+            .split(separator)
+            .map((value) => value.trim())
+            .filter(Boolean),
+        ]),
+      ];
   const generated = await requestGeneratedCommit({
     policy,
     context,
     diff,
     settings,
     request,
+    fixedType: promptType,
     scopeOptions,
     scopeValues: availableScopes,
     typePriority,
@@ -624,18 +645,6 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
           type: resolvedType,
           env,
         });
-  const resolvedScopeOptions = typeSelectionRequired
-    ? scopeOptions
-    : createScopeOptions(policy, scopeCandidates(baseContext), scopeCandidatesByType(baseContext));
-  const resolvedAvailableScopes = [
-    ...new Set([
-      ...allowedScopeValues(resolvedScopeOptions),
-      ...baseContext.commit.scope
-        .split(separator)
-        .map((value) => value.trim())
-        .filter(Boolean),
-    ]),
-  ];
   let resolvedScope =
     String(env.CZG_SCOPE || "").trim() || (typeSelectionRequired ? baseContext.commit.scope : "");
   let typeScopes = [];
@@ -647,8 +656,6 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
       settings,
       request,
       env,
-      scopeOptions: resolvedScopeOptions,
-      availableScopes: resolvedAvailableScopes,
       resolvedType,
       generatedScope: generated.scope,
       ruleScope: baseContext.commit.scope,
@@ -675,22 +682,34 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
 }
 
 /**
- * 校验 AI scope 并决定是否允许自定义 scope。
+ * 校验 AI scope，并阻止借用其他 type 已占用的 scope。
  *
  * @param {object} policy 提交策略
  * @param {string} value AI 返回 scope
  * @param {string[]} scopes 当前 type 允许 scope
- * @param {string} type 当前 type
- * @param {object} scopeOptions scope 配置
+ * @param {string[]} forbiddenScopes 当前 type 禁用的其他 type scope
  * @returns {string} 有效 scope 或空字符串
  */
-function parseAiScope(policy, value, scopes, type, scopeOptions) {
-  return normalizeScope(
-    value,
-    scopes,
-    policy.scopeEnumSeparator || ",",
-    !hasScopeOverrideOptions(scopeOptions, type),
-  );
+function parseAiScope(policy, value, scopes, forbiddenScopes = []) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const separator = policy.scopeEnumSeparator || ",";
+  const parts = raw
+    .split(separator)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return "";
+
+  const allowed = new Map(scopes.map((scope) => [scope.toLowerCase(), scope]));
+  const forbidden = new Set(forbiddenScopes.map((scope) => scope.toLowerCase()));
+  const strict = scopes.length > 0;
+  const normalized = parts.map((part) => {
+    const key = part.toLowerCase();
+    if (forbidden.has(key) && !allowed.has(key)) return "";
+    if (strict && !allowed.has(key)) return "";
+    return allowed.get(key) || part;
+  });
+  return normalized.every(Boolean) ? normalized.join(separator) : "";
 }
 
 /**

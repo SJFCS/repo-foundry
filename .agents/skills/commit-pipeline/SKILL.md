@@ -38,6 +38,10 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
   question; `typeMode` filters that conflict menu and never forces a single type into manual mode.
 - Once a type is final, re-run rules for that type before merging AI values. This restores its
   breaking, footer-skip, subject, and scope defaults.
+- `CZG_AI_MANUAL_TYPE=1` selects the type before AI and czg through `cli/type-picker.cjs`;
+  the choice is written as `CZG_TYPE`, rules are re-resolved, and AI runs with a fixed type.
+- Automatic AI type selection is restricted to types matched by path rules, falling back to all
+  policy types only when no path rule matches.
 - Scopes are grouped by type. Different types keep isolated `scopeByType` candidates; rules with
   the same type merge candidates before applying `scopeMode`.
 - `defaultScopeOverrides` is a default menu, not a hard allowlist. Path rules may declare custom
@@ -50,7 +54,8 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - AI is requested after the initial rule pass. A high-priority AI type is treated as the selected
   type and triggers a second rule resolution for that type.
 - AI scope is then validated against the selected type's scope set before the type/scope
-  questions are skipped.
+  questions are skipped. Known scopes owned by another type are rejected; custom scopes remain
+  valid when no other type claims them.
 - AI body skips the body question only when non-empty. Footer remains user-controlled unless
   `CZG_ISSUES` supplies it.
 
@@ -59,6 +64,7 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - `git commit` starts `prepare-commit-msg.sh`; interactive messages continue through `commit.cjs`
   and czg, then commitlint validates the result.
 - `git commit -m ...` skips the interactive czg path but still runs commitlint.
+- commitlint also enforces scope ownership, gitmoji presence, and the subject length limit.
 - `CZG_DEBUG=1 git commit` prints the per-rule file matches, final context, and effective
   `skipQuestions` immediately before czg starts.
 - `COMMITLINT_DEBUG=1 node .commitlintrc.cjs` prints the resolved context for the staged files.

@@ -7,6 +7,12 @@ const test = require("node:test");
 
 const policy = require("../policy.cjs");
 const { createCzgPrompt } = require("../adapters/czg.cjs");
+const {
+  createCommitlintConfig,
+  validateScopeForType,
+  validateSubjectEmoji,
+  validateSubjectLength,
+} = require("../adapters/commitlint.cjs");
 const { prepareContext, serializeContext } = require("../core/workflow.cjs");
 
 test("typeMode controls which types appear in the prompt", () => {
@@ -108,6 +114,94 @@ test("scope prompt follows the selected type", () => {
     prompt.messages.scope({ type: "chore" }),
     "🔧 chore: 选择本次变更的组件/范围（可选）：",
   );
+  assert.equal(prompt.customScopesAlign, "top");
+});
+
+test("scope menu keeps skip and custom below a selected scope", () => {
+  const prompt = createCzgPrompt(
+    policy,
+    prepareContext({
+      policy,
+      files: [".report-foundry/commit/cli/commit.cjs"],
+      env: {
+        CZG_TYPE: "fix",
+        CZG_AI_MANUAL_SCOPE: "1",
+      },
+    }),
+  );
+
+  assert.equal(prompt.defaultScope, "🤖 哈哈哈");
+  assert.equal(prompt.customScopesAlign, "bottom");
+});
+
+test("manual scope keeps a path-rule scope in the selected type menu", () => {
+  const context = prepareContext({
+    policy,
+    files: [".report-foundry/commit/cli/commit.cjs"],
+    env: {
+      CZG_TYPE: "fix",
+      CZG_AI_MANUAL_SCOPE: "1",
+    },
+  });
+  const prompt = createCzgPrompt(policy, context);
+
+  assert.equal(prompt.defaultScope, "🤖 哈哈哈");
+  assert.deepEqual(
+    prompt.scopeOverrides.fix.map(({ value }) => value),
+    ["🤖 哈哈哈"],
+  );
+});
+
+test("commitlint rejects scopes owned by another type and keeps custom scopes", () => {
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", ".report-foundry/commit/cli/commit.cjs"],
+    env: {},
+  });
+
+  assert.deepEqual(validateScopeForType({ type: "fix", scope: "design" }, policy, context), [
+    false,
+    'scope "design" does not belong to type "fix"',
+  ]);
+  assert.deepEqual(validateScopeForType({ type: "fix", scope: "🤖 哈哈哈" }, policy, context), [
+    true,
+  ]);
+  assert.deepEqual(validateScopeForType({ type: "fix", scope: "custom" }, policy, context), [true]);
+});
+
+test("commitlint enforces the gitmoji and subject length", () => {
+  assert.deepEqual(validateSubjectEmoji({ type: "fix", subject: "adjust layout" }, policy), [
+    false,
+    'subject must start with "🐛" for type "fix"',
+  ]);
+  assert.deepEqual(validateSubjectEmoji({ type: "fix", subject: "🐛 adjust layout" }, policy), [
+    true,
+  ]);
+  assert.deepEqual(
+    validateSubjectLength({ type: "fix", subject: "🐛 " + "x".repeat(66) }, policy),
+    [false, "subject is 66 characters; maximum is 65"],
+  );
+  assert.deepEqual(
+    validateSubjectLength({ type: "fix", subject: "🐛 " + "x".repeat(65) }, policy),
+    [true],
+  );
+});
+
+test("commitlint config registers the policy plugin", () => {
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", ".report-foundry/commit/cli/commit.cjs"],
+    env: {},
+  });
+  const config = createCommitlintConfig(policy, createCzgPrompt(policy, context), context);
+  const plugin = config.plugins[0].rules;
+
+  assert.equal(config.rules["czg-scope-type"][0], 2);
+  assert.equal(typeof plugin["czg-scope-type"], "function");
+  assert.deepEqual(plugin["czg-scope-type"]({ type: "fix", scope: "design" }), [
+    false,
+    'scope "design" does not belong to type "fix"',
+  ]);
 });
 
 test("commitlint entry consumes the serialized context", () => {

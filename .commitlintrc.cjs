@@ -14,7 +14,7 @@ const { contextFromEnvironment } = require("./.report-foundry/commit/core/workfl
 
 const context = contextFromEnvironment(process.env, { policy });
 const prompt = createCzgPrompt(policy, context);
-const commitlintConfig = createCommitlintConfig(policy, prompt);
+const commitlintConfig = createCommitlintConfig(policy, prompt, context);
 
 if (process.env.COMMITLINT_DEBUG === "1") {
   console.error(JSON.stringify(toPromptState(context), null, 2));

@@ -114,6 +114,32 @@ test("debug snapshot marks rules disabled by CZG_NO_RULES", () => {
   assert.ok(snapshot.rules.every(({ matched }) => matched === false));
 });
 
+test("debug snapshot shows the selected type's final scope menu", () => {
+  const context = prepareContext({
+    policy,
+    files: [".report-foundry/commit/cli/commit.cjs"],
+    env: {
+      CZG_TYPE: "fix",
+      CZG_AI_MANUAL_SCOPE: "1",
+    },
+  });
+  const snapshot = createCzgDebugSnapshot({
+    policy,
+    context,
+    env: {
+      CZG_DEBUG: "1",
+      CZG_TYPE: "fix",
+      CZG_AI_MANUAL_SCOPE: "1",
+    },
+  });
+
+  assert.equal(snapshot.czgPrompt.defaultScope, "🤖 哈哈哈");
+  assert.deepEqual(
+    snapshot.czgPrompt.scopeOverrides.fix.map(({ value }) => value),
+    ["🤖 哈哈哈"],
+  );
+});
+
 test("debug helpers use CZG_DEBUG and print a parseable snapshot", () => {
   assert.equal(isDebugEnabled({ CZG_DEBUG: "1" }), true);
   assert.equal(isDebugEnabled({ CZG_DEBUG: "0" }), false);

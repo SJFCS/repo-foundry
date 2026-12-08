@@ -11,7 +11,7 @@ const { definePrompt } = require("cz-git");
  */
 
 const { buildAiPrompt } = require("../ai/prompt.cjs");
-const { createScopeOptions } = require("../core/resolver.cjs");
+const { createContextScopeOptions } = require("../core/resolver.cjs");
 const { formatMessage, subjectMessage, scopeMessage } = require("../core/message.cjs");
 
 /**
@@ -112,9 +112,8 @@ function typePromptOptions(policy, context) {
  * @returns {object} cz-git prompt
  */
 function createCzgPrompt(policy, context) {
-  const scopeCandidates = context.interaction.candidates?.scope || [];
-  const scopeCandidatesByType = context.interaction.candidates?.scopeByType || null;
-  const scopePromptOptions = createScopeOptions(policy, scopeCandidates, scopeCandidatesByType);
+  const scopePromptOptions = createContextScopeOptions(policy, context);
+  const hasSelectedScope = String(context.commit.scope || "").trim().length > 0;
   const skip = new Set(context.interaction.skip);
   if (context.commit.footer) {
     skip.add("footerPrefix");
@@ -137,7 +136,7 @@ function createCzgPrompt(policy, context) {
     scopeEnumSeparator: policy.scopeEnumSeparator,
     allowCustomScopes: true,
     allowEmptyScopes: true,
-    customScopesAlign: "top",
+    customScopesAlign: hasSelectedScope ? "bottom" : "top",
     customScopesAlias: "自定义",
     emptyScopesAlias: "跳过",
     upperCaseSubject: null,

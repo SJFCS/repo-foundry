@@ -30,14 +30,18 @@ docs: 📝 refresh repository guide
 
 1. `prepare-commit-msg.sh` 通过可选凭据适配器准备模型密钥。
 2. `commit.cjs` 读取暂存文件和差异。
-3. `workflow.cjs` 先用路径规则计算 type、scope 和候选值。
-4. AI 根据差异建议 type、scope 和 subject。
-5. 规则、AI 建议和用户覆盖按优先级合并成统一上下文。
-6. czg 展示最终答案并允许人工确认。
-7. commitlint 在 `commit-msg` 阶段做最后一次格式校验。
+3. 路径规则先计算命中的 type、scope 和候选值。
+4. `CZG_AI_MANUAL_TYPE=1` 时，在 AI 前展示命中的 type；设置 `CZG_DEBUG=1` 后额外展示
+   规则依据。选定后重新解析该 type 的全部规则。
+5. 自动模式把路径命中的 type 作为 AI 候选；AI 根据差异建议 type、scope 和 subject。
+6. 规则、AI 建议和用户覆盖按优先级合并成统一上下文。
+7. czg 展示剩余问题并允许人工确认。
+8. commitlint 在 `commit-msg` 阶段做最后一次 policy 校验，包括 type、scope 所有权、
+   gitmoji 和 subject 长度。
 
-当前 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用 AI 优先选择 type 和 scope，
-并要求中英双语 subject/body；AI 选择 type 后直接采用结果，不再额外询问 type。
+当前 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用 AI 优先选择 type 和 scope；
+`CZG_AI_MANUAL_TYPE=1` 会先让用户确认 type，再按该 type 重新解析规则。AI 选择 scope
+时只能使用最终 type 的 scope，不能借用其他 type 已占用的 scope。
 
 AI 输入有差异长度和 subject 长度限制，完整实现位于
 `.report-foundry/commit/ai/`。
@@ -169,12 +173,13 @@ CZG_AI_TYPE_PRIORITY=rule CZG_AI_SCOPE_PRIORITY=rule \
 的 `env` 配置。
 
 AI 优先确定 type 后，会重新解析该 type 下的全部路径规则，再计算 breaking、footer 和
-scope。因此 AI 选中的 type 不会沿用冲突前第一条规则的默认值；如果 type 仍由用户选择，
-breaking/footer 则保留人工确认。
+scope。前置 type 选择器选定后也走同一条重解析流程。因此无论 type 来自 AI 还是用户，
+都不会沿用冲突前第一条规则的默认值。
 
 czg 的 scope 候选可以按 type 隔离，但 `defaultScope` 和 `skipQuestions` 都是全局单值。
-因此多 type 时不会预选 scope；用户在 czg 中改选 type 后，scope 菜单会切换，但
-breaking/footer 的跳过状态不会重新计算。完整限制和绕法见
+正常 `commit.cjs` 流程会先固定 type，因此不会依赖 czg 动态重算；如果绕过该入口直接
+运行 czg，改选 type 后 scope 菜单会切换，但 breaking/footer 的跳过状态不会重新计算。
+完整限制和绕法见
 [czg 静态配置限制](../.report-foundry/commit/README.md#czg-静态配置限制)。
 
 其他常用参数：
@@ -182,7 +187,7 @@ breaking/footer 的跳过状态不会重新计算。完整限制和绕法见
 | 变量                           | 作用                                               |
 | ------------------------------ | -------------------------------------------------- |
 | `CZG_AI_BILINGUAL=0/1/2`       | 语言模式：0 英文、1 中文、2 中英双语               |
-| `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择                   |
+| `CZG_AI_MANUAL_TYPE=1`         | AI 前使用前置 type 选择器，选完再请求 AI           |
 | `CZG_AI_MANUAL_SCOPE=1`        | 即使已有 scope，也保留 scope 选择                  |
 | `CZG_TYPE_MODE=all`            | 多 type 冲突时显示完整类型列表；单 type 仍自动选用 |
 | `CZG_NO_SPINNER=1`             | 关闭等待动画                                       |

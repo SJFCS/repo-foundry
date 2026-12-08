@@ -1,6 +1,6 @@
 "use strict";
 
-const { inspectRuleMatches } = require("./resolver.cjs");
+const { createContextScopeOptions, inspectRuleMatches } = require("./resolver.cjs");
 
 const DEBUG_ENV = "CZG_DEBUG";
 
@@ -87,6 +87,7 @@ function createCzgDebugSnapshot({ policy, context, env = process.env, phase = "r
   const disabled = env.CZG_NO_RULES === "1";
   const rules = inspectRuleMatches(policy.pathRules?.rules || [], context.staged.files, disabled);
   const matchedRules = rules.filter(({ matched }) => matched);
+  const scopeOptions = createContextScopeOptions(policy, context);
 
   return {
     phase,
@@ -117,6 +118,8 @@ function createCzgDebugSnapshot({ policy, context, env = process.env, phase = "r
       defaultBody: context.commit.body,
       defaultIssues: context.commit.footer,
       markBreaking: context.commit.breaking ?? null,
+      scopes: scopeOptions.scopes,
+      scopeOverrides: scopeOptions.scopeOverrides,
       skipQuestions: czgSkipQuestions(context),
     },
   };

@@ -59,6 +59,12 @@ function toList(value) {
  * @returns {Set<string>} 去重后的 scope 集合
  */
 function collectScopes(value, values = new Set()) {
+  if (value instanceof Set) {
+    value.forEach((item) => {
+      collectScopes(item, values);
+    });
+    return values;
+  }
   if (Array.isArray(value)) {
     value.forEach((item) => {
       collectScopes(item, values);
@@ -118,6 +124,69 @@ function createScopeOptions(policy, candidates = [], candidatesByType = null) {
 }
 
 /**
+ * 把当前默认 scope 合并进菜单。
+ *
+ * type 已确定但 scope 问题被重新打开时，路径规则或 AI 给出的自定义 scope 可能不在
+ * defaultScopeOverrides 中。此时必须把它补进该 type 的 scopeOverrides，否则 czg 只会
+ * 显示“跳过”和“自定义”。
+ *
+ * @param {{scopes: unknown[], scopeOverrides: object}} options 原 scope 配置
+ * @param {string} type 当前 type
+ * @param {string[]} values 当前默认 scope
+ * @returns {{scopes: unknown[], scopeOverrides: object}} 合并后的配置
+ */
+function includeScopeValues(options, type, values) {
+  const names = [...collectScopes(values)];
+  if (names.length === 0) return options;
+
+  const mergeChoices = (existing) => {
+    const choices = Array.isArray(existing) ? existing : [];
+    const present = collectScopes(choices);
+    return [
+      ...choices,
+      ...names.filter((name) => !present.has(name)).map((name) => ({ name, value: name })),
+    ];
+  };
+
+  if (!type) {
+    return {
+      ...options,
+      scopes: mergeChoices(options.scopes),
+    };
+  }
+
+  return {
+    ...options,
+    scopeOverrides: {
+      ...(options.scopeOverrides || {}),
+      [type]: mergeChoices(options.scopeOverrides?.[type]),
+    },
+  };
+}
+
+/**
+ * 根据统一上下文生成最终 scope 菜单。
+ *
+ * 同时合并 type 冲突候选、当前默认 scope 和 type 专属菜单，供 czg 与调试输出共用。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @returns {{scopes: unknown[], scopeOverrides: object}} 最终 scope 配置
+ */
+function createContextScopeOptions(policy, context) {
+  const separator = policy.scopeEnumSeparator || ",";
+  const candidates = context.interaction?.candidates || {};
+  return includeScopeValues(
+    createScopeOptions(policy, candidates.scope || [], candidates.scopeByType || null),
+    context.commit?.type || "",
+    String(context.commit?.scope || "")
+      .split(separator)
+      .map((value) => value.trim())
+      .filter(Boolean),
+  );
+}
+
+/**
  * 汇总默认 scopes 与所有 type 专属 scopes。
  *
  * @param {{scopes: unknown[], scopeOverrides: object}} options scope 配置
@@ -129,6 +198,101 @@ function allowedScopeValues(options) {
     collectScopes(scopes, values);
   }
   return [...values];
+}
+
+/**
+ * 收集上下文中按 type 归属的 scope。
+ *
+ * 同时合并默认 type 菜单、已命中路径规则的 scope 和 type 冲突候选。执行结果只描述
+ * 仓库已知的 scope，不会把用户临时输入的自定义 scope 当作其他 type 的专属值。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @returns {Record<string, Set<string>>} type -> scope 集合
+ */
+function scopesByTypeFromContext(policy, context) {
+  const byType = {};
+  const add = (type, values) => {
+    const key = String(type || "").trim();
+    if (!key) return;
+    if (!byType[key]) byType[key] = new Set();
+    collectScopes(values, byType[key]);
+  };
+
+  for (const [type, values] of Object.entries(policy.defaultScopeOverrides || {})) {
+    add(type, values);
+  }
+  for (const match of context.rule?.matched || []) {
+    add(match.type, match.scopes);
+  }
+  for (const [type, values] of Object.entries(context.interaction?.candidates?.scopeByType || {})) {
+    add(type, values);
+  }
+  return byType;
+}
+
+/**
+ * 计算指定 type 可使用或已知的 scope。
+ *
+ * `policy.defaultScopes` 是所有 type 共用的基础 scope；type 专属值只来自该 type 的
+ * 默认菜单、命中的路径规则和冲突候选。这样 AI 不会因为菜单里存在其他 type 的 scope
+ * 就获得跨 type 选择权。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @param {string} type 当前 type
+ * @param {{includeCommitScope?: boolean}} [options] 是否把当前 commit scope 视为候选
+ * @returns {string[]} 当前 type 的 scope
+ */
+function scopesForTypeContext(policy, context, type, { includeCommitScope = false } = {}) {
+  const values = collectScopes(policy.defaultScopes);
+  const byType = scopesByTypeFromContext(policy, context);
+  collectScopes(byType[String(type || "").trim()], values);
+  if (includeCommitScope) {
+    const separator = policy.scopeEnumSeparator || ",";
+    collectScopes(
+      String(context.commit?.scope || "")
+        .split(separator)
+        .map((value) => value.trim())
+        .filter(Boolean),
+      values,
+    );
+  }
+  return [...values];
+}
+
+/**
+ * 计算指定 type 不应使用的已知 scope。
+ *
+ * 自定义 scope 仍然允许，但如果一个值已经被其他 type 的默
+ * 认菜单或命中规则占用，就不能再被当前 type 借用。这个规则用于拦截
+ * `fix(design)` 这类跨 type 结果，同时保留 `CZG_SCOPE=custom` 的能力。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @param {string} type 当前 type
+ * @param {{includeCommitScope?: boolean}} [options] 是否把当前 commit scope 视为候选
+ * @returns {string[]} 当前 type 禁止使用的 scope
+ */
+function forbiddenScopesForTypeContext(policy, context, type, { includeCommitScope = false } = {}) {
+  const allowed = new Set(
+    scopesForTypeContext(policy, context, type, { includeCommitScope }).map((value) =>
+      value.toLowerCase(),
+    ),
+  );
+  const generic = new Set(
+    [...collectScopes(policy.defaultScopes)].map((value) => value.toLowerCase()),
+  );
+  const known = new Map();
+  for (const values of Object.values(scopesByTypeFromContext(policy, context))) {
+    for (const value of values) {
+      const key = value.toLowerCase();
+      if (!known.has(key)) known.set(key, value);
+    }
+  }
+  return [...known.entries()]
+    .filter(([key]) => !allowed.has(key) && !generic.has(key))
+    .map(([, value]) => value);
 }
 
 /**
@@ -617,7 +781,7 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
     skip.add("markBreaking");
     if (overrides.breaking === false) skip.add("breaking");
   }
-  if (overrides.manualType === true) skip.delete("type");
+  if (overrides.manualType === true && !explicitType) skip.delete("type");
 
   const explicitScope = String(overrides.scope || "").trim();
   const scopeState = resolveScopeState({
@@ -895,7 +1059,12 @@ module.exports = {
   inspectRuleMatches,
   matchesRule,
   createScopeOptions,
+  includeScopeValues,
+  createContextScopeOptions,
   allowedScopeValues,
+  scopesByTypeFromContext,
+  scopesForTypeContext,
+  forbiddenScopesForTypeContext,
   scopesForTypeOptions,
   hasScopeOverrideOptions,
   collectScopes,

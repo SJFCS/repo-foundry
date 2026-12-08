@@ -22,12 +22,15 @@ const {
   prepareContext,
   serializeContext,
   enrichWithAi,
+  normalizePriority,
 } = require("../core/workflow.cjs");
 const {
   createCzgDebugSnapshot,
   isDebugEnabled,
   printCzgDebugSnapshot,
 } = require("../core/debug.cjs");
+const { createTypeChoices, needsTypeSelection } = require("../core/type-selection.cjs");
+const { selectType } = require("./type-picker.cjs");
 const { createSpinner } = require("../core/spinner.cjs");
 
 const NO_AI_FLAG = "--no-ai";
@@ -71,6 +74,44 @@ function runCzg(repoRoot, args, env, { context, phase }) {
 }
 
 /**
+ * 在 AI 和 czg 之前选定唯一 type，并按该 type 重新解析全部规则。
+ *
+ * 这一步把原本只能留到 czg 菜单里的 type 决策前置，使 breaking、footer、scope 和
+ * skipQuestions 都能基于最终 type 一次性确定。返回新的 env，后续 AI 和 czg 共用。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {object} options.context 首轮统一上下文
+ * @param {string[]} options.files 暂存文件
+ * @param {NodeJS.ProcessEnv} options.env 当前环境变量
+ * @returns {{context: object, env: NodeJS.ProcessEnv}} 选定后的上下文与环境
+ */
+async function selectAndResolveType({ policy, context, files, env, picker = selectType }) {
+  const choices = createTypeChoices({
+    policy,
+    context,
+    disabled: env.CZG_NO_RULES === "1",
+  });
+  const type = await picker({
+    choices,
+    initialType: context.commit.type || context.rule.type,
+    showDetails: env.CZG_DEBUG === "1",
+  });
+  const selectedEnv = {
+    ...env,
+    CZG_TYPE: type,
+  };
+  return {
+    context: prepareContext({
+      policy,
+      files,
+      env: selectedEnv,
+    }),
+    env: selectedEnv,
+  };
+}
+
+/**
  * 执行主流程。
  *
  * @returns {Promise<void>}
@@ -82,19 +123,37 @@ async function main() {
   process.chdir(repoRoot);
 
   // 旧上下文可能来自外层调用；必须在生成新上下文前移除，避免 czg 误读 stale 数据。
-  const baseEnv = { ...process.env };
+  let baseEnv = { ...process.env };
   delete baseEnv[CONTEXT_ENV];
 
   // 提前解析统一上下文，确保所有启动 czg 的分支都能输出同一份诊断快照。
   const files = readStagedFiles(repoRoot);
-  const context = prepareContext({
+  let context = prepareContext({
     policy,
     files,
     env: baseEnv,
   });
 
+  const explicitType = String(baseEnv.CZG_TYPE || "").trim();
+  if (baseEnv.CZG_AI_MANUAL_TYPE === "1" && !explicitType) {
+    ({ context, env: baseEnv } = await selectAndResolveType({
+      policy,
+      context,
+      files,
+      env: baseEnv,
+    }));
+  }
+
   // 显式 --no-ai、环境禁用或已提供完整 subject 时，无需请求 AI。
   if (args.includes(NO_AI_FLAG) || baseEnv.CZG_NO_AI === "1" || baseEnv.CZG_SUBJECT) {
+    if (!String(baseEnv.CZG_TYPE || "").trim() && needsTypeSelection(context)) {
+      ({ context, env: baseEnv } = await selectAndResolveType({
+        policy,
+        context,
+        files,
+        env: baseEnv,
+      }));
+    }
     const phase = args.includes(NO_AI_FLAG)
       ? "no-ai-flag"
       : baseEnv.CZG_NO_AI === "1"
@@ -112,6 +171,14 @@ async function main() {
     defaultModel: policy.ai.defaultModel,
   });
   if (!settings.token) {
+    if (!String(baseEnv.CZG_TYPE || "").trim() && needsTypeSelection(context)) {
+      ({ context, env: baseEnv } = await selectAndResolveType({
+        policy,
+        context,
+        files,
+        env: baseEnv,
+      }));
+    }
     console.error("[czg-ai] 未配置 AI Key，使用普通提交模式。");
     runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-no-key" });
     return;
@@ -125,8 +192,30 @@ async function main() {
     limit: policy.ai.diffLimit,
   });
   if (!diff.trim()) {
+    if (!String(baseEnv.CZG_TYPE || "").trim() && needsTypeSelection(context)) {
+      ({ context, env: baseEnv } = await selectAndResolveType({
+        policy,
+        context,
+        files,
+        env: baseEnv,
+      }));
+    }
     runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-empty-diff" });
     return;
+  }
+
+  // rule 优先级下 AI 不会替用户选 type；先选定并重算规则，避免 czg 静态 skip 失真。
+  if (
+    normalizePriority(baseEnv.CZG_AI_TYPE_PRIORITY) !== "ai" &&
+    !String(baseEnv.CZG_TYPE || "").trim() &&
+    needsTypeSelection(context)
+  ) {
+    ({ context, env: baseEnv } = await selectAndResolveType({
+      policy,
+      context,
+      files,
+      env: baseEnv,
+    }));
   }
 
   let enriched;
@@ -144,6 +233,14 @@ async function main() {
   } catch (error) {
     spinner.fail("[czg-ai] AI 生成失败");
     console.error(`[czg-ai] AI 生成失败，使用普通提交模式：${error.message}`);
+    if (!String(baseEnv.CZG_TYPE || "").trim() && needsTypeSelection(context)) {
+      ({ context, env: baseEnv } = await selectAndResolveType({
+        policy,
+        context,
+        files,
+        env: baseEnv,
+      }));
+    }
     runCzg(repoRoot, czgArgs, baseEnv, { context, phase: "rules-ai-error" });
     return;
   }
@@ -162,8 +259,18 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  // main 内部对可预期失败均已回退；这里只处理初始化或未捕获异常。
-  console.error(`[czg-ai] ${error.message}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((error) => {
+    if (error.code === "CANCELED") {
+      console.error("[commit-type] 已取消提交");
+      process.exit(130);
+    }
+    // main 内部对可预期失败均已回退；这里只处理初始化或未捕获异常。
+    console.error(`[czg-ai] ${error.message}`);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  selectAndResolveType,
+};

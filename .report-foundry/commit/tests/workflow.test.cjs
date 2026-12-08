@@ -71,6 +71,138 @@ test("AI priorities can override rule defaults", async () => {
   assert.equal(enriched.commit.scope, "api");
 });
 
+test("AI only sees path-matched types when rules have matches", async () => {
+  const env = {
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", "package.json"],
+    env,
+  });
+  let question = "";
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async (payload) => {
+      question = payload.question;
+      return response({
+        type: "docs",
+        scope: "docs",
+        subject: "update docs",
+      });
+    },
+    env,
+  });
+
+  assert.match(question, /Available types: docs, chore\n/);
+  assert.equal(enriched.commit.type, "docs");
+});
+
+test("explicit type restricts the AI prompt to that type", async () => {
+  const env = {
+    CZG_TYPE: "fix",
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", "package.json"],
+    env,
+  });
+  let question = "";
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async (payload) => {
+      question = payload.question;
+      return response({
+        type: "fix",
+        scope: "api",
+        subject: "fix issue",
+      });
+    },
+    env,
+  });
+
+  assert.match(question, /Available types: fix\n/);
+  assert.match(question, /Current rule-selected type: fix\n/);
+  assert.equal(enriched.commit.type, "fix");
+});
+
+test("fixed type cannot reuse a scope owned by another type", async () => {
+  const env = {
+    CZG_TYPE: "fix",
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+    CZG_AI_MANUAL_SCOPE: "1",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", ".report-foundry/commit/cli/commit.cjs"],
+    env,
+  });
+  let question = "";
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async (payload) => {
+      question = payload.question;
+      return response({
+        type: "fix",
+        scope: "design",
+        subject: "prevent scope leak",
+      });
+    },
+    env,
+  });
+
+  assert.match(question, /Available scopes: 🤖 哈哈哈\n/);
+  assert.doesNotMatch(question, /design/);
+  assert.equal(enriched.commit.type, "fix");
+  assert.equal(enriched.commit.scope, "🤖 哈哈哈");
+});
+
+test("fixed type rejects another type's scope when no rule scope exists", async () => {
+  const env = {
+    CZG_TYPE: "fix",
+    CZG_TYPE_MODE: "matched",
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+  };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "fix",
+        scope: "design",
+        subject: "prevent scope leak",
+      }),
+    env,
+  });
+
+  assert.equal(enriched.commit.type, "fix");
+  assert.equal(enriched.commit.scope, "");
+});
+
 test("manual type keeps defaults from the AI-selected type after a type conflict", async () => {
   const env = {
     CZG_TYPE_MODE: "matched",

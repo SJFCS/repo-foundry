@@ -32,7 +32,7 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 | -------------------- | -------------------------------------------------------------- | ---------------------------------------- |
 | `pre-commit`         | Prek 内置安全检查、按文件类型格式化与 lint、最终 Gitleaks 扫描 | 阻止创建提交，修复或暂存格式化结果后重试 |
 | `prepare-commit-msg` | 读取凭据、AI 生成摘要、czg 交互、写入提交消息文件              | 阻止进入 `commit-msg` 校验               |
-| `commit-msg`         | commitlint 校验最终消息格式                                    | 阻止提交，需重新编辑消息                 |
+| `commit-msg`         | commitlint 校验最终消息的 type、scope 所有权、gitmoji 和长度   | 阻止提交，需重新编辑消息                 |
 
 `pre-commit` 内部顺序：
 
@@ -53,8 +53,8 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 | Entry        | `cli/commit.cjs`、`cli/prepare-commit-msg.sh`                      | 交互入口、Git 钩子衔接和 Bitwarden 凭据     |
 | Helper       | `cli/issue-github-czg.sh`                                          | 选择 GitHub Issue 并构造 `CZG_ISSUES`       |
 
-统一上下文先由规则解析，再由 AI 补充，最后交给 czg 确认。commitlint 只消费最终消息，
-不依赖网络或模型响应。
+统一上下文先由规则解析，再由 AI 补充，最后交给 czg 确认。commitlint 消费最终消息和
+当前暂存区上下文，不依赖网络或模型响应。
 
 ## CHANGELOG 与发布
 
