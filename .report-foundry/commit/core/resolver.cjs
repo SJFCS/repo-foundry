@@ -26,15 +26,6 @@ const SCOPE_MODES = new Set(["candidates", "first", "join"]);
 const DEFAULT_TYPE_MODE = "matched";
 const TYPE_MODES = new Set(["matched", "all"]);
 
-// CZG_AI_FAST=1 时跳过的交互问题。workflow 和 resolver 共用同一份列表，避免漂移。
-const AI_FAST_SKIP_QUESTIONS = Object.freeze([
-  "body",
-  "markBreaking",
-  "breaking",
-  "footerPrefix",
-  "footer",
-]);
-
 /**
  * 把单值或数组统一为过滤后的数组。
  *
@@ -369,6 +360,50 @@ function groupMatchesByType(matches) {
 }
 
 /**
+ * 合并同一 type 下所有命中规则的默认交互状态。
+ *
+ * breaking 采用保守策略：所有显式值一致才自动决定；同时出现 true/false 时交回用户
+ * 确认。`skip` 取并集，但 `markBreaking: true` 会保留说明问题，除非所有声明 true 的
+ * 规则都显式跳过 `breaking`。
+ *
+ * @param {object[]} matches 同一 type 的规则
+ * @returns {{markBreaking: boolean|undefined, skip: Set<string>}} 合并结果
+ */
+function mergeRuleDefaults(matches) {
+  const skip = new Set();
+  for (const match of matches) {
+    for (const question of match.skip) skip.add(question);
+  }
+
+  const values = matches
+    .map(({ markBreaking }) => markBreaking)
+    .filter((value) => typeof value === "boolean");
+  const markBreaking =
+    values.length === 0
+      ? undefined
+      : values.every((value) => value === values[0])
+        ? values[0]
+        : undefined;
+
+  if (markBreaking === false) {
+    skip.add("markBreaking");
+    skip.add("breaking");
+  } else if (markBreaking === true) {
+    skip.add("markBreaking");
+    const needsDescription = matches.some(
+      (match) => match.markBreaking === true && !match.skip.includes("breaking"),
+    );
+    if (needsDescription) skip.delete("breaking");
+  } else if (values.length > 0) {
+    // 同一 type 的规则对 breaking 判断不一致，两个问题都保留。
+    skip.delete("markBreaking");
+    skip.delete("breaking");
+  }
+
+  return { markBreaking, skip };
+}
+
+/**
  * 把一个 type 下所有规则的 scope 展平并去重。
  *
  * @param {object[]} matches 同 type 规则
@@ -522,15 +557,16 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
   const typeConflict = typeCandidates.length > 0;
   const typeInteractive = !explicitType && (typeConflict || overrides.manualType === true);
   const type = explicitType || String(defaultRule.type || "").trim();
-  const rule = typeInteractive ? defaultRule : type ? groups[type]?.[0] || {} : defaultRule;
-  // type 冲突时还不知道用户会选哪个 type，不能沿用第一条规则的 skip 和 breaking 默认值。
-  const skip = new Set(typeConflict ? [] : toList(rule.skip));
+  // type 未最终确定时不能沿用任何一条规则的 skip 和 breaking 默认值。
+  const typeRuleMatches = typeInteractive || !type ? [] : groups[type] || [];
+  const defaults = mergeRuleDefaults(typeRuleMatches);
+  const skip = new Set(defaults.skip);
 
   if (type && !typeInteractive) skip.add("type");
   if (typeInteractive) skip.delete("type");
-  if (typeof rule.markBreaking === "boolean" && !typeConflict) skip.add("markBreaking");
-  if (overrides.aiFast === true) {
-    for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question);
+  if (typeof overrides.breaking === "boolean") {
+    skip.add("markBreaking");
+    if (overrides.breaking === false) skip.add("breaking");
   }
   if (overrides.manualType === true) skip.delete("type");
 
@@ -561,11 +597,7 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
     body: String(overrides.body || policy.defaultBody || "").trim(),
     defaultSubject: "",
     markBreaking:
-      typeof overrides.breaking === "boolean"
-        ? overrides.breaking
-        : typeConflict
-          ? undefined
-          : rule.markBreaking,
+      typeof overrides.breaking === "boolean" ? overrides.breaking : defaults.markBreaking,
     skip,
     scopeCandidates: scopeState.candidates,
     scopeCandidatesByType: scopeState.candidatesByType,
@@ -584,10 +616,6 @@ function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, ty
           type: state.type,
           matches,
         }));
-
-  if (overrides.aiFast === true && state.defaultSubject) {
-    state.skip.add("subject");
-  }
 
   return { state, warning };
 }
@@ -809,7 +837,6 @@ function resolveCommitContext({ policy, files = [], diff = "", overrides = {} })
 }
 
 module.exports = {
-  AI_FAST_SKIP_QUESTIONS,
   resolveCommitContext,
   findRule,
   detectRuleMatches,

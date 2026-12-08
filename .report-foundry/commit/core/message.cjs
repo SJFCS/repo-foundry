@@ -206,7 +206,7 @@ function formatMessage(
   { policy, context },
 ) {
   const resolvedSubject = subject || context.commit.subject;
-  // AI fast 模式会跳过 body 问题，此时仍应从 context 保留 AI 已生成的正文。
+  // body 问题被跳过时，应从 context 保留 AI 或规则已经生成的正文。
   const resolvedBody =
     body || (context.interaction.skip.includes("body") ? context.commit.body : "");
   if (!defaultMessage || !resolvedSubject) return defaultMessage;

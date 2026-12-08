@@ -20,7 +20,6 @@ const {
   allowedScopeValues,
   scopesForTypeOptions,
   hasScopeOverrideOptions,
-  AI_FAST_SKIP_QUESTIONS,
 } = require("./resolver.cjs");
 const { buildAiPrompt } = require("../ai/prompt.cjs");
 const { parseAiResponse, normalizeScope } = require("../ai/parser.cjs");
@@ -44,7 +43,6 @@ function readEnvironmentOverrides(env = process.env) {
     noRules: env.CZG_NO_RULES === "1",
     scopeMode: env.CZG_SCOPE_MODE,
     typeMode: env.CZG_TYPE_MODE,
-    aiFast: env.CZG_AI_FAST === "1",
     manualType: env.CZG_AI_MANUAL_TYPE === "1",
   };
   if (env.CZG_MARK_BREAKING === "1") overrides.breaking = true;
@@ -79,6 +77,35 @@ function withIssues(context, issues) {
       skip: [...skip],
     },
   };
+}
+
+/**
+ * 在 type 已经确定后重新解析该 type 对应的规则包。
+ *
+ * 首轮解析可能处于“多 type 冲突”状态，此时代码不能猜任何一条 type 的 breaking、
+ * footer 或 subject 默认值。选定 type 后重新解析，可以恢复该 type 下所有同类型规则
+ * 的合并结果，然后再叠加 AI 和显式覆盖。
+ *
+ * @param {object} options
+ * @param {object} options.policy 提交策略
+ * @param {object} options.context 首轮上下文
+ * @param {string} options.diff 本次 diff
+ * @param {string} options.type 最终选定的 type
+ * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @returns {object} 该 type 对应的新上下文
+ */
+function resolveSelectedTypeContext({ policy, context, diff, type, env }) {
+  if (!type) return context;
+  const selected = resolveCommitContext({
+    policy,
+    files: context.staged.files,
+    diff,
+    overrides: {
+      ...readEnvironmentOverrides(env, policy),
+      type,
+    },
+  });
+  return withIssues(selected, env.CZG_ISSUES);
 }
 
 /**
@@ -464,32 +491,28 @@ function mergeGeneratedCommit({ context, diff, generated, type, scope, env }) {
 }
 
 /**
- * 根据 AI fast 模式与最终答案更新交互问题。
+ * 根据最终答案更新交互问题。
  *
- * CZG_AI_FAST 未设置时默认开启，只有明确设为其他值才保留 body/breaking/footer 提问。
- * 已经得到的 type、scope、subject 会跳过；CZG_AI_MANUAL_TYPE=1 可强制重新选择 type。
+ * breaking/footer 的 skip 由 resolver 按最终 type 计算；这里只处理 AI 已经确定的
+ * type/scope/subject/body。body 只有 AI 真正返回内容时才跳过，footer 不再被 AI
+ * 流程无条件隐藏。
  *
  * @param {object} context 合并 AI 结果后的上下文
  * @param {object} options
  * @param {NodeJS.ProcessEnv} options.env 环境变量
+ * @param {object} options.generated AI 解析结果
  * @param {string[]} options.typeScopes 当前 type 的允许 scope
  * @param {string} options.resolvedScope 最终 scope
  * @returns {object} 更新后的上下文
  */
-function applyAiInteractionPolicy(context, { env, typeScopes, resolvedScope }) {
+function applyAiInteractionPolicy(context, { env, generated, typeScopes, resolvedScope }) {
   const skip = new Set(context.interaction.skip);
   const warnings = [...context.interaction.warnings];
-  const aiFast = env.CZG_AI_FAST === undefined ? true : env.CZG_AI_FAST === "1";
   const explicitType = String(env.CZG_TYPE || "").trim();
   const explicitScope = String(env.CZG_SCOPE || "").trim();
   const typeSelectionRequired =
     !explicitType &&
     (context.interaction.typeInteractive === true || env.CZG_AI_MANUAL_TYPE === "1");
-
-  if (aiFast) {
-    for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question);
-    if (context.commit.subject) skip.add("subject");
-  }
 
   if (typeSelectionRequired) {
     // 需要用户选择 type 时，scope 必须等 type 选定后再选，避免沿用另一个 type 的答案。
@@ -498,10 +521,12 @@ function applyAiInteractionPolicy(context, { env, typeScopes, resolvedScope }) {
   } else if (context.commit.type) {
     skip.add("type");
   }
-  if (!typeSelectionRequired && context.commit.scope) skip.add("scope");
-  if (env.CZG_AI_MANUAL_TYPE === "1") skip.delete("type");
+  if (explicitScope || (!typeSelectionRequired && context.commit.scope)) skip.add("scope");
 
-  if (!resolvedScope && typeScopes.length > 0) {
+  if (context.commit.subject) skip.add("subject");
+  if (generated.body) skip.add("body");
+
+  if (!typeSelectionRequired && !resolvedScope && typeScopes.length > 0) {
     warnings.push(
       `[czg-ai] AI 已选择 type=${context.commit.type}，但未返回有效 scope，请手动选择。`,
     );
@@ -541,7 +566,7 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
   const typePriority = normalizePriority(env.CZG_AI_TYPE_PRIORITY);
   const scopePriority = normalizePriority(env.CZG_AI_SCOPE_PRIORITY);
   const ruleType = String(context.rule.type || "").trim();
-  const ruleScope = context.rule.scope.join(separator);
+  const explicitType = String(env.CZG_TYPE || "").trim();
   const scopeOptions = createScopeOptions(
     policy,
     scopeCandidates(context),
@@ -568,28 +593,60 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
     scopePriority,
     env,
   });
+  const aiTypeSelected = typePriority === "ai" && Boolean(String(generated.type || "").trim());
+  const typeSelectionRequired =
+    !explicitType &&
+    (env.CZG_AI_MANUAL_TYPE === "1" ||
+      (context.interaction.typeInteractive === true && !aiTypeSelected));
   const resolvedType = resolveGeneratedType({
     env,
     typePriority,
     ruleType,
     generatedType: generated.type,
   });
-  const { resolvedScope, typeScopes } = await resolveGeneratedScope({
-    policy,
-    context,
-    diff,
-    settings,
-    request,
-    env,
-    scopeOptions,
-    availableScopes,
-    resolvedType,
-    generatedScope: generated.scope,
-    ruleScope,
-    scopePriority,
-  });
+  const baseContext = typeSelectionRequired
+    ? context
+    : resolveSelectedTypeContext({
+        policy,
+        context,
+        diff,
+        type: resolvedType,
+        env,
+      });
+  const resolvedScopeOptions = typeSelectionRequired
+    ? scopeOptions
+    : createScopeOptions(policy, scopeCandidates(baseContext), scopeCandidatesByType(baseContext));
+  const resolvedAvailableScopes = [
+    ...new Set([
+      ...allowedScopeValues(resolvedScopeOptions),
+      ...baseContext.commit.scope
+        .split(separator)
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ]),
+  ];
+  let resolvedScope = String(env.CZG_SCOPE || "").trim();
+  let typeScopes = [];
+  if (!typeSelectionRequired) {
+    const scopeResult = await resolveGeneratedScope({
+      policy,
+      context: baseContext,
+      diff,
+      settings,
+      request,
+      env,
+      scopeOptions: resolvedScopeOptions,
+      availableScopes: resolvedAvailableScopes,
+      resolvedType,
+      generatedScope: generated.scope,
+      ruleScope: baseContext.commit.scope,
+      scopePriority,
+    });
+    resolvedScope = scopeResult.resolvedScope;
+    typeScopes = scopeResult.typeScopes;
+  }
   const merged = mergeGeneratedCommit({
-    context,
+    context: baseContext,
     diff,
     generated,
     type: resolvedType,
@@ -599,6 +656,7 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
 
   return applyAiInteractionPolicy(merged, {
     env,
+    generated,
     typeScopes,
     resolvedScope,
   });

@@ -160,11 +160,14 @@ CZG_AI_TYPE_PRIORITY=ai git commit
 CZG_AI_SCOPE_PRIORITY=ai git commit
 ```
 
+AI 优先确定 type 后，会重新解析该 type 下的全部路径规则，再计算 breaking、footer 和
+scope。因此 AI 选中的 type 不会沿用冲突前第一条规则的默认值；如果 type 仍由用户选择，
+breaking/footer 则保留人工确认。
+
 其他常用参数：
 
 | 变量                           | 作用                                               |
 | ------------------------------ | -------------------------------------------------- |
-| `CZG_AI_FAST=0`                | 保留更多人工确认问题                               |
 | `CZG_AI_BILINGUAL=0`           | 关闭双语 subject                                   |
 | `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择                   |
 | `CZG_TYPE_MODE=all`            | 多 type 冲突时显示完整类型列表；单 type 仍自动选用 |

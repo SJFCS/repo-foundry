@@ -241,9 +241,122 @@ test("AI receives scopes discovered from conflicting path rules", async () => {
     ["web-client", "http-api"],
   );
   assert.equal(enriched.commit.type, "feat");
-  assert.equal(enriched.commit.scope, "");
-  assert.ok(!enriched.interaction.skip.includes("type"));
-  assert.ok(!enriched.interaction.skip.includes("scope"));
+  assert.equal(enriched.commit.scope, "web-client");
+  assert.ok(enriched.interaction.skip.includes("type"));
+  assert.ok(enriched.interaction.skip.includes("scope"));
+});
+
+test("AI-selected type reapplies its breaking rule after a type conflict", async () => {
+  const customPolicy = {
+    ...policy,
+    pathRules: {
+      typeMode: "matched",
+      scopeMode: "candidates",
+      rules: [
+        {
+          name: "docs",
+          files: ["docs/**"],
+          type: "docs",
+          scope: "docs",
+          markBreaking: false,
+          skip: ["breaking"],
+        },
+        {
+          name: "api",
+          files: ["api/**"],
+          type: "fix",
+          scope: "api",
+          markBreaking: true,
+        },
+      ],
+    },
+  };
+  const env = {
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+  };
+  const context = prepareContext({
+    policy: customPolicy,
+    files: ["docs/guide.md", "api/server.js"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy: customPolicy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "fix",
+        scope: "api",
+        subject: "replace endpoint",
+      }),
+    env,
+  });
+
+  assert.equal(context.commit.breaking, undefined);
+  assert.equal(enriched.commit.type, "fix");
+  assert.equal(enriched.commit.scope, "api");
+  assert.equal(enriched.commit.breaking, true);
+  assert.ok(enriched.interaction.skip.includes("type"));
+  assert.ok(enriched.interaction.skip.includes("scope"));
+  assert.ok(enriched.interaction.skip.includes("markBreaking"));
+  assert.ok(!enriched.interaction.skip.includes("breaking"));
+});
+
+test("AI-selected type reapplies its footer skip rules after a type conflict", async () => {
+  const customPolicy = {
+    ...policy,
+    pathRules: {
+      typeMode: "matched",
+      scopeMode: "candidates",
+      rules: [
+        {
+          name: "changelog",
+          files: ["CHANGELOG/**"],
+          type: "docs",
+          scope: "changelog",
+          markBreaking: false,
+          skip: ["scope", "footerPrefix"],
+        },
+        {
+          name: "dependencies",
+          files: ["package.json"],
+          type: "chore",
+          scope: "📦 deps",
+          markBreaking: false,
+          skip: ["breaking"],
+        },
+      ],
+    },
+  };
+  const env = {
+    CZG_AI_TYPE_PRIORITY: "ai",
+    CZG_AI_SCOPE_PRIORITY: "ai",
+  };
+  const context = prepareContext({
+    policy: customPolicy,
+    files: ["CHANGELOG/v1.md", "package.json"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy: customPolicy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "docs",
+        scope: "changelog",
+        subject: "update changelog",
+      }),
+    env,
+  });
+
+  assert.equal(enriched.commit.type, "docs");
+  assert.equal(enriched.commit.breaking, false);
+  assert.ok(enriched.interaction.skip.includes("footerPrefix"));
+  assert.ok(!enriched.interaction.skip.includes("footer"));
 });
 
 test("path-rule custom scopes survive AI despite default type scopes", async () => {
@@ -287,11 +400,11 @@ test("path-rule custom scopes survive AI despite default type scopes", async () 
   assert.ok(enriched.interaction.skip.includes("scope"));
 });
 
-test("CZG_AI_FAST=0 keeps body and footer questions", async () => {
+test("AI body skips the body question while footer remains user-controlled", async () => {
   const context = prepareContext({
     policy,
     files: ["package.json"],
-    env: { CZG_AI_FAST: "0" },
+    env: {},
   });
   const enriched = await enrichWithAi({
     policy,
@@ -305,10 +418,12 @@ test("CZG_AI_FAST=0 keeps body and footer questions", async () => {
         subject: "update dependencies",
         body: "body",
       }),
-    env: { CZG_AI_FAST: "0" },
+    env: {},
   });
 
   assert.equal(enriched.commit.body, "body");
-  assert.ok(!enriched.interaction.skip.includes("body"));
+  assert.ok(enriched.interaction.skip.includes("body"));
+  assert.ok(enriched.interaction.skip.includes("markBreaking"));
+  assert.ok(enriched.interaction.skip.includes("breaking"));
   assert.ok(!enriched.interaction.skip.includes("footer"));
 });

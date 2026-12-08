@@ -112,17 +112,19 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 - `type` / `scope`：自动填入并跳过对应问题。
 - `scope` 可以使用 `defaultScopeOverrides` 之外的自定义值；该映射只是默认菜单，
   不是强制白名单。
-- `markBreaking`：`true` / `false` 自动回答破坏性变更。
+- `markBreaking`：同 type 的所有显式值一致时自动回答；同时出现 `true/false` 时恢复询问。
+  `true` 默认保留破坏性说明问题，除非所有声明 `true` 的规则都跳过 `breaking`。
 - `defaultSubject`：描述输入框预置值。
-- `skip`：额外跳过 `body`、`breaking`、`footer` 等问题。
+- `skip`：同 type 规则取并集；但 `markBreaking: false` 会同时跳过两个 breaking 问题。
 - `typeMode`：`matched` 仅在多个不同 type 同时命中时询问并只显示命中 type；
   `all` 在同一冲突场景下显示完整类型列表。两者都不会让单 type 变成手动选择；
   显式 `CZG_TYPE` 仍然优先，`CZG_AI_MANUAL_TYPE=1` 可强制重新选择。
 - `scopeMode`：`candidates`、`first` 或 `join`。多条同 type 规则都提供 scope 时生效；
   `first` 取第一个，`join` 自动合并，`candidates` 恢复 scope 问题并由用户选择。
-- 多个不同 `type` 的规则同时命中时，第一条规则只提供默认 type，`type` 问题仍会显示；
-  `CZG_TYPE` 可以显式跳过该选择。此时 subject 和自动 scope 不会跨 type 预填，各 type
-  的 scope 候选分别保存到 `candidates.scopeByType`，切换 type 后只显示该 type 的 scope。
+- 多个不同 `type` 的规则同时命中时，第一阶段不采用任何 type 专属的 breaking/subject/scope
+  默认值。最终 type 确定后会重新解析该 type 下的全部规则，因此 AI type 优先、显式
+  `CZG_TYPE` 和普通唯一 type 都能得到正确的 breaking/footer 状态。
+- 如果最终 type 仍需用户选择，则不会猜 breaking/footer 默认值，相关问题上交人工确认。
 
 排除规则的完整示例：
 
@@ -151,7 +153,6 @@ CZG_TYPE_MODE=all git commit
 CZG_AI_TYPE_PRIORITY=ai git commit
 CZG_AI_SCOPE_PRIORITY=ai git commit
 CZG_AI_BILINGUAL=0 git commit
-CZG_AI_FAST=0 git commit
 CZG_AI_MANUAL_TYPE=1 git commit
 CZG_NO_SPINNER=1 git commit
 ```

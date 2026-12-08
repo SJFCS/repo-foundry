@@ -37,12 +37,23 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - A path rule matches when at least one staged file matches an include and no exclude pattern.
 - One resolved type is selected automatically. Only different matching types create a type
   question; `typeMode` filters that conflict menu and never forces a single type into manual mode.
-- Scopes are grouped by type. Conflicting types keep isolated `scopeByType` candidates; rules with
+- Once a type is final, re-run rules for that type before merging AI values. This restores its
+  breaking, footer-skip, subject, and scope defaults.
+- Scopes are grouped by type. Different types keep isolated `scopeByType` candidates; rules with
+  the same type merge candidates before applying `scopeMode`.
 - `defaultScopeOverrides` is a default menu, not a hard allowlist. Path rules may declare custom
   scopes, and those values must be preserved through the AI merge.
-  the same type merge candidates before applying `scopeMode`.
 - `scopeMode: candidates` asks for a scope, `first` takes the first candidate, and `join` combines
   all candidates for the selected type.
+
+## AI merge
+
+- AI is requested after the initial rule pass. A high-priority AI type is treated as the selected
+  type and triggers a second rule resolution for that type.
+- AI scope is then validated against the selected type's scope set before the type/scope
+  questions are skipped.
+- AI body skips the body question only when non-empty. Footer remains user-controlled unless
+  `CZG_ISSUES` supplies it.
 
 ## Entry points
 

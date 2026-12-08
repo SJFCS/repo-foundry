@@ -30,7 +30,7 @@ test("docs rule fills type and subject and skips scope", () => {
   assert.equal(context.commit.scope, "docs");
   assert.equal(context.commit.subject, "更新文档");
   assert.equal(context.commit.breaking, false);
-  assert.deepEqual(context.interaction.skip, ["scope", "breaking", "type", "markBreaking"]);
+  assert.deepEqual(context.interaction.skip, ["scope", "breaking", "markBreaking", "type"]);
 });
 
 test("excluded files do not activate a rule", () => {
@@ -190,6 +190,64 @@ test("multiple types do not inherit the first rule's breaking defaults", () => {
   assert.equal(context.commit.breaking, undefined);
   assert.ok(!context.interaction.skip.includes("breaking"));
   assert.ok(!context.interaction.skip.includes("markBreaking"));
+});
+
+test("same-type rules merge breaking and request confirmation when they disagree", () => {
+  const conflictPolicy = createPathPolicy([
+    {
+      name: "breaking",
+      files: ["api/breaking/**"],
+      type: "fix",
+      scope: "api",
+      markBreaking: true,
+    },
+    {
+      name: "compatible",
+      files: ["api/compatible/**"],
+      type: "fix",
+      scope: "api",
+      markBreaking: false,
+    },
+  ]);
+  const context = resolveCommitContext({
+    policy: conflictPolicy,
+    files: ["api/breaking/old.js", "api/compatible/new.js"],
+  });
+
+  assert.equal(context.commit.breaking, undefined);
+  assert.ok(!context.interaction.skip.includes("markBreaking"));
+  assert.ok(!context.interaction.skip.includes("breaking"));
+});
+
+test("same-type rules merge skip flags and unanimous breaking values", () => {
+  const mergedPolicy = createPathPolicy([
+    {
+      name: "docs",
+      files: ["docs/**"],
+      type: "docs",
+      scope: "docs",
+      markBreaking: false,
+      skip: ["scope", "breaking"],
+    },
+    {
+      name: "changelog",
+      files: ["CHANGELOG/**"],
+      type: "docs",
+      scope: "changelog",
+      markBreaking: false,
+      skip: ["scope", "footerPrefix"],
+    },
+  ]);
+  const context = resolveCommitContext({
+    policy: mergedPolicy,
+    files: ["docs/guide.md", "CHANGELOG/v1.md"],
+  });
+
+  assert.equal(context.commit.breaking, false);
+  assert.ok(context.interaction.skip.includes("breaking"));
+  assert.ok(context.interaction.skip.includes("markBreaking"));
+  assert.ok(context.interaction.skip.includes("footerPrefix"));
+  assert.ok(!context.interaction.skip.includes("footer"));
 });
 
 test("every matching path rule contributes its type in matched mode", () => {
