@@ -4,3 +4,4 @@ level: error
 ignorecase: false
 swap:
   github: GitHub
+  ruby: Ruby
