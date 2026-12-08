@@ -172,6 +172,11 @@ AI 优先确定 type 后，会重新解析该 type 下的全部路径规则，�
 scope。因此 AI 选中的 type 不会沿用冲突前第一条规则的默认值；如果 type 仍由用户选择，
 breaking/footer 则保留人工确认。
 
+czg 的 scope 候选可以按 type 隔离，但 `defaultScope` 和 `skipQuestions` 都是全局单值。
+因此多 type 时不会预选 scope；用户在 czg 中改选 type 后，scope 菜单会切换，但
+breaking/footer 的跳过状态不会重新计算。完整限制和绕法见
+[czg 静态配置限制](../.report-foundry/commit/README.md#czg-静态配置限制)。
+
 其他常用参数：
 
 | 变量                           | 作用                                               |

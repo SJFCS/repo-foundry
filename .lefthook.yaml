@@ -194,14 +194,14 @@ prepare-commit-msg:
       interactive: true
       env:
         # 禁用 AI
-        CZG_NO_AI: "1"
+        # CZG_NO_AI: "1"
         # AI 优先选择 type 和 scope；可选值为 ai 或 rule
         CZG_AI_TYPE_PRIORITY: ai
         CZG_AI_SCOPE_PRIORITY: ai
         # 0：英文；1：中文；2：中英双语
         CZG_AI_BILINGUAL: "1"
         # 0：采用 AI 选择的 type；1：仍保留 type 人工选择
-        CZG_AI_MANUAL_TYPE: "0"
+        CZG_AI_MANUAL_TYPE: "1"
         # 0：采用 AI 选择的 scope；1：仍保留 scope 人工选择
         CZG_AI_MANUAL_SCOPE: "1"
         # 1：在启动 czg 前输出规则命中、最终上下文和 skipQuestions

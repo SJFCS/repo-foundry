@@ -138,6 +138,57 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 只要存在一个暂存文件命中 `src/**` 且不在 `src/generated/**`，规则就命中。仅暂存
 `src/generated/**` 下的文件不会命中；同时暂存普通源码和生成文件时仍然命中。
 
+## czg 静态配置限制
+
+czg 在启动时只接收一份静态 prompt 配置。resolver 可以在启动前按 type 计算出多套值，
+但 czg 原生只支持部分配置按 type 隔离，不能把所有交互状态都做成动态配置。
+
+| 配置                         | 能否按 type 隔离 | 实际行为                                                                   |
+| ---------------------------- | ---------------- | -------------------------------------------------------------------------- |
+| scope 候选（scopeOverrides） | 是               | 启动前生成 `scopeByType`；选中不同 type 时，czg 读取对应的 scope 菜单      |
+| `defaultScope`               | 否               | 只有一个全局字符串；多 type 冲突时故意留空，避免选中错误 scope             |
+| `skipQuestions`              | 否               | 只有一个扁平数组；一次 czg 进程只能应用一份跳过列表                        |
+| breaking 跳过                | 否               | `breaking` / `markBreaking` 属于 `skipQuestions`，不能随所选 type 切换     |
+| `defaultSubject` 等默认值    | 否               | subject、body、footer 的默认值都是全局单值，不是按 type 索引               |
+| `defaultType`                | 否               | 只是 type 菜单的初始高亮值；`typeInteractive: true` 时最终仍取决于用户选择 |
+
+具体约束：
+
+- 多 type 冲突时，scope 候选项会按 type 分组，例如：
+
+  ```text
+  docs → ["docs"]
+  fix  → ["api", "ui"]
+  ```
+
+  这是启动前生成的静态映射，不是运行中重新匹配路径规则。czg 启动后只是根据当前选中
+  的 type 取对应 key。
+
+- `defaultScope` 不能按 type 分别设置。如果多 type 时预选 `docs`，用户随后改选 `fix`
+  就会残留错误的 scope。因此 `typeInteractive: true` 时 resolver 会清空默认 scope，
+  只保留按 type 隔离的候选菜单。
+
+- `skipQuestions` 也不能按 type 分配多份。内部可以按 type 分别计算 skip，但最终传给
+  czg 的只有一个数组。多 type 冲突时无法预知用户最终选择，因此不能可靠地对某个 type
+  跳过 breaking/footer；这些问题上交人工确认。
+
+- 用户在 czg 菜单中改选另一个 type 后，scope 菜单可以变化，因为 czg 支持
+  `scopeOverrides[type]`；但 `skipQuestions`、`defaultScope`、subject 和 footer 默认值
+  不会重新计算。
+
+需要让某个 type 的规则稳定生效时，应在启动 czg 前确定 type：
+
+```bash
+# 明确固定 type，启动前按 docs 规则重新解析 skip/breaking/scope
+CZG_TYPE=docs git commit
+
+# 同时固定 type 和 scope
+CZG_TYPE=docs CZG_SCOPE=docs git commit
+```
+
+若必须让用户先在 czg 中选 type、再按该 type 动态重算全部问题，就需要把 type 选择拆到
+czg 之前的两阶段流程，而不是继续增加 `skipQuestions` 配置。当前实现没有这个两阶段入口。
+
 ## 常用覆盖
 
 ```bash
