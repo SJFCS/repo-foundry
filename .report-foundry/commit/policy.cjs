@@ -159,7 +159,7 @@ module.exports = {
   pathRules,
   // AI 配置只描述请求契约，真正的凭据读取和 HTTP 调用在 ai/ 与 workflow 中完成。
   ai: {
-    diffLimit: 7800,
+    diffLimit: 32000,
     subjectLimit: 65,
     subjectLimitThreshold: 90,
     defaultEndpoint: "https://api.openai.com/v1",

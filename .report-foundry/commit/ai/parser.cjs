@@ -12,32 +12,68 @@ const SUBJECT_TYPE_PREFIX =
   /^(?:feat|fix|docs|perf|refactor|style|revert|test|chore|build|ci)(?:\([^)]*\))?!?:\s*/i;
 
 /**
+ * 去掉 subject 开头由模型误加的 gitmoji。
+ *
+ * 最终格式化阶段会按 type 统一补 emoji；如果这里不清理，就会出现重复 emoji。
+ *
+ * @param {string} value subject
+ * @param {string[]} emojis policy 中定义的 gitmoji
+ * @returns {string} 不含开头 gitmoji 的 subject
+ */
+function stripLeadingEmoji(value, emojis) {
+  let text = value;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const emoji of emojis) {
+      const prefix = `${emoji} `;
+      if (emoji && text.startsWith(prefix)) {
+        text = text.slice(prefix.length).trimStart();
+        changed = true;
+      }
+    }
+  }
+  return text;
+}
+
+/**
  * 清理 subject 为单行、无结尾句号、无 type 前缀的文本。
  *
  * @param {unknown} value AI subject
+ * @param {string[]} [emojis] policy 中定义的 gitmoji
  * @returns {string} 规范化 subject
  */
-function cleanSubject(value) {
-  return String(value || "")
+function cleanSubject(value, emojis = []) {
+  let subject = String(value || "")
     .trim()
     .replace(/(\r\n|\n|\r)/g, " ")
     .replace(/\s+/g, " ")
-    .replace(/[.。]$/, "")
-    .replace(SUBJECT_TYPE_PREFIX, "")
+    .replace(SUBJECT_TYPE_PREFIX, "");
+  subject = stripLeadingEmoji(subject, emojis);
+  return subject
     .replace(/^["']|["']$/g, "")
+    .replace(/[.。]$/, "")
     .trim();
 }
 
 /**
  * 规范化多行正文。
  *
- * 统一换行符，并把三个及以上连续换行压缩为两个，保持 Markdown 段落结构。
+ * 兼容字符串或字符串数组；统一换行符，并把三个及以上连续换行压缩为两个，保持 Markdown
+ * 段落结构。
  *
  * @param {unknown} value AI body
  * @returns {string} 规范化正文
  */
 function cleanBody(value) {
-  return String(value || "")
+  const source = Array.isArray(value)
+    ? value
+        .map((item) => String(item || "").trim())
+        .filter(Boolean)
+        .map((line) => (/^[-*]\s/.test(line) ? line : `- ${line}`))
+        .join("\n")
+    : String(value || "");
+  return source
     .trim()
     .replace(/\r\n?/g, "\n")
     .replace(/\n{3,}/g, "\n\n");
@@ -155,10 +191,11 @@ function parseJsonLike(text) {
  *
  * @param {unknown} content AI 原始文本
  * @param {Array<string|{value: string}>} types 允许的 type
+ * @param {string[]} [emojis] policy 中定义的 gitmoji
  * @returns {{type: string, scope: string, subject: string, body: string}}
  *   清理后的 AI 结果
  */
-function parseAiResponse(content, types) {
+function parseAiResponse(content, types, emojis = []) {
   const text = String(content || "").trim();
   const parsed = parseJsonLike(text);
 
@@ -166,12 +203,12 @@ function parseAiResponse(content, types) {
     return {
       type: normalizeType(parsed.type, types),
       scope: cleanScope(parsed.scope),
-      subject: cleanSubject(parsed.subject || parsed.message),
+      subject: cleanSubject(parsed.subject || parsed.message, emojis),
       body: cleanBody(parsed.body || parsed.details || parsed.description),
     };
   }
 
-  return { type: "", scope: "", subject: cleanSubject(text), body: "" };
+  return { type: "", scope: "", subject: cleanSubject(text, emojis), body: "" };
 }
 
 /**

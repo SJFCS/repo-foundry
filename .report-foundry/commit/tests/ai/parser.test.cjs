@@ -42,6 +42,26 @@ test("falls back to plain text subject for non-JSON responses", () => {
   });
 });
 
+test("removes a duplicated gitmoji and normalizes array bodies", () => {
+  const result = parseAiResponse(
+    JSON.stringify({
+      type: "chore",
+      scope: "repo-foundry",
+      subject: "🔧 集成提交与发布工具链",
+      body: ["配置提交校验", "- 引入发布脚本"],
+    }),
+    types,
+    policy.types.map(({ emoji }) => emoji),
+  );
+
+  assert.deepEqual(result, {
+    type: "chore",
+    scope: "repo-foundry",
+    subject: "集成提交与发布工具链",
+    body: "- 配置提交校验\n- 引入发布脚本",
+  });
+});
+
 test("rejects unknown scopes when custom scopes are disabled", () => {
   assert.equal(normalizeScope("unknown", ["api"], ",", false), "");
   assert.equal(normalizeScope("unknown", ["api"], ",", true), "unknown");

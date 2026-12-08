@@ -189,7 +189,6 @@ async function main() {
     cwd: repoRoot,
     ignore: policy.ai.ignore,
     allChanges: baseEnv.CZ_ALL_CHANGE_MODE === "1",
-    limit: policy.ai.diffLimit,
   });
   if (!diff.trim()) {
     if (!String(baseEnv.CZG_TYPE || "").trim() && needsTypeSelection(context)) {

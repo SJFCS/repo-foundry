@@ -178,11 +178,11 @@ test("commitlint enforces the gitmoji and subject length", () => {
     true,
   ]);
   assert.deepEqual(
-    validateSubjectLength({ type: "fix", subject: "🐛 " + "x".repeat(66) }, policy),
+    validateSubjectLength({ type: "fix", subject: `🐛 ${"x".repeat(66)}` }, policy),
     [false, "subject is 66 characters; maximum is 65"],
   );
   assert.deepEqual(
-    validateSubjectLength({ type: "fix", subject: "🐛 " + "x".repeat(65) }, policy),
+    validateSubjectLength({ type: "fix", subject: `🐛 ${"x".repeat(65)}` }, policy),
     [true],
   );
 });

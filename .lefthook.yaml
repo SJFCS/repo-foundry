@@ -194,9 +194,9 @@ prepare-commit-msg:
       interactive: true
       env:
         # 0：紧凑模式；1：输出诊断，并在前置 type 选择器展示规则和文件详情
-        CZG_DEBUG: "1"
+        # CZG_DEBUG: "1"
         # 禁用 AI
-        CZG_NO_AI: "1"
+        # CZG_NO_AI: "1"
         # AI 优先选择 type 和 scope；可选值为 ai 或 rule
         CZG_AI_TYPE_PRIORITY: ai
         CZG_AI_SCOPE_PRIORITY: ai
