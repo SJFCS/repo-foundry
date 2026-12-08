@@ -6,7 +6,93 @@ const path = require("node:path");
 const test = require("node:test");
 
 const policy = require("../policy.cjs");
+const { createCzgPrompt } = require("../adapters/czg.cjs");
 const { prepareContext, serializeContext } = require("../core/workflow.cjs");
+
+test("typeMode controls which types appear in the prompt", () => {
+  const files = ["docs/guide.md", "package.json"];
+  const matched = createCzgPrompt(
+    policy,
+    prepareContext({ policy, files, env: { CZG_TYPE_MODE: "matched" } }),
+  );
+  const all = createCzgPrompt(
+    policy,
+    prepareContext({ policy, files, env: { CZG_TYPE_MODE: "all" } }),
+  );
+
+  assert.deepEqual(
+    matched.types.map(({ value }) => value),
+    ["docs", "chore"],
+  );
+  assert.deepEqual(
+    all.types.map(({ value }) => value),
+    policy.types.map(({ value }) => value),
+  );
+  assert.deepEqual(
+    matched.scopeOverrides.docs.map(({ value }) => value),
+    ["docs"],
+  );
+  assert.deepEqual(
+    matched.scopeOverrides.chore.map(({ value }) => value),
+    ["📦 deps"],
+  );
+});
+
+test("typeMode all still skips type when only one type matched", () => {
+  const prompt = createCzgPrompt(
+    policy,
+    prepareContext({
+      policy,
+      files: ["docs/guide.md"],
+      env: { CZG_TYPE_MODE: "all" },
+    }),
+  );
+
+  assert.ok(prompt.skipQuestions.includes("type"));
+  assert.ok(prompt.skipQuestions.includes("scope"));
+  assert.equal(prompt.defaultType, "docs");
+  assert.equal(prompt.defaultScope, "docs");
+  assert.deepEqual(
+    prompt.types.map(({ value }) => value),
+    policy.types.map(({ value }) => value),
+  );
+});
+
+test("conflicting types keep their scope candidates isolated", () => {
+  const customPolicy = {
+    ...policy,
+    pathRules: {
+      typeMode: "matched",
+      scopeMode: "candidates",
+      rules: [
+        {
+          name: "frontend",
+          files: ["web/**"],
+          type: "feat",
+          scope: "web-client",
+        },
+        {
+          name: "backend",
+          files: ["api/**"],
+          type: "fix",
+        },
+      ],
+    },
+  };
+  const prompt = createCzgPrompt(
+    customPolicy,
+    prepareContext({
+      policy: customPolicy,
+      files: ["web/app.js", "api/server.js"],
+    }),
+  );
+
+  assert.deepEqual(
+    prompt.scopeOverrides.feat.map(({ value }) => value),
+    ["web-client"],
+  );
+  assert.deepEqual(prompt.scopeOverrides.fix, []);
+});
 
 test("commitlint entry consumes the serialized context", () => {
   const context = prepareContext({

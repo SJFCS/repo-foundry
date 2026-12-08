@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const policy = require("../../policy.cjs");
-const { formatMessage } = require("../../core/message.cjs");
+const { formatMessage, subjectMessage } = require("../../core/message.cjs");
 
 function context(overrides = {}) {
   return {
@@ -19,6 +19,7 @@ function context(overrides = {}) {
     },
     interaction: {
       skip: overrides.skip || [],
+      typeInteractive: overrides.typeInteractive === true,
       candidates: {},
       warnings: [],
     },
@@ -63,6 +64,19 @@ test("explicit rule breaking=false overrides the interactive answer", () => {
   );
 
   assert.equal(message, "docs: 📝 update docs");
+});
+
+test("interactive type selection wins in the subject prompt", () => {
+  const prompt = subjectMessage(
+    policy,
+    context({
+      commit: { type: "docs", scope: "" },
+      typeInteractive: true,
+    }),
+    { type: "chore", scope: ["📦 deps"] },
+  );
+
+  assert.equal(prompt, "🔧 chore(📦 deps): 简要描述本次变更（使用祈使句）：\n");
 });
 
 test("normalizes issue prefixes and uses the context footer as fallback", () => {

@@ -42,17 +42,17 @@ Lefthook 按 Git 生命周期执行三个关键阶段：
 
 ## 提交模块分层
 
-| 层           | 位置                                                      | 职责                                     |
-| ------------ | --------------------------------------------------------- | ---------------------------------------- |
-| Policy       | `policy.cjs`                                              | 规则事实来源，不读取环境变量，不访问网络 |
-| Core         | `core/context.cjs`、`core/resolver.cjs`                   | 暂存文件、diff、路径匹配、scope 合并     |
-| Workflow     | `core/workflow.cjs`                                       | AI、规则和用户覆盖的优先级，以及失败回退 |
-| AI           | `ai/prompt.cjs`、`ai/client.cjs`、`ai/parser.cjs`         | Prompt、OpenAI 兼容请求、返回校验        |
-| Adapter      | `.commitlintrc.cjs`、`adapters/commitlint.cjs`、`czg.cjs` | 连接 czg 和 commitlint                   |
-| Presentation | `core/message.cjs`、`cli/spinner.cjs`                     | 消息组合与终端状态                       |
-| Entry        | `cli/commit.cjs`、`cli/prepare-commit-msg.sh`             | 交互入口和 Git 钩子衔接                  |
-| Credential   | `cli/bitwarden.sh`                                        | 可选 Bitwarden 凭据适配器                |
-| Helper       | `cli/issue-github-czg.sh`                                 | 选择 GitHub Issue 并构造 `CZG_ISSUES`    |
+| 层           | 位置                                                               | 职责                                        |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------- |
+| Policy       | `policy.cjs`                                                       | 规则事实来源，不读取环境变量，不访问网络    |
+| Core         | `core/context.cjs`、`core/resolver.cjs`                            | 暂存文件、diff、路径匹配、type/scope 状态机 |
+| Workflow     | `core/workflow.cjs`                                                | AI、规则和用户覆盖的优先级，以及失败回退    |
+| AI           | `ai/prompt.cjs`、`ai/client.cjs`、`ai/parser.cjs`                  | Prompt、OpenAI 兼容请求、返回校验           |
+| Adapter      | `.commitlintrc.cjs`、`adapters/commitlint.cjs`、`adapters/czg.cjs` | 连接 czg 和 commitlint                      |
+| Presentation | `core/message.cjs`、`cli/spinner.cjs`                              | 消息组合与终端状态                          |
+| Entry        | `cli/commit.cjs`、`cli/prepare-commit-msg.sh`                      | 交互入口和 Git 钩子衔接                     |
+| Credential   | `cli/bitwarden.sh`                                                 | 可选 Bitwarden 凭据适配器                   |
+| Helper       | `cli/issue-github-czg.sh`                                          | 选择 GitHub Issue 并构造 `CZG_ISSUES`       |
 
 统一上下文先由规则解析，再由 AI 补充，最后交给 czg 确认。commitlint 只消费最终消息，
 不依赖网络或模型响应。

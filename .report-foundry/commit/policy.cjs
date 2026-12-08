@@ -35,7 +35,8 @@ const issuePrefixes = [
 ];
 
 const defaultScopes = [""];
-// scopeOverrides 表示某些 type 下的专属 scope；值为空数组表示该 type 不接受 scope。
+// scopeOverrides 是某些 type 下的默认 scope 菜单，不是强制白名单。
+// pathRules 可以声明菜单之外的自定义 scope；空数组只表示没有默认项，仍可自定义输入。
 const defaultScopeOverrides = {
   chore: ["📦 packaging", "🤖 ci", "📝 logging", "📦 deps", "🔖 version"],
   test: ["e2eTest", "unitTest"],
@@ -46,8 +47,8 @@ const defaultScopeOverrides = {
  * 按暂存区路径自动填充答案或跳过问题。
  *
  * files: 路径 glob，可写字符串或数组；! 开头表示排除
- * mode: all = 所有暂存文件都匹配；any = 任意一个文件匹配
  * type/scope: 自动填入答案，并跳过对应问题
+ * scope 可使用 defaultScopeOverrides 之外的自定义值
  * markBreaking: true/false 自动回答破坏性变更
  * defaultSubject: subject 输入框的预置值
  */
@@ -61,17 +62,25 @@ const defaultScopeOverrides = {
 // └──┬─┘ └─┬─┘     └┬─┘ └─┬─┘
 //  prefix footer  prefix footer
 
+// 多条规则命中不同 type 时，第一条规则只提供默认 type；交互中仍会询问 type，subject
+// 不跨 type 预填，不同 type 的 scope 也互相隔离。只有一个 type 时直接自动选用，不因
+// typeMode 的设置而弹出手动选择。多条规则命中相同 type 时不会重复询问，scope 行为由
+// scopeMode 决定。任一暂存文件命中规则后，该规则会参与 type 和 scope 解析。
+
 // skip: ["scope", "breaking", "footerPrefix", "footer"],
 
 const pathRules = {
-  // scopeMode 仅在至少两条同 type 规则提供 scope 时生效：
+  // typeMode 只在多个不同 type 冲突时生效：
+  // matched 只显示命中的 type；all 显示 policy.types 的完整列表。
+  // 单 type 始终直接选用；CZG_AI_MANUAL_TYPE=1 可显式强制重新选择。
+  typeMode: "matched",
+  // scopeMode 仅在至少两条同 type 规则命中并提供 scope 时生效：
   // first 取第一个候选；join 自动合并；candidates 恢复 scope 问题，由用户手动选择。
   scopeMode: "candidates",
   rules: [
     {
       name: "docs",
       files: ["docs/**"],
-      mode: "any",
       type: "docs",
       scope: "docs",
       defaultSubject: "更新文档",
@@ -81,7 +90,6 @@ const pathRules = {
     {
       name: "changelog",
       files: ["CHANGELOG/**"],
-      mode: "any",
       type: "docs",
       scope: "changelog",
       defaultSubject: "🎉 bump to <tag>",
@@ -99,7 +107,6 @@ const pathRules = {
         "bun.lock",
         "bun.lockb",
       ],
-      mode: "all",
       type: "chore",
       scope: "📦 deps",
       defaultSubject: "更新依赖",
@@ -109,7 +116,6 @@ const pathRules = {
     {
       name: "ci",
       files: [".github/**", ".lefthook.yaml"],
-      mode: "all",
       type: "chore",
       scope: "🤖 ci",
       defaultSubject: "更新 CI 配置",
@@ -120,8 +126,8 @@ const pathRules = {
       // 覆盖 commitlint 入口及 .report-foundry/commit/ 下的提交模块。
       name: "commit-config",
       files: [".commitlintrc.cjs", ".report-foundry/commit/**"],
-      mode: "all",
       type: "fix",
+      scope: "🤖 哈哈哈",
     },
   ],
 };

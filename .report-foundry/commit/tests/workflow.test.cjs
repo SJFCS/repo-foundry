@@ -14,7 +14,7 @@ test("path-rule type wins while a valid AI scope is retained", async () => {
   const original = prepareContext({
     policy,
     files: ["package.json"],
-    env: {},
+    env: { CZG_TYPE_MODE: "matched" },
   });
   const context = await enrichWithAi({
     policy,
@@ -28,7 +28,7 @@ test("path-rule type wins while a valid AI scope is retained", async () => {
         subject: "feat: update packages",
         body: "upgrade dependencies",
       }),
-    env: {},
+    env: { CZG_TYPE_MODE: "matched" },
   });
 
   assert.equal(context.commit.type, "chore");
@@ -44,6 +44,7 @@ test("AI priorities can override rule defaults", async () => {
     policy,
     files: ["src/feature.js"],
     env: {
+      CZG_TYPE_MODE: "matched",
       CZG_AI_TYPE_PRIORITY: "ai",
       CZG_AI_SCOPE_PRIORITY: "ai",
     },
@@ -60,6 +61,7 @@ test("AI priorities can override rule defaults", async () => {
         subject: "add feature",
       }),
     env: {
+      CZG_TYPE_MODE: "matched",
       CZG_AI_TYPE_PRIORITY: "ai",
       CZG_AI_SCOPE_PRIORITY: "ai",
     },
@@ -73,7 +75,7 @@ test("AI-selected type and scope skip duplicate questions", async () => {
   const context = prepareContext({
     policy,
     files: ["src/feature.js"],
-    env: {},
+    env: { CZG_TYPE_MODE: "matched" },
   });
   const enriched = await enrichWithAi({
     policy,
@@ -86,7 +88,7 @@ test("AI-selected type and scope skip duplicate questions", async () => {
         scope: "api",
         subject: "add feature",
       }),
-    env: {},
+    env: { CZG_TYPE_MODE: "matched" },
   });
 
   assert.equal(enriched.commit.type, "feat");
@@ -96,11 +98,65 @@ test("AI-selected type and scope skip duplicate questions", async () => {
   assert.ok(enriched.interaction.skip.includes("subject"));
 });
 
+test("typeMode all does not force type selection for one matched type", async () => {
+  const env = { CZG_TYPE_MODE: "all" };
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md"],
+    env,
+  });
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "docs",
+        scope: "docs",
+        subject: "update docs",
+      }),
+    env,
+  });
+
+  assert.equal(enriched.interaction.typeInteractive, false);
+  assert.equal(enriched.commit.type, "docs");
+  assert.equal(enriched.commit.scope, "docs");
+  assert.ok(enriched.interaction.skip.includes("type"));
+  assert.ok(enriched.interaction.skip.includes("scope"));
+});
+
+test("AI does not hide type selection when multiple types match", async () => {
+  const context = prepareContext({
+    policy,
+    files: ["docs/guide.md", "package.json"],
+    env: {},
+  });
+  const enriched = await enrichWithAi({
+    policy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "docs",
+        scope: "docs",
+        subject: "update docs",
+      }),
+    env: {},
+  });
+
+  assert.deepEqual(enriched.interaction.candidates.type, ["docs", "chore"]);
+  assert.ok(!enriched.interaction.skip.includes("type"));
+  assert.ok(!enriched.interaction.skip.includes("scope"));
+  assert.equal(enriched.commit.scope, "");
+});
+
 test("retries once when AI chooses a type with strict scopes", async () => {
   const context = prepareContext({
     policy,
     files: ["src/feature.js"],
-    env: { CZG_AI_TYPE_PRIORITY: "ai" },
+    env: { CZG_TYPE_MODE: "matched", CZG_AI_TYPE_PRIORITY: "ai" },
   });
   const replies = [
     response({
@@ -121,7 +177,7 @@ test("retries once when AI chooses a type with strict scopes", async () => {
     diff: "diff",
     settings: {},
     request: async () => replies[calls++],
-    env: { CZG_AI_TYPE_PRIORITY: "ai" },
+    env: { CZG_TYPE_MODE: "matched", CZG_AI_TYPE_PRIORITY: "ai" },
   });
 
   assert.equal(calls, 2);
@@ -133,6 +189,7 @@ test("AI receives scopes discovered from conflicting path rules", async () => {
   const customPolicy = {
     ...policy,
     pathRules: {
+      typeMode: "matched",
       scopeMode: "candidates",
       rules: [
         {
@@ -155,12 +212,6 @@ test("AI receives scopes discovered from conflicting path rules", async () => {
     files: ["web/app.js", "api/server.js"],
     env: { CZG_AI_TYPE_PRIORITY: "ai" },
   });
-  context.interaction.candidates = {
-    scope: [
-      { name: "web-client", type: "feat" },
-      { name: "http-api", type: "fix" },
-    ],
-  };
   const enriched = await enrichWithAi({
     policy: customPolicy,
     context,
@@ -176,11 +227,64 @@ test("AI receives scopes discovered from conflicting path rules", async () => {
   });
 
   assert.deepEqual(
-    context.interaction.candidates.scope.map(({ name }) => name),
+    context.interaction.candidates.scopeByType.feat.map(({ name }) => name),
+    ["web-client"],
+  );
+  assert.deepEqual(
+    context.interaction.candidates.scopeByType.fix.map(({ name }) => name),
+    ["http-api"],
+  );
+  assert.deepEqual(
+    Object.values(context.interaction.candidates.scopeByType).flatMap((items) =>
+      items.map(({ name }) => name),
+    ),
     ["web-client", "http-api"],
   );
   assert.equal(enriched.commit.type, "feat");
-  assert.equal(enriched.commit.scope, "web-client");
+  assert.equal(enriched.commit.scope, "");
+  assert.ok(!enriched.interaction.skip.includes("type"));
+  assert.ok(!enriched.interaction.skip.includes("scope"));
+});
+
+test("path-rule custom scopes survive AI despite default type scopes", async () => {
+  const customPolicy = {
+    ...policy,
+    pathRules: {
+      typeMode: "matched",
+      scopeMode: "candidates",
+      rules: [
+        {
+          name: "dependencies",
+          files: ["package.json"],
+          type: "chore",
+          scope: "custom-deps",
+          defaultSubject: "更新依赖",
+        },
+      ],
+    },
+  };
+  const context = prepareContext({
+    policy: customPolicy,
+    files: ["package.json"],
+    env: {},
+  });
+  const enriched = await enrichWithAi({
+    policy: customPolicy,
+    context,
+    diff: "diff",
+    settings: {},
+    request: async () =>
+      response({
+        type: "chore",
+        scope: "",
+        subject: "update dependencies",
+      }),
+    env: {},
+  });
+
+  assert.equal(enriched.commit.type, "chore");
+  assert.equal(enriched.commit.scope, "custom-deps");
+  assert.ok(enriched.interaction.skip.includes("scope"));
 });
 
 test("CZG_AI_FAST=0 keeps body and footer questions", async () => {

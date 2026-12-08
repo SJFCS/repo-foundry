@@ -21,8 +21,8 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 ## Architecture
 
 - `.report-foundry/commit/policy.cjs`: types, emoji, scopes, issue prefixes, path rules, AI limits.
-- `.report-foundry/commit/core/context.cjs` and `core/resolver.cjs`: staged paths, scope
-  resolution, and diff context.
+- `.report-foundry/commit/core/context.cjs` and `core/resolver.cjs`: staged paths, path
+  matching, and the type/scope state machine.
 - `.report-foundry/commit/core/workflow.cjs`: environment overrides, AI priority, and
   fallback.
 - `.report-foundry/commit/cli/commit.cjs`: prepares commit context and launches czg.
@@ -31,6 +31,18 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
 - `.report-foundry/commit/cli/prepare-commit-msg.sh`: Git hook entry and credential-provider
   selection.
 - `.report-foundry/commit/cli/bitwarden.sh`: optional Bitwarden AI-key adapter.
+
+## Type and scope resolution
+
+- A path rule matches when at least one staged file matches an include and no exclude pattern.
+- One resolved type is selected automatically. Only different matching types create a type
+  question; `typeMode` filters that conflict menu and never forces a single type into manual mode.
+- Scopes are grouped by type. Conflicting types keep isolated `scopeByType` candidates; rules with
+- `defaultScopeOverrides` is a default menu, not a hard allowlist. Path rules may declare custom
+  scopes, and those values must be preserved through the AI merge.
+  the same type merge candidates before applying `scopeMode`.
+- `scopeMode: candidates` asks for a scope, `first` takes the first candidate, and `join` combines
+  all candidates for the selected type.
 
 ## Entry points
 

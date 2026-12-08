@@ -8,15 +8,23 @@ const path = require("node:path");
  * 输入暂存文件、diff 和显式覆盖项，输出 workflow、czg 与 AI 共用的统一上下文。这里
  * 不读取 process.env、不执行 Git，也不依赖 czg 或 commitlint，因此可以独立测试。
  *
- * 两类规则结果需要区分：
- *   - findRule()：按 policy 顺序找到第一条完整命中的规则，用于自动填充；
- *   - detectRuleMatches()：收集所有任意命中的规则，用于合并 scope 或诊断冲突。
+ * 规则是否命中只看是否需要至少一个暂存文件匹配 include 且未被 exclude 排除。
+ * 不存在“部分命中”这种中间状态，否则 type 冲突和 scope 候选都会失真。
  *
- * 这两类结果分别生成 `rule`（纯规则视图）和 `commit`（应用覆盖后的最终视图）。
+ * 状态机分为四个阶段：
+ *   1. 收集命中的规则，并按 type 分组；
+ *   2. 解析 type：唯一 type 自动选择，多 type 冲突才保留交互；
+ *   3. 解析 scope：只从当前 type 的规则中取候选，不同 type 的 scope 完全隔离；
+ *   4. 生成 rule / commit / interaction 三个稳定视图。
+ *
+ * typeMode 只决定 type 冲突时菜单显示“命中 type”还是“完整 type 列表”，不参与判断
+ * 是否需要交互。这样单 type 不会被展示模式意外变成手动选择。
  */
 
 const DEFAULT_SCOPE_MODE = "candidates";
 const SCOPE_MODES = new Set(["candidates", "first", "join"]);
+const DEFAULT_TYPE_MODE = "matched";
+const TYPE_MODES = new Set(["matched", "all"]);
 
 // CZG_AI_FAST=1 时跳过的交互问题。workflow 和 resolver 共用同一份列表，避免漂移。
 const AI_FAST_SKIP_QUESTIONS = Object.freeze([
@@ -77,19 +85,39 @@ function collectScopes(value, values = new Set()) {
 /**
  * 根据冲突规则候选生成 czg scope 选项。
  *
- * 只有至少两个候选时才使用候选列表；单个候选无法表达用户选择，因此回退到 policy 的
- * 默认 scopes 和 type 专属覆盖。
+ * 存在候选时只暴露规则推导出的 scope，避免回退到无关的默认 scope。type 冲突时每个
+ * 命中 type 都写入 scopeOverrides，即使候选为空也要显式写入，防止 czg 回退后把其他
+ * type 的 scope 暴露给当前 type。
  *
  * @param {object} policy 提交策略
  * @param {Array<{name: string, description?: string}>} [candidates] 冲突候选
+ * @param {object|null} [candidatesByType] 按 type 隔离的冲突候选
  * @returns {{scopes: unknown[], scopeOverrides: object}} czg scope 配置
  */
-function createScopeOptions(policy, candidates = []) {
-  const choices = candidates.map(({ name, description }) => ({
+function toScopeChoices(candidates) {
+  return candidates.map(({ name, description }) => ({
     name: description ? `${name} — ${description}` : name,
     value: name,
   }));
-  if (choices.length > 1) {
+}
+
+function createScopeOptions(policy, candidates = [], candidatesByType = null) {
+  if (candidatesByType && Object.keys(candidatesByType).length > 0) {
+    const typeOverrides = {};
+    for (const [type, typeCandidates] of Object.entries(candidatesByType)) {
+      typeOverrides[type] = toScopeChoices(typeCandidates);
+    }
+    return {
+      scopes: policy.defaultScopes,
+      scopeOverrides: {
+        ...(policy.defaultScopeOverrides || {}),
+        ...typeOverrides,
+      },
+    };
+  }
+
+  const choices = toScopeChoices(candidates);
+  if (choices.length > 0) {
     return { scopes: choices, scopeOverrides: {} };
   }
   return {
@@ -219,8 +247,8 @@ function matchesGlobList(file, patterns) {
 /**
  * 判断一组暂存文件是否命中路径规则。
  *
- * `files` 中的 `!pattern` 表示排除。mode=all 要求所有文件都命中 include 且不命中
- * exclude；mode=any 只要求至少一个文件满足同样条件。
+ * `files` 中的 `!pattern` 表示排除。只要至少一个暂存文件命中 include 且未被
+ * exclude 排除，规则就视为命中。
  *
  * @param {object} rule policy 路径规则
  * @param {string[]} files 暂存文件
@@ -234,24 +262,12 @@ function matchesRule(rule, files) {
     .map((pattern) => pattern.slice(1));
   if (files.length === 0 || includes.length === 0) return false;
 
-  const mode = String(rule.mode || "all").toLowerCase();
   const matched = (file) => matchesGlobList(file, includes) && !matchesGlobList(file, excludes);
-  return mode === "any" ? files.some(matched) : files.every(matched);
+  return files.some(matched);
 }
 
 /**
- * 以 any 模式测试规则，用于收集所有部分命中的规则。
- *
- * @param {object} rule policy 路径规则
- * @param {string[]} files 暂存文件
- * @returns {boolean} 是否至少命中一个文件
- */
-function matchesRuleAny(rule, files) {
-  return matchesRule({ ...rule, mode: "any" }, files);
-}
-
-/**
- * 查找第一条完整命中的自动填充规则。
+ * 查找第一条命中的自动填充规则。
  *
  * 返回值保留 policy 中的顺序语义，调用方不应重新排序 rules。
  *
@@ -282,11 +298,13 @@ function createRuleMatch(rule) {
     scopes: asArray(rule.scope)
       .map((value) => String(value || "").trim())
       .filter(Boolean),
+    markBreaking: rule.markBreaking,
+    skip: toList(rule.skip),
   };
 }
 
 /**
- * 收集所有至少部分命中的路径规则。
+ * 收集所有命中的路径规则。
  *
  * @param {object[]} rules 路径规则
  * @param {string[]} files 暂存文件
@@ -296,182 +314,282 @@ function createRuleMatch(rule) {
 function detectRuleMatches(rules, files, disabled = false) {
   if (disabled || files.length === 0) return [];
 
-  return rules.filter((rule) => rule && matchesRuleAny(rule, files)).map(createRuleMatch);
+  return rules.filter((rule) => rule && matchesRule(rule, files)).map(createRuleMatch);
 }
 
 /**
- * 返回所有匹配项共同且非空的 type。
+ * 收集多个规则命中的不同 type。
+ *
+ * 多个 type 同时命中时不能只采用 policy 中第一条完整规则，否则用户无法选择真正的
+ * 提交类型。显式 CZG_TYPE 已给出答案，因此不再视为需要交互的冲突。
  *
  * @param {object[]} matches 规则匹配摘要
- * @returns {string} 唯一 type 或空字符串
+ * @param {string} [explicitType] 显式指定的 type
+ * @returns {string[]} 两个或更多冲突 type；无冲突时为空数组
  */
-function sharedScopeType(matches) {
-  const matchedTypes = matches.map(({ type }) => type);
-  if (matchedTypes.length === 0 || matchedTypes.some((type) => !type)) {
-    return "";
-  }
-  return new Set(matchedTypes).size === 1 ? matchedTypes[0] : "";
+function conflictingRuleTypes(matches, explicitType = "") {
+  if (explicitType) return [];
+  const types = [...new Set(matches.map(({ type }) => type).filter(Boolean))];
+  return types.length > 1 ? types : [];
 }
 
 /**
- * 根据 scopeMode 决定冲突候选如何处理。
+ * 规范化 typeMode。
  *
- * @param {object[]} matches 候选列表
- * @param {string} scopeMode candidates / first / join
- * @returns {{scope: string, type: string, scopeCandidates: object[], skipScope: boolean}}
- *   选择结果
+ * matched：type 冲突时只显示命中规则涉及的 type；
+ * all：type 冲突时显示 policy.types 的完整列表。
+ *
+ * 两者都只在冲突状态下生效。没有冲突时 type 已被规则唯一确定，不需要询问。
+ *
+ * @param {unknown} value 用户配置
+ * @param {unknown} fallback policy 默认值
+ * @returns {string} matched / all
  */
-function selectScopes(matches, scopeMode) {
+function normalizeTypeMode(value, fallback) {
+  const fallbackMode = String(fallback || "").toLowerCase();
+  const resolvedFallback = TYPE_MODES.has(fallbackMode) ? fallbackMode : DEFAULT_TYPE_MODE;
+  const mode = String(value || "").toLowerCase();
+  return TYPE_MODES.has(mode) ? mode : resolvedFallback;
+}
+
+/**
+ * 按 type 对命中的规则分组。
+ *
+ * @param {object[]} matches 规则匹配摘要
+ * @returns {Record<string, object[]>} type -> 规则列表
+ */
+function groupMatchesByType(matches) {
+  const groups = {};
+  for (const match of matches) {
+    if (!match.type) continue;
+    if (!groups[match.type]) groups[match.type] = [];
+    groups[match.type].push(match);
+  }
+  return groups;
+}
+
+/**
+ * 把一个 type 下所有规则的 scope 展平并去重。
+ *
+ * @param {object[]} matches 同 type 规则
+ * @returns {object[]} scope 候选
+ */
+function scopeChoices(matches) {
+  const seen = new Set();
+  const choices = [];
+  for (const { name, scopes, description, type } of matches) {
+    for (const scopeName of scopes) {
+      if (seen.has(scopeName)) continue;
+      seen.add(scopeName);
+      choices.push({ name: scopeName, rule: name, description, type });
+    }
+  }
+  return choices;
+}
+
+/**
+ * 为每个 type 单独生成 scope 候选，供 type 冲突后的菜单切换。
+ *
+ * @param {Record<string, object[]>} groups type -> 规则列表
+ * @returns {Record<string, object[]>} type -> scope 候选
+ */
+function scopeChoicesByType(groups) {
+  const result = {};
+  for (const [type, matches] of Object.entries(groups)) {
+    result[type] = scopeChoices(matches);
+  }
+  return result;
+}
+
+/**
+ * 根据 scopeMode 解析单一 type 下的 scope。
+ *
+ * 调用方保证 matches 都属于同一个 type，因此不会发生跨 type 的 scope 合并。
+ *
+ * @param {object[]} matches 同 type 规则
+ * @param {string} scopeMode candidates / first / join
+ * @param {string} separator 多 scope 分隔符
+ * @returns {{scope: string, candidates: object[], skipScope: boolean}}
+ */
+function selectScopes(matches, scopeMode, separator) {
   if (!Array.isArray(matches) || matches.length === 0) {
     return {
       scope: "",
-      type: "",
-      scopeCandidates: [],
+      candidates: [],
       skipScope: false,
     };
   }
 
-  const sharedType = sharedScopeType(matches);
-  const names = matches.map(({ name }) => name);
+  const candidates = scopeChoices(matches);
+  const names = candidates.map(({ name }) => name);
+  if (names.length === 0) {
+    return { scope: "", candidates: [], skipScope: false };
+  }
 
-  if (matches.length === 1 || scopeMode === "first") {
+  if (matches.length === 1) {
     return {
-      scope: names[0],
-      type: sharedType,
-      scopeCandidates: [],
+      scope: names.join(separator),
+      candidates: [],
       skipScope: true,
     };
+  }
+
+  if (scopeMode === "first") {
+    return { scope: names[0], candidates: [], skipScope: true };
   }
 
   if (scopeMode === "join") {
+    return { scope: names.join(separator), candidates: [], skipScope: true };
+  }
+
+  return { scope: "", candidates, skipScope: false };
+}
+
+/**
+ * 解析 scope 阶段。
+ *
+ * - 显式 CZG_SCOPE 优先；
+ * - type 冲突时清空默认 scope 并恢复提问，各 type 候选互不合并；
+ * - type 唯一时才应用 scopeMode。
+ *
+ * @param {object} options
+ * @param {string} options.type 当前默认 type
+ * @param {boolean} options.typeInteractive 是否需要用户选择 type
+ * @param {Record<string, object[]>} options.groups type -> 规则列表
+ * @param {string} options.scopeMode scope 模式
+ * @param {string} options.separator scope 分隔符
+ * @param {string} [options.explicitScope] 显式 scope
+ * @returns {{scope: string, candidates: object[], candidatesByType: object|null, skipScope: boolean}}
+ */
+function resolveScopeState({
+  type,
+  typeInteractive,
+  groups,
+  scopeMode,
+  separator,
+  explicitScope = "",
+}) {
+  const candidatesByType = typeInteractive ? scopeChoicesByType(groups) : null;
+  if (explicitScope) {
     return {
-      scope: names.join(","),
-      type: sharedType,
-      scopeCandidates: [],
+      scope: explicitScope,
+      candidates: [],
+      candidatesByType,
       skipScope: true,
     };
   }
 
+  if (typeInteractive) {
+    return {
+      scope: "",
+      candidates: [],
+      candidatesByType,
+      skipScope: false,
+    };
+  }
+
+  const matches = type ? groups[type] || [] : [];
+  const selection = selectScopes(matches, scopeMode, separator);
   return {
-    scope: "",
-    type: "",
-    scopeCandidates: matches,
-    skipScope: false,
+    scope: selection.scope,
+    candidates: selection.candidates,
+    candidatesByType,
+    skipScope: selection.skipScope,
   };
 }
 
 /**
- * 把 scope 选择结果写回可变状态，并同步 skip 集合。
- *
- * @param {object} state 解析中间状态
- * @param {object} selection selectScopes() 结果
- * @returns {void}
- */
-function applyScopeSelection(state, selection) {
-  if (!state.type && selection.type) {
-    state.type = selection.type;
-    state.skip.add("type");
-  }
-
-  if (selection.skipScope) {
-    state.scope = selection.scope;
-    state.skip.add("scope");
-  } else {
-    state.scope = "";
-    state.scopeCandidates = selection.scopeCandidates;
-    // candidates 的语义是交给用户选择，因此必须恢复 scope 问题。
-    if (state.scopeCandidates.length > 0) state.skip.delete("scope");
-  }
-}
-
-/**
- * 创建规则解析的初始状态。
+ * type 阶段和 scope 阶段的状态机入口。
  *
  * 优先级：显式 overrides > 命中规则 > policy 默认值。skip 集合同时承载 policy 的
  * 规则性跳过和 CZG_* 环境变量带来的交互覆盖。
  *
  * @param {object} options
  * @param {object} options.policy 提交策略
- * @param {object} [options.rule] 自动填充规则
+ * @param {object[]} options.matches 命中的规则
+ * @param {Record<string, object[]>} options.groups type -> 规则列表
  * @param {object} [options.overrides] 显式覆盖
- * @returns {object} 可变解析状态
+ * @param {string} options.scopeMode scope 模式
+ * @param {string} options.typeMode type 模式
+ * @returns {{state: object, warning: string}} 解析状态
  */
-function createInitialState({ policy, rule = {}, overrides = {} }) {
+function buildRuleState({ policy, matches, groups, overrides = {}, scopeMode, typeMode }) {
   const separator = policy.scopeEnumSeparator || ",";
-  const skip = new Set(toList(rule.skip));
-  const type = String(overrides.type || rule.type || "").trim();
-  const rawScope = overrides.scope || rule.scope;
-  const scope = Array.isArray(rawScope) ? rawScope.join(separator) : String(rawScope || "").trim();
-  const body = String(overrides.body || policy.defaultBody || "").trim();
-  let markBreaking = rule.markBreaking;
+  const defaultRule = matches[0] || {};
+  const explicitType = String(overrides.type || "").trim();
+  const resolvedTypeMode = normalizeTypeMode(typeMode, DEFAULT_TYPE_MODE);
+  const typeCandidates = conflictingRuleTypes(matches, explicitType);
+  const typeConflict = typeCandidates.length > 0;
+  const typeInteractive = !explicitType && (typeConflict || overrides.manualType === true);
+  const type = explicitType || String(defaultRule.type || "").trim();
+  const rule = typeInteractive ? defaultRule : type ? groups[type]?.[0] || {} : defaultRule;
+  // type 冲突时还不知道用户会选哪个 type，不能沿用第一条规则的 skip 和 breaking 默认值。
+  const skip = new Set(typeConflict ? [] : toList(rule.skip));
 
-  if (typeof overrides.breaking === "boolean") {
-    markBreaking = overrides.breaking;
-  }
-
-  if (type) skip.add("type");
-  if (scope) skip.add("scope");
-  if (typeof markBreaking === "boolean") skip.add("markBreaking");
-
+  if (type && !typeInteractive) skip.add("type");
+  if (typeInteractive) skip.delete("type");
+  if (typeof rule.markBreaking === "boolean" && !typeConflict) skip.add("markBreaking");
   if (overrides.aiFast === true) {
-    for (const question of AI_FAST_SKIP_QUESTIONS) {
-      skip.add(question);
-    }
+    for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question);
   }
+  if (overrides.manualType === true) skip.delete("type");
 
-  if (overrides.manualType === true) {
-    skip.delete("type");
-  }
-
-  return {
+  const scopeState = resolveScopeState({
     type,
-    scope,
-    body,
-    defaultSubject: "",
-    markBreaking,
-    skip,
-    scopeCandidates: [],
-  };
-}
-
-/**
- * 从多条规则中解析可自动选择的 scope。
- *
- * 只有在匹配 rules 的 type 一致、每条规则都提供 scope、且当前 state 没有冲突 type 时
- * 才自动处理；否则保留交互，让 czg/AI 继续处理。
- *
- * @param {object} state 解析状态
- * @param {object} options
- * @param {string} options.scopeMode scope 合并模式
- * @param {object[]} options.ruleMatches 规则匹配摘要
- * @param {boolean} [options.explicitScope] 是否由 CZG_SCOPE 等显式覆盖
- * @returns {void}
- */
-function resolveScopes(state, { scopeMode, ruleMatches, explicitScope = false }) {
-  // skip: ["scope"] 只表示之后不再手动询问 scope，不应阻止多规则自动合并。
-  // 只有显式覆盖才拥有更高优先级，避免规则覆盖用户输入。
-  if (explicitScope) return;
-
-  // 只聚合当前已确定 type 下的规则。其他 type 的规则可以同时命中，但不应阻止
-  // 同 type 规则按 scopeMode 合并；否则“全量匹配 type 必须唯一”会让模式失效。
-  const scopeType = state.type || sharedScopeType(ruleMatches);
-  if (!scopeType) return;
-
-  const ruleScopeMatches = ruleMatches
-    .filter(({ type }) => type === scopeType)
-    .flatMap(({ scopes, description, type, name }) =>
-      scopes.map((scopeName) => ({
-        name: scopeName,
-        rule: name,
-        description,
-        type,
-      })),
-    );
-  const useRuleScopes = ruleScopeMatches.length > 1;
-
-  if (useRuleScopes) {
-    applyScopeSelection(state, selectScopes(ruleScopeMatches, scopeMode));
+    typeInteractive,
+    groups,
+    scopeMode,
+    separator,
+    explicitScope: String(overrides.scope || "").trim(),
+  });
+  if (scopeState.skipScope) {
+    skip.add("scope");
+  } else if (scopeState.candidates.length > 0 || typeInteractive) {
+    // candidates 和交互式 type 都必须恢复 scope 提问，不能沿用第一条规则的 skip。
+    skip.delete("scope");
   }
+
+  let warning = "";
+  if (skip.has("type") && !type) {
+    skip.delete("type");
+    warning = "[commit-prompt] 跳过 type 但未提供 type，已恢复 type 提问。";
+  }
+
+  const state = {
+    type,
+    scope: scopeState.scope,
+    body: String(overrides.body || policy.defaultBody || "").trim(),
+    defaultSubject: "",
+    markBreaking:
+      typeof overrides.breaking === "boolean"
+        ? overrides.breaking
+        : typeConflict
+          ? undefined
+          : rule.markBreaking,
+    skip,
+    scopeCandidates: scopeState.candidates,
+    scopeCandidatesByType: scopeState.candidatesByType,
+    typeCandidates,
+    typeConflict,
+    typeInteractive,
+    typeMode: resolvedTypeMode,
+  };
+
+  state.defaultSubject =
+    overrides.subject ||
+    (typeConflict
+      ? ""
+      : resolveDefaultSubject({
+          policy,
+          type: state.type,
+          matches,
+        }));
+
+  if (overrides.aiFast === true && state.defaultSubject) {
+    state.skip.add("subject");
+  }
+
+  return { state, warning };
 }
 
 /**
@@ -482,20 +600,12 @@ function resolveScopes(state, { scopeMode, ruleMatches, explicitScope = false })
  *
  * @param {object} options
  * @param {object} options.policy 提交策略
- * @param {object} options.rule 自动填充规则
  * @param {string} options.type 最终 type
- * @param {object[]} options.ruleMatches 规则匹配摘要
+ * @param {object[]} options.matches 命中的规则
  * @returns {string} 默认 subject
  */
-function resolveDefaultSubject({ policy, rule, type, ruleMatches }) {
-  const candidates = ruleMatches
-    .filter(({ scopes }) => scopes.length > 0)
-    .map(({ type: scopeType, defaultSubject }) => ({
-      type: scopeType,
-      defaultSubject,
-    }))
-    .filter(({ type: scopeType }) => type && scopeType === type);
-
+function resolveDefaultSubject({ policy, type, matches }) {
+  const candidates = matches.filter(({ type: matchType }) => !type || matchType === type);
   const subjects = [
     ...new Set(candidates.map(({ defaultSubject }) => defaultSubject).filter(Boolean)),
   ];
@@ -507,19 +617,7 @@ function resolveDefaultSubject({ policy, rule, type, ruleMatches }) {
     return subjects.join("；");
   }
 
-  return (rule.defaultSubject || policy.defaultSubject || subjects[0] || "").trim();
-}
-
-/**
- * 防止出现“跳过 type 提问但没有 type”的死状态。
- *
- * @param {object} state 解析状态
- * @returns {string} 恢复提问时的 warning，无需恢复则为空字符串
- */
-function ensureTypeSelectionAvailable(state) {
-  if (!state.skip.has("type") || state.type) return "";
-  state.skip.delete("type");
-  return "[commit-prompt] 跳过 type 但未提供 type，已恢复 type 提问。";
+  return (subjects[0] || policy.defaultSubject || "").trim();
 }
 
 /**
@@ -530,43 +628,36 @@ function ensureTypeSelectionAvailable(state) {
  * @param {string[]} options.files 暂存文件
  * @param {object} [options.overrides] 显式覆盖
  * @param {string} [options.scopeMode] scope 合并模式
+ * @param {string} [options.typeMode] type 候选显示模式
  * @returns {{rule: object, ruleMatches: object[], state: object, warnings: string[]}}
  *   中间解析结果
  */
-function resolveState({ policy, files, overrides = {}, scopeMode = policy.pathRules.scopeMode }) {
+function resolveState({
+  policy,
+  files,
+  overrides = {},
+  scopeMode = policy.pathRules.scopeMode,
+  typeMode = policy.pathRules.typeMode,
+}) {
   const rules = policy.pathRules.rules || [];
   const disabled = overrides.noRules === true;
-  const rule = findRule(rules, files, disabled) || {};
   const ruleMatches = detectRuleMatches(rules, files, disabled);
-  const state = createInitialState({ policy, rule, overrides });
-
-  resolveScopes(state, {
+  const groups = groupMatchesByType(ruleMatches);
+  const { state, warning } = buildRuleState({
+    policy,
+    matches: ruleMatches,
+    groups,
+    overrides,
     scopeMode,
-    ruleMatches,
-    explicitScope: Boolean(overrides.scope),
+    typeMode,
   });
-  const warnings = [];
-  const warning = ensureTypeSelectionAvailable(state);
-  if (warning) warnings.push(warning);
-
-  state.defaultSubject =
-    overrides.subject ||
-    resolveDefaultSubject({
-      policy,
-      rule,
-      type: state.type,
-      ruleMatches,
-    });
-
-  if (overrides.aiFast === true && state.defaultSubject) {
-    state.skip.add("subject");
-  }
 
   return {
-    rule,
+    rule: ruleMatches[0] || {},
     ruleMatches,
+    typeCandidates: state.typeCandidates,
     state,
-    warnings,
+    warnings: warning ? [warning] : [],
   };
 }
 
@@ -578,8 +669,10 @@ function resolveState({ policy, files, overrides = {}, scopeMode = policy.pathRu
  * @returns {string} candidates / first / join
  */
 function normalizeScopeMode(value, fallback) {
-  const mode = String(value || fallback || DEFAULT_SCOPE_MODE).toLowerCase();
-  return SCOPE_MODES.has(mode) ? mode : DEFAULT_SCOPE_MODE;
+  const fallbackMode = String(fallback || "").toLowerCase();
+  const resolvedFallback = SCOPE_MODES.has(fallbackMode) ? fallbackMode : DEFAULT_SCOPE_MODE;
+  const mode = String(value || "").toLowerCase();
+  return SCOPE_MODES.has(mode) ? mode : resolvedFallback;
 }
 
 /**
@@ -646,10 +739,16 @@ function createInteractionContext(state) {
     description,
     type,
   }));
+  const candidates = {};
+  if (scopeCandidates.length > 0) candidates.scope = scopeCandidates;
+  if (state.scopeCandidatesByType) candidates.scopeByType = state.scopeCandidatesByType;
+  if (state.typeCandidates.length > 0) candidates.type = state.typeCandidates;
 
   return {
     skip: [...state.skip],
-    candidates: scopeCandidates.length ? { scope: scopeCandidates } : {},
+    typeInteractive: state.typeInteractive,
+    typeMode: state.typeMode,
+    candidates,
     warnings: [],
   };
 }
@@ -672,6 +771,8 @@ function createInteractionContext(state) {
  */
 function resolveCommitContext({ policy, files = [], diff = "", overrides = {} }) {
   const scopeMode = normalizeScopeMode(overrides.scopeMode, policy.pathRules.scopeMode);
+  const policyTypeMode = normalizeTypeMode(policy.pathRules.typeMode, DEFAULT_TYPE_MODE);
+  const typeMode = normalizeTypeMode(overrides.typeMode, policyTypeMode);
   const baseOverrides = {
     noRules: overrides.noRules === true,
   };
@@ -680,12 +781,14 @@ function resolveCommitContext({ policy, files = [], diff = "", overrides = {} })
     files,
     overrides: baseOverrides,
     scopeMode,
+    typeMode: policyTypeMode,
   });
   const resolved = resolveState({
     policy,
     files,
     overrides,
     scopeMode,
+    typeMode,
   });
   const { state } = resolved;
   const separator = policy.scopeEnumSeparator || ",";
@@ -717,4 +820,5 @@ module.exports = {
   hasScopeOverrideOptions,
   collectScopes,
   normalizeScopeMode,
+  normalizeTypeMode,
 };

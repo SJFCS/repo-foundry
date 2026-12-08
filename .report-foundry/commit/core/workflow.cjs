@@ -43,6 +43,7 @@ function readEnvironmentOverrides(env = process.env) {
     body: String(env.CZG_BODY || "").trim(),
     noRules: env.CZG_NO_RULES === "1",
     scopeMode: env.CZG_SCOPE_MODE,
+    typeMode: env.CZG_TYPE_MODE,
     aiFast: env.CZG_AI_FAST === "1",
     manualType: env.CZG_AI_MANUAL_TYPE === "1",
   };
@@ -178,6 +179,8 @@ function parseContext(value) {
       },
       interaction: {
         skip: Array.isArray(context.interaction.skip) ? context.interaction.skip : [],
+        typeInteractive: context.interaction.typeInteractive === true,
+        typeMode: context.interaction.typeMode || "matched",
         candidates: context.interaction.candidates || {},
         warnings: Array.isArray(context.interaction.warnings) ? context.interaction.warnings : [],
       },
@@ -252,6 +255,18 @@ function scopeCandidates(context) {
 }
 
 /**
+ * 提取按 type 隔离的 scope 候选。
+ *
+ * 仅当 type 冲突时存在；普通单 type 流程继续使用扁平的 scope 候选。
+ *
+ * @param {object} context 统一上下文
+ * @returns {object|null} type -> scope 候选
+ */
+function scopeCandidatesByType(context) {
+  return context.interaction.candidates?.scopeByType || null;
+}
+
+/**
  * 请求一次 AI 生成并解析结果。
  *
  * fixedType 用于“type 已确定，仅重试 scope”的场景；此时只向模型暴露该 type 以及其
@@ -286,7 +301,9 @@ async function requestGeneratedCommit({
   env = process.env,
 }) {
   const types = fixedType ? [fixedType] : policy.types.map(({ value }) => value);
-  const options = scopeOptions || createScopeOptions(policy, scopeCandidates(context));
+  const options =
+    scopeOptions ||
+    createScopeOptions(policy, scopeCandidates(context), scopeCandidatesByType(context));
   const scopes = scopeValues || allowedScopeValues(options);
   const separator = policy.scopeEnumSeparator || ",";
   const question = buildAiPrompt({
@@ -463,13 +480,25 @@ function applyAiInteractionPolicy(context, { env, typeScopes, resolvedScope }) {
   const skip = new Set(context.interaction.skip);
   const warnings = [...context.interaction.warnings];
   const aiFast = env.CZG_AI_FAST === undefined ? true : env.CZG_AI_FAST === "1";
+  const explicitType = String(env.CZG_TYPE || "").trim();
+  const explicitScope = String(env.CZG_SCOPE || "").trim();
+  const typeSelectionRequired =
+    !explicitType &&
+    (context.interaction.typeInteractive === true || env.CZG_AI_MANUAL_TYPE === "1");
 
   if (aiFast) {
     for (const question of AI_FAST_SKIP_QUESTIONS) skip.add(question);
     if (context.commit.subject) skip.add("subject");
   }
-  if (context.commit.type) skip.add("type");
-  if (context.commit.scope) skip.add("scope");
+
+  if (typeSelectionRequired) {
+    // 需要用户选择 type 时，scope 必须等 type 选定后再选，避免沿用另一个 type 的答案。
+    skip.delete("type");
+    if (!explicitScope) skip.delete("scope");
+  } else if (context.commit.type) {
+    skip.add("type");
+  }
+  if (!typeSelectionRequired && context.commit.scope) skip.add("scope");
   if (env.CZG_AI_MANUAL_TYPE === "1") skip.delete("type");
 
   if (!resolvedScope && typeScopes.length > 0) {
@@ -480,6 +509,10 @@ function applyAiInteractionPolicy(context, { env, typeScopes, resolvedScope }) {
 
   return {
     ...context,
+    commit: {
+      ...context.commit,
+      scope: typeSelectionRequired && !explicitScope ? "" : context.commit.scope,
+    },
     interaction: {
       ...context.interaction,
       skip: [...skip],
@@ -509,7 +542,11 @@ async function enrichWithAi({ policy, context, diff, settings, request, env = pr
   const scopePriority = normalizePriority(env.CZG_AI_SCOPE_PRIORITY);
   const ruleType = String(context.rule.type || "").trim();
   const ruleScope = context.rule.scope.join(separator);
-  const scopeOptions = createScopeOptions(policy, scopeCandidates(context));
+  const scopeOptions = createScopeOptions(
+    policy,
+    scopeCandidates(context),
+    scopeCandidatesByType(context),
+  );
   const availableScopes = [
     ...new Set([
       ...allowedScopeValues(scopeOptions),
@@ -587,7 +624,10 @@ function parseAiScope(policy, value, scopes, type, scopeOptions) {
 }
 
 /**
- * 严格校验规则 scope；规则值不允许绕过 type 专属列表。
+ * 校验规则 scope。
+ *
+ * `defaultScopeOverrides` 是默认菜单而不是强制白名单，因此路径规则可以声明自定义
+ * scope；规则本身是受信任的仓库配置，不应被菜单值反向丢弃。
  *
  * @param {object} policy 提交策略
  * @param {string} value 规则 scope
@@ -595,7 +635,7 @@ function parseAiScope(policy, value, scopes, type, scopeOptions) {
  * @returns {string} 有效 scope 或空字符串
  */
 function parseRuleScope(policy, value, scopes) {
-  return normalizeScope(value, scopes, policy.scopeEnumSeparator || ",", false);
+  return normalizeScope(value, scopes, policy.scopeEnumSeparator || ",", true);
 }
 
 module.exports = {

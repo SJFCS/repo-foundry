@@ -78,8 +78,14 @@
     footer: ''
   },
   interaction: {
+    typeInteractive: false,
+    typeMode: 'matched',
     skip: [],
-    candidates: {},
+    candidates: {
+      type: [],
+      scope: [],
+      scopeByType: {}
+    },
     warnings: []
   }
 }
@@ -101,13 +107,36 @@ AI 子进程通过单一 `CZG_COMMIT_CONTEXT` 环境变量把最终上下文交�
 路径规则字段：
 
 - `files`：glob 字符串或数组，`!` 前缀表示排除。
-- `mode`：`all` 要求全部暂存文件命中，`any` 允许任意文件命中。
+- 规则匹配：任意一个暂存文件命中 `files` 且未被 `!` 排除，该规则就算命中，并参与
+  type 和 scope 解析。
 - `type` / `scope`：自动填入并跳过对应问题。
+- `scope` 可以使用 `defaultScopeOverrides` 之外的自定义值；该映射只是默认菜单，
+  不是强制白名单。
 - `markBreaking`：`true` / `false` 自动回答破坏性变更。
 - `defaultSubject`：描述输入框预置值。
 - `skip`：额外跳过 `body`、`breaking`、`footer` 等问题。
+- `typeMode`：`matched` 仅在多个不同 type 同时命中时询问并只显示命中 type；
+  `all` 在同一冲突场景下显示完整类型列表。两者都不会让单 type 变成手动选择；
+  显式 `CZG_TYPE` 仍然优先，`CZG_AI_MANUAL_TYPE=1` 可强制重新选择。
 - `scopeMode`：`candidates`、`first` 或 `join`。多条同 type 规则都提供 scope 时生效；
   `first` 取第一个，`join` 自动合并，`candidates` 恢复 scope 问题并由用户选择。
+- 多个不同 `type` 的规则同时命中时，第一条规则只提供默认 type，`type` 问题仍会显示；
+  `CZG_TYPE` 可以显式跳过该选择。此时 subject 和自动 scope 不会跨 type 预填，各 type
+  的 scope 候选分别保存到 `candidates.scopeByType`，切换 type 后只显示该 type 的 scope。
+
+排除规则的完整示例：
+
+```js
+{
+  name: "frontend",
+  files: ["src/**", "!src/generated/**"],
+  type: "feat",
+  scope: "ui"
+}
+```
+
+只要存在一个暂存文件命中 `src/**` 且不在 `src/generated/**`，规则就命中。仅暂存
+`src/generated/**` 下的文件不会命中；同时暂存普通源码和生成文件时仍然命中。
 
 ## 常用覆盖
 
@@ -117,6 +146,7 @@ CZG_SUBJECT="更新文档" CZG_BODY="补充详细说明" git commit
 CZG_MARK_BREAKING=1 git commit
 CZG_NO_RULES=1 git commit
 CZG_SCOPE_MODE=first git commit
+CZG_TYPE_MODE=all git commit
 
 CZG_AI_TYPE_PRIORITY=ai git commit
 CZG_AI_SCOPE_PRIORITY=ai git commit

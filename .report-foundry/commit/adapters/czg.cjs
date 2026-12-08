@@ -77,6 +77,31 @@ function createPromptMessages(policy, context) {
 }
 
 /**
+ * 生成 type 选择菜单。
+ *
+ * typeMode 只影响“已经发生 type 冲突”时的菜单范围：matched 收窄到命中 type，
+ * all 展示 policy.types。没有冲突或需要手动重选 type 时展示完整列表。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @returns {object[]} cz-git types 配置
+ */
+function typePromptOptions(policy, context) {
+  const candidates = context.interaction.candidates?.type || [];
+  if (
+    context.interaction.typeInteractive !== true ||
+    context.interaction.typeMode !== "matched" ||
+    candidates.length < 2
+  ) {
+    return policy.types;
+  }
+
+  const values = new Set(candidates);
+  const matchedTypes = policy.types.filter(({ value }) => values.has(value));
+  return matchedTypes.length > 0 ? matchedTypes : policy.types;
+}
+
+/**
  * 将统一上下文转换为 cz-git prompt 配置。
  *
  * footer 已存在时跳过 footerPrefix/footer；scope 冲突候选存在时使用候选列表，否则使用
@@ -88,7 +113,8 @@ function createPromptMessages(policy, context) {
  */
 function createCzgPrompt(policy, context) {
   const scopeCandidates = context.interaction.candidates?.scope || [];
-  const scopePromptOptions = createScopeOptions(policy, scopeCandidates);
+  const scopeCandidatesByType = context.interaction.candidates?.scopeByType || null;
+  const scopePromptOptions = createScopeOptions(policy, scopeCandidates, scopeCandidatesByType);
   const skip = new Set(context.interaction.skip);
   if (context.commit.footer) {
     skip.add("footerPrefix");
@@ -98,7 +124,7 @@ function createCzgPrompt(policy, context) {
   return definePrompt({
     alias: { fd: "docs: fix typos" },
     messages: createPromptMessages(policy, context),
-    types: policy.types,
+    types: typePromptOptions(policy, context),
     useEmoji: policy.useEmoji,
     emojiAlign: "center",
     useAI: false,
@@ -157,6 +183,10 @@ function toPromptState(context) {
     issues: context.commit.footer,
     defaultSubject: context.commit.subject,
     scopeCandidates: context.interaction.candidates?.scope || [],
+    scopeCandidatesByType: context.interaction.candidates?.scopeByType || {},
+    typeCandidates: context.interaction.candidates?.type || [],
+    typeInteractive: context.interaction.typeInteractive,
+    typeMode: context.interaction.typeMode,
     markBreaking: context.commit.breaking,
     skip: context.interaction.skip,
   };
@@ -166,4 +196,5 @@ module.exports = {
   createCzgPrompt,
   buildAiQuestion,
   toPromptState,
+  typePromptOptions,
 };

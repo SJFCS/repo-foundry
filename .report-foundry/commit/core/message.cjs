@@ -101,8 +101,13 @@ function normalizeIssueFooter(footer, fallback = "") {
  */
 function subjectMessage(policy, context, answers = {}) {
   const separator = policy.scopeEnumSeparator || ",";
-  const type = context.commit.type || answers.type;
-  const scope = context.commit.scope || answers.scope;
+  const interactive = context.interaction?.typeInteractive === true;
+  const type = interactive
+    ? answers.type || context.commit.type
+    : context.commit.type || answers.type;
+  const scope = interactive
+    ? answers.scope || context.commit.scope
+    : context.commit.scope || answers.scope;
   const typeLabel = cleanLabel(type);
   const scopeLabel = (
     Array.isArray(scope) ? scope.map((value) => cleanLabel(value)) : [cleanLabel(scope)]

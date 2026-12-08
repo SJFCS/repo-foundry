@@ -162,15 +162,16 @@ CZG_AI_SCOPE_PRIORITY=ai git commit
 
 其他常用参数：
 
-| 变量                           | 作用                             |
-| ------------------------------ | -------------------------------- |
-| `CZG_AI_FAST=0`                | 保留更多人工确认问题             |
-| `CZG_AI_BILINGUAL=0`           | 关闭双语 subject                 |
-| `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择 |
-| `CZG_NO_SPINNER=1`             | 关闭等待动画                     |
-| `CZG_ISSUES="closes #12"`      | 预填 Issue 引用                  |
-| `CZG_NO_AI=1`                  | 完全跳过 AI 和凭据适配器         |
-| `CZG_CREDENTIAL_PROVIDER=none` | 只跳过凭据适配器，保留 AI 能力   |
+| 变量                           | 作用                                               |
+| ------------------------------ | -------------------------------------------------- |
+| `CZG_AI_FAST=0`                | 保留更多人工确认问题                               |
+| `CZG_AI_BILINGUAL=0`           | 关闭双语 subject                                   |
+| `CZG_AI_MANUAL_TYPE=1`         | 即使 AI 已选类型，也保留类型选择                   |
+| `CZG_TYPE_MODE=all`            | 多 type 冲突时显示完整类型列表；单 type 仍自动选用 |
+| `CZG_NO_SPINNER=1`             | 关闭等待动画                                       |
+| `CZG_ISSUES="closes #12"`      | 预填 Issue 引用                                    |
+| `CZG_NO_AI=1`                  | 完全跳过 AI 和凭据适配器                           |
+| `CZG_CREDENTIAL_PROVIDER=none` | 只跳过凭据适配器，保留 AI 能力                     |
 
 ## 排障
 

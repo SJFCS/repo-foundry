@@ -22,24 +22,27 @@
 #       被复用消息的提交 SHA。仅在 source 为 commit 时由 Git 提供。
 #       当前脚本不直接使用，调用链无需读取或保存该参数。
 #
-# 本脚本负责在进入交互式提交前完成以下准备工作：
+# 本脚本只负责 Git 钩子生命周期：
 #
-#   1. 从 macOS Keychain 读取 Bitwarden 主密码；
-#   2. 使用主密码解锁 Bitwarden，并取得当前进程可用的会话；
-#   3. 从 Bitwarden 的安全笔记中提取 AI Key；
-#   4. 将 Key 以环境变量形式交给 commit.cjs，随后启动提交流程。
+#   1. 解析 Git 参数并切换到仓库根目录；
+#   2. 根据 CZG_CREDENTIAL_PROVIDER 选择可选的凭据适配器；
+#   3. 把控制权交给 commit.cjs，由它完成 AI、czg 和提交消息处理。
 #
 # 设计原则：
 #
-#   - 主密码、Bitwarden 会话和 AI Key 都只保存在当前进程及其子进程中；
-#   - 脚本退出前主动 unset 敏感变量；
-#   - Bitwarden 不可用时不阻断提交，而是回退到普通 czg 提交模式；
+#   - 钩子入口与凭据来源解耦，Bitwarden 逻辑位于 cli/bitwarden.sh；
+#   - 凭据不可用时不阻断提交，而是回退到普通 czg 提交模式；
 #   - 交互提示和 spinner 写入 stderr，避免污染 stdout 中的凭据数据。
 #
 # 可选环境变量：
 #
 #   CZG_NO_SPINNER=1
 #       禁用等待动画，始终改为输出普通状态文字。
+#
+#   CZG_CREDENTIAL_PROVIDER=bitwarden|none
+#       选择凭据适配器。默认 bitwarden；设为 none 时不读取 Keychain/Bitwarden。
+#       bitwarden.sh 还支持 CZG_BITWARDEN_ACCOUNT、CZG_BITWARDEN_SERVICE、
+#       CZG_BITWARDEN_ITEM 和 CZG_BITWARDEN_FIELD。
 #
 # ==============================================================================
 
@@ -223,110 +226,35 @@ run_with_spinner() {
 }
 
 # ==============================================================================
-# 四、从 macOS Keychain 读取 Bitwarden 主密码
+# 四、选择凭据适配器
 # ==============================================================================
 
-# 使用系统自带 security 命令读取通用密码：
-#
-#   -a：账户名，使用当前 macOS 登录用户；
-#   -s：服务名，固定为 bw-duriantouch；
-#   -w：只把密码本身写到 stdout，便于命令替换直接接收。
-#
-# 读取结果不会写入临时文件，也不会出现在命令行参数中。
-#
-# 如果调用方已经提供 CZ_OPENAI_API_KEY，或通过 CZG_NO_AI=1 显式关闭 AI，
-# 则跳过 Bitwarden，避免覆盖已有配置或引入不必要的凭据依赖。
-if [[ -z "${CZ_OPENAI_API_KEY:-}" && ${CZG_NO_AI:-0} != 1 ]]; then
-  if unlock_password=$(run_with_spinner \
-    "正在读取 Bitwarden 凭据..." \
-    "已读取 Bitwarden 凭据" \
-    "读取 Bitwarden 凭据失败" \
-    /usr/bin/security find-generic-password \
-    -a "${USER:?}" \
-    -s bw-duriantouch \
-    -w); then
-
-    # ==========================================================================
-    # 五、使用主密码解锁 Bitwarden
-    # ==========================================================================
-
-    # 解锁命令不套 spinner，保留 Bitwarden 原生输出，避免覆盖以下信息：
-    #
-    #   - 主密码错误等错误提示；
-    #   - 2FA、设备验证或其他交互式提示；
-    #   - CLI 版本升级和安全警告。
-    #
-    # `printf '%s'` 不会追加换行，确保主密码按原样送入标准输入。
-    # `--passwordfile /dev/stdin` 让 bw 从 stdin 读取密码，避免密码出现在进程参数中。
-    # `--raw` 只输出 BW_SESSION 会话字符串，不附带“解锁成功”等说明文字。
-    #
-    # 解锁失败不终止提交，而是继续执行；后续会跳过 AI Key 读取，
-    # 由 commit.cjs 自动回退到普通 czg 模式。
-    if session=$(printf '%s' "$unlock_password" \
-      | command bw unlock \
-        --raw \
-        --passwordfile /dev/stdin); then
-
-      # 只导出到当前脚本及其子进程，不写入 shell 启动文件或持久化配置。
-      export BW_SESSION="$session"
-    else
-      printf 'bw: 解锁失败，使用普通提交模式。\n' >&2
-    fi
-
-    # 主密码已在解锁命令中使用完毕，会话值也已导出；立即清理局部敏感变量。
-    unset unlock_password session
-  else
-    printf 'bw: 无法读取 Keychain 中的 Bitwarden 主密码（未设置或未授权）。\n' >&2
-    printf 'bw: 如需使用 Bitwarden，请先运行 bw-set-password；本次使用普通提交模式。\n' >&2
-  fi
-fi
-
-# ==============================================================================
-# 六、从 Bitwarden 读取 AI Key
-# ==============================================================================
-
-# 只有成功获得 BW_SESSION 时才尝试读取密钥库条目。
-# 解锁失败会直接跳过整个分支，确保提交流程仍能继续。
-if [[ -n "${BW_SESSION:-}" ]]; then
-
-  # 从 Bitwarden 读取名为 deepseek-key 的条目，并以 JSON 形式暂存。
-  # 这里使用 spinner，因为网络请求通常比本地 Keychain 查询慢。
-  if item_json=$(run_with_spinner \
-    "正在读取 AI 密钥..." \
-    "已读取 AI 密钥" \
-    "读取 AI 密钥失败" \
-    command bw get item "deepseek-key"); then
-
-    # Bitwarden“安全笔记”的自定义字段存储为 fields 数组。
-    # 这里查找 name 为 key 的字段，并取出其 value：
-    #
-    #   - `[]` 允许条目存在但没有任何自定义字段；
-    #   - `select(...)` 只保留名称精确匹配的字段；
-    #   - `.value // empty` 在字段为空或不存在时输出空字符串，
-    #     避免 jq 输出字面量 null。
-    if api_key=$(printf '%s' "$item_json" \
-      | jq -r '.fields[] | select(.name == "key") | .value // empty'); then
-
-      # 只有解析到非空 Key 时才导出给后续 Node 进程。
-      # commit.cjs 通过 CZ_OPENAI_API_KEY 读取该值。
-      if [[ -n "$api_key" ]]; then
-        export CZ_OPENAI_API_KEY="$api_key"
-      else
-        printf 'bw: deepseek-key 缺少 key 字段，使用普通提交模式。\n' >&2
+# 环境变量已提供 AI Key，或用户显式关闭 AI 时，不加载任何凭据适配器。
+# CZ_OPENAI_TOKEN 是 ai/client.cjs 支持的另一个变量，也应被视为“已有 Key”。
+credential_provider=${CZG_CREDENTIAL_PROVIDER:-bitwarden}
+if [[ -z "${CZ_OPENAI_TOKEN:-}" && -z "${CZ_OPENAI_API_KEY:-}" && ${CZG_NO_AI:-0} != 1 ]]; then
+  case "$credential_provider" in
+    bitwarden)
+      # 适配器只导出 CZ_OPENAI_API_KEY，不修改 Git 钩子参数或提交流程。
+      # 动态 source 让用户可以在不删除 Bitwarden 配置的情况下选择其他 provider。
+      cli_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+      # shellcheck source=bitwarden.sh
+      source "$cli_dir/bitwarden.sh"
+      if ! bitwarden_load_ai_key run_with_spinner; then
+        printf 'bw: 未加载 AI Key，使用普通提交模式。\n' >&2
       fi
-    else
-      printf 'bw: 无法解析 deepseek-key，使用普通提交模式。\n' >&2
-    fi
-  else
-    printf 'bw: 无法读取 deepseek-key，使用普通提交模式。\n' >&2
-  fi
-
-  # JSON 中可能包含完整密钥，解析完成后立即释放。
-  unset item_json api_key
+      ;;
+    none)
+      # 显式跳过凭据读取；commit.cjs 仍可读取 .czrc 或环境变量。
+      ;;
+    *)
+      printf '未知凭据适配器: %s，使用普通提交模式。\n' "$credential_provider" >&2
+      ;;
+  esac
 fi
 
 # ==============================================================================
-# 七、进入 commit.cjs 交互流程
+# 五、进入 commit.cjs 交互流程
 # ==============================================================================
 
 # commit.cjs 负责读取暂存区、生成 AI 摘要、启动 czg 并写入提交消息。
@@ -336,7 +264,7 @@ fi
 #
 #   - Git 钩子的 stdin 不保证可用于交互；
 #   - czg 的选择列表需要读取真实键盘输入；
-#   - 凭据读取和 AI 调用仍由本脚本及 Node 子进程完成。
+#   - 凭据适配器在 Node 子进程启动前完成，AI 调用由 Node 子进程完成。
 #
 # 该命令是脚本最后一步，其退出码会原样成为 prepare-commit-msg 钩子的结果；
 # 非零状态会阻止 Git 创建提交。
