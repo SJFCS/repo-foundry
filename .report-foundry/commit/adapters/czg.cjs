@@ -12,7 +12,7 @@ const { definePrompt } = require("cz-git");
 
 const { buildAiPrompt } = require("../ai/prompt.cjs");
 const { createScopeOptions } = require("../core/resolver.cjs");
-const { formatMessage, subjectMessage } = require("../core/message.cjs");
+const { formatMessage, subjectMessage, scopeMessage } = require("../core/message.cjs");
 
 /**
  * 处理 cz-git 内置 AI 回调。
@@ -51,8 +51,8 @@ function buildAiQuestion(policy, context, question = {}) {
 /**
  * 构造 czg 提示文案。
  *
- * subject 和 footer 文案会读取 context，以展示规则/AI 已经确定的默认值；其余文案是
- * 稳定的交互说明，集中在一处便于统一调整。
+ * type 上下文提示、subject 和 footer 文案会读取 context，以展示规则/AI 已经确定的
+ * 默认值；其余文案是稳定的交互说明，集中在一处便于统一调整。
  *
  * @param {object} policy 提交策略
  * @param {object} context 统一上下文
@@ -61,7 +61,7 @@ function buildAiQuestion(policy, context, question = {}) {
 function createPromptMessages(policy, context) {
   return {
     type: "选择本次提交的变更类型：",
-    scope: "选择本次变更的组件/范围（可选）：",
+    scope: (answers) => scopeMessage(policy, context, answers),
     customScope: "输入本次变更的组件/范围：",
     subject: (answers) => subjectMessage(policy, context, answers),
     body: '补充详细的变更说明（可选），使用 "|" 换行：\n',

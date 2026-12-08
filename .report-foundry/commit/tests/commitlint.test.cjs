@@ -94,6 +94,22 @@ test("conflicting types keep their scope candidates isolated", () => {
   assert.deepEqual(prompt.scopeOverrides.fix, []);
 });
 
+test("scope prompt follows the selected type", () => {
+  const prompt = createCzgPrompt(
+    policy,
+    prepareContext({
+      policy,
+      files: ["docs/guide.md", "package.json"],
+      env: {},
+    }),
+  );
+
+  assert.equal(
+    prompt.messages.scope({ type: "chore" }),
+    "🔧 chore: 选择本次变更的组件/范围（可选）：",
+  );
+});
+
 test("commitlint entry consumes the serialized context", () => {
   const context = prepareContext({
     policy,

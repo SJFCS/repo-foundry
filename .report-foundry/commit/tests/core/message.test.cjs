@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const policy = require("../../policy.cjs");
-const { formatMessage, subjectMessage } = require("../../core/message.cjs");
+const { formatMessage, scopeMessage, subjectMessage } = require("../../core/message.cjs");
 
 function context(overrides = {}) {
   return {
@@ -77,6 +77,26 @@ test("interactive type selection wins in the subject prompt", () => {
   );
 
   assert.equal(prompt, "🔧 chore(📦 deps): 简要描述本次变更（使用祈使句）：\n");
+});
+
+test("scope prompt shows the current type and emoji", () => {
+  const docsPrompt = scopeMessage(
+    policy,
+    context({
+      commit: { type: "docs", scope: "" },
+    }),
+  );
+  const interactivePrompt = scopeMessage(
+    policy,
+    context({
+      commit: { type: "docs", scope: "" },
+      typeInteractive: true,
+    }),
+    { type: "chore" },
+  );
+
+  assert.equal(docsPrompt, "📝 docs: 选择本次变更的组件/范围（可选）：");
+  assert.equal(interactivePrompt, "🔧 chore: 选择本次变更的组件/范围（可选）：");
 });
 
 test("normalizes issue prefixes and uses the context footer as fallback", () => {

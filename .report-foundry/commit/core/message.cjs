@@ -47,6 +47,34 @@ function getTypeEmoji(policy, type) {
 }
 
 /**
+ * 解析当前交互中应展示的 type。
+ *
+ * type 冲突时用户的选择优先；单 type 或已自动确定时使用统一上下文中的值。
+ *
+ * @param {object} context 统一上下文
+ * @param {object} [answers] czg 当前 answers
+ * @returns {string} 清理后的 type
+ */
+function currentType(context, answers = {}) {
+  const interactive = context.interaction?.typeInteractive === true;
+  return cleanLabel(
+    interactive ? answers.type || context.commit.type : context.commit.type || answers.type,
+  );
+}
+
+/**
+ * 给 type 添加 policy 中定义的 emoji。
+ *
+ * @param {object} policy 提交策略
+ * @param {string} type 已清理的 type
+ * @returns {string} 用于提示文案的 type 标签
+ */
+function typeLabel(policy, type) {
+  const emoji = getTypeEmoji(policy, type);
+  return emoji ? `${emoji} ${type}` : type;
+}
+
+/**
  * 提取 footer 中第一个 Issue 前缀。
  *
  * @param {string} footer Issue footer
@@ -102,25 +130,36 @@ function normalizeIssueFooter(footer, fallback = "") {
 function subjectMessage(policy, context, answers = {}) {
   const separator = policy.scopeEnumSeparator || ",";
   const interactive = context.interaction?.typeInteractive === true;
-  const type = interactive
-    ? answers.type || context.commit.type
-    : context.commit.type || answers.type;
   const scope = interactive
     ? answers.scope || context.commit.scope
     : context.commit.scope || answers.scope;
-  const typeLabel = cleanLabel(type);
+  const type = currentType(context, answers);
   const scopeLabel = (
     Array.isArray(scope) ? scope.map((value) => cleanLabel(value)) : [cleanLabel(scope)]
   )
     .filter(Boolean)
     .join(separator);
 
-  if (!typeLabel) return "简要描述本次变更（使用祈使句）：\n";
+  if (!type) return "简要描述本次变更（使用祈使句）：\n";
 
-  const emoji = getTypeEmoji(policy, typeLabel);
-  const typeWithEmoji = emoji ? `${emoji} ${typeLabel}` : typeLabel;
-  const header = `${typeWithEmoji}${scopeLabel ? `(${scopeLabel})` : ""}`;
+  const header = `${typeLabel(policy, type)}${scopeLabel ? `(${scopeLabel})` : ""}`;
   return `${header}: 简要描述本次变更（使用祈使句）：\n`;
+}
+
+/**
+ * 生成 czg scope 选择框的提示文案。
+ *
+ * 与 subject 提示共享当前 type 和 emoji，使用户在选择 scope 时仍能看到提交类型上下文。
+ *
+ * @param {object} policy 提交策略
+ * @param {object} context 统一上下文
+ * @param {object} [answers] czg 当前 answers
+ * @returns {string} 带 type 上下文的 scope 提示
+ */
+function scopeMessage(policy, context, answers = {}) {
+  const type = currentType(context, answers);
+  if (!type) return "选择本次变更的组件/范围（可选）：";
+  return `${typeLabel(policy, type)}: 选择本次变更的组件/范围（可选）：`;
 }
 
 /**
@@ -199,6 +238,7 @@ module.exports = {
   getTypeEmoji,
   normalizeIssueFooter,
   subjectMessage,
+  scopeMessage,
   composeCommitMessage,
   formatMessage,
 };
