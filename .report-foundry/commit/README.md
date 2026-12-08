@@ -200,9 +200,10 @@ CZG_TYPE=docs git commit
 CZG_TYPE=docs CZG_SCOPE=docs git commit
 ```
 
-`CZG_AI_MANUAL_TYPE=1` 会自动启动前置 type 选择器；`CZG_AI_TYPE_PRIORITY=ai` 的自动模式
-则先让 AI 在路径命中的 type 中选择。两者都会在请求 AI 和启动 czg 前重新解析规则，因此
-不需要在 czg 内实现动态 `skipQuestions`。
+`CZG_AI_MANUAL_TYPE=1` 会自动启动前置 type 选择器；它会先把结果写入 `CZG_TYPE`，因此
+同时设置 `CZG_AI_TYPE_PRIORITY=ai` 时，AI type 优先级不参与最终 type 决策。关闭手动 type
+后，`CZG_AI_TYPE_PRIORITY=ai` 才会让 AI 在路径命中的 type 中选择。两者都会在请求 AI
+和启动 czg 前重新解析规则，因此不需要在 czg 内实现动态 `skipQuestions`。
 
 ## 常用覆盖
 
@@ -217,9 +218,10 @@ CZG_TYPE_MODE=all git commit
 CZG_NO_SPINNER=1 git commit
 ```
 
-AI 优先级已由 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用，type 和 scope
-均为 `ai`，同时默认启用中英双语并直接采用 AI 选择的 type。直接运行 `commit.cjs` 时可
-按需覆盖这些策略：
+当前 `.lefthook.yaml` profile 设置 `CZG_NO_AI=1`，因此 `git commit` 不请求 AI；它同时
+设置 `CZG_AI_MANUAL_TYPE=1`、`CZG_AI_MANUAL_SCOPE=1`、`CZG_AI_BILINGUAL=1` 和
+`CZG_DEBUG=1`。`CZG_AI_TYPE_PRIORITY=ai`、`CZG_AI_SCOPE_PRIORITY=ai` 和语言模式虽然仍在
+`env` 中，但 AI 被禁用时不会生效。直接运行 `commit.cjs` 时可按需覆盖这些策略：
 
 ```bash
 # 规则优先、中文、手动选择 type/scope
@@ -240,11 +242,15 @@ CZG_AI_TYPE_PRIORITY=rule CZG_AI_SCOPE_PRIORITY=rule \
 node .commitlintrc.cjs
 ```
 
-查看 czg 启动前的规则命中与最终上下文：
+当前 profile 已设置 `CZG_DEBUG=1`，直接运行 `git commit` 即可查看 czg 启动前的规则命中
+与最终上下文：
 
 ```bash
-CZG_DEBUG=1 git commit
+git commit
 ```
+
+如果 profile 改回紧凑模式，可用
+`CZG_DEBUG=1 node .report-foundry/commit/cli/commit.cjs` 做一次性诊断。
 
 调试输出写入 stderr，包含每条规则命中和排除的文件、纯规则结果、AI/环境变量覆盖后的
 最终值、交互 skip 以及实际 `czgPrompt.skipQuestions`。输出不会包含 diff、AI Key、

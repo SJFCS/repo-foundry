@@ -10,7 +10,7 @@ const { responseText } = require("./parser.cjs");
  * OpenAI-compatible AI 配置与 HTTP 客户端。
  *
  * 安全边界：
- *   - Token 只从 CZG_OPENAI_TOKEN / CZ_OPENAI_API_KEY 或本地 .czrc 读取；
+ *   - Token 只从 CZ_OPENAI_TOKEN / CZ_OPENAI_API_KEY 或本地 .czrc 读取；
  *   - Token 仅写入 Authorization 请求头，不写日志、不进入错误消息；
  *   - 响应体错误只保留前 300 个字符，避免终端被网关页面刷屏。
  */

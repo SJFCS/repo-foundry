@@ -19,8 +19,10 @@
 
 > **LeFthook 注意**：`.lefthook.yaml` 的 `prepare-commit-msg.env` 会覆盖调用 shell 中的
 > 同名变量。当前钩子固定设置了 `CZG_AI_TYPE_PRIORITY`、`CZG_AI_SCOPE_PRIORITY`、
-> `CZG_AI_BILINGUAL`、`CZG_AI_MANUAL_TYPE` 和 `CZG_AI_MANUAL_SCOPE`。要修改 `git commit`
-> 的默认值应编辑 `.lefthook.yaml`；一次性覆盖可直接运行 `commit.cjs`。
+> `CZG_AI_BILINGUAL`、`CZG_AI_MANUAL_TYPE`、`CZG_AI_MANUAL_SCOPE`、`CZG_DEBUG` 和
+> `CZG_NO_AI`。当前值为 `CZG_NO_AI=1`、`CZG_DEBUG=1`、type/scope 优先级均为 `ai`、
+> 语言模式为中文，并启用手动 type/scope。要修改 `git commit` 的默认值应编辑
+> `.lefthook.yaml`；一次性覆盖可直接运行 `commit.cjs`。
 
 ## 基础字段
 
@@ -45,7 +47,7 @@
 | `CZG_AI_MANUAL_TYPE`    | `0`      | `1`           | `0` / `1`       | `1` 时在 AI 前使用前置 type 选择器并重新解析规则 |
 | `CZG_AI_MANUAL_SCOPE`   | `0`      | `1`           | `0` / `1`       | `1` 时即使已有 scope 也保留 scope 选择           |
 | `CZG_AI_BILINGUAL`      | `2`      | `1`           | `0` / `1` / `2` | 语言模式：`0` 英文、`1` 中文、`2` 中英双语       |
-| `CZG_NO_AI`             | `0`      | 未设置        | `0` / `1`       | `1` 完全跳过 AI 和凭据适配器                     |
+| `CZG_NO_AI`             | `0`      | `1`           | `0` / `1`       | `1` 完全跳过 AI 和凭据适配器                     |
 | `CZ_ALL_CHANGE_MODE`    | `0`      | 未设置        | `0` / `1`       | `1` 把工作区变更也纳入 AI diff，而非只看暂存区   |
 
 补充说明：
@@ -60,6 +62,11 @@
   前置选择器。
 - `CZG_AI_MANUAL_SCOPE=1` 只恢复 scope 交互问题，不会丢弃已经选出的值。
 - `CZG_AI_BILINGUAL` 同时兼容 `en` / `english`、`zh` / `chinese`、`bilingual`。
+- 当前 LeFthook profile 设置了 `CZG_NO_AI=1`，因此 AI 请求和凭据适配器都会跳过；
+  `CZG_AI_TYPE_PRIORITY`、`CZG_AI_SCOPE_PRIORITY` 和 `CZG_AI_BILINGUAL` 虽然仍在
+  `env` 中，但不会生效。`CZG_AI_MANUAL_TYPE` 和 `CZG_AI_MANUAL_SCOPE` 仍会控制交互。
+- `CZG_AI_MANUAL_TYPE=1` 会先把选择结果写入 `CZG_TYPE`；显式 type 优先于
+  `CZG_AI_TYPE_PRIORITY`，所以启用手动 type 时，AI type 优先级不参与最终 type 决策。
 - AI subject 的字符上限来自 `policy.ai.subjectLimit`，当前为 65。双语模式会明确告诉模型：
   英文标题、中文标题、空格和标点的总长度都不能超过该上限。最终 commitlint 会再次检查，
   并忽略 subject 前面的 gitmoji 后计算长度。
@@ -97,27 +104,28 @@
 
 ## 终端、调试与内部变量
 
-| 变量                 | 默认值   | 作用                                                      |
-| -------------------- | -------- | --------------------------------------------------------- |
-| `CZG_NO_SPINNER`     | `0`      | `1` 禁用等待动画，改为普通状态行                          |
-| `NO_COLOR`           | 未设置   | 只要存在就禁用状态行 ANSI 颜色                            |
-| `TERM=dumb`          | 未设置   | 禁用终端动画和控制序列                                    |
-| `CZG_DEBUG`          | 未设置   | `1` 时在每次启动 czg 前输出规则匹配和最终上下文诊断       |
-| `COMMITLINT_DEBUG`   | 未设置   | `1` 时让 `.commitlintrc.cjs` 输出精简的提交上下文诊断信息 |
-| `CZG_COMMIT_CONTEXT` | 内部生成 | AI 流程传给 czg 的序列化统一上下文；普通用户不应手动设置  |
+| 变量                 | 代码默认 | 当前 LeFthook | 作用                                                      |
+| -------------------- | -------- | ------------- | --------------------------------------------------------- |
+| `CZG_NO_SPINNER`     | `0`      | 未设置        | `1` 禁用等待动画，改为普通状态行                          |
+| `NO_COLOR`           | 未设置   | 未设置        | 只要存在就禁用状态行 ANSI 颜色                            |
+| `TERM=dumb`          | 未设置   | 未设置        | 禁用终端动画和控制序列                                    |
+| `CZG_DEBUG`          | 未设置   | `1`           | `1` 时在每次启动 czg 前输出规则匹配和最终上下文诊断       |
+| `COMMITLINT_DEBUG`   | 未设置   | 未设置        | `1` 时让 `.commitlintrc.cjs` 输出精简的提交上下文诊断信息 |
+| `CZG_COMMIT_CONTEXT` | 内部生成 | 内部生成      | AI 流程传给 czg 的序列化统一上下文；普通用户不应手动设置  |
 
 ### czg 启动前诊断
 
-设置 `CZG_DEBUG=1` 后，`.report-foundry/commit/cli/commit.cjs` 会在真正启动 czg 前把
-诊断快照写入 stderr：
+`.report-foundry/commit/cli/commit.cjs` 会在 `CZG_DEBUG=1` 时，于真正启动 czg 前把诊断
+快照写入 stderr。当前 LeFthook profile 已设置 `CZG_DEBUG=1`，直接运行 `git commit` 即可
+看到诊断：
 
 ```bash
-CZG_DEBUG=1 git commit
+git commit
 ```
 
-当前 `.lefthook.yaml` 的 `prepare-commit-msg.env` 默认设置 `CZG_DEBUG: "0"`，因此普通
-提交保持紧凑模式，不输出诊断或 type 选择详情。排查时改成 `"1"`；LeFthook 的 `env` 会
-覆盖调用 shell 中的同名变量。
+如果需要关闭诊断，应编辑 `.lefthook.yaml` 的 `env`，或直接运行
+`CZG_DEBUG=0 node .report-foundry/commit/cli/commit.cjs`。LeFthook 的 `env` 会覆盖调用
+shell 中的同名变量，因此 `CZG_DEBUG=0 git commit` 不会覆盖当前 profile。
 
 主要字段：
 
@@ -152,12 +160,17 @@ CZG_SUBJECT="更新文档" CZG_BODY="补充迁移步骤" git commit
 
 ### 关闭 AI 或凭据适配
 
-```bash
-# 完全跳过 AI
-CZG_NO_AI=1 git commit
+当前 LeFthook profile 已设置 `CZG_NO_AI=1`，所以 `git commit` 默认已跳过 AI 和凭据
+适配器。若要在不改钩子的情况下显式关闭 AI，可直接运行：
 
-# 不读取 Bitwarden，但仍允许从环境变量或 .czrc 读取 AI 配置
-CZG_CREDENTIAL_PROVIDER=none git commit
+```bash
+CZG_NO_AI=1 node .report-foundry/commit/cli/commit.cjs
+```
+
+当 AI 开启时，如果不读取 Bitwarden、但仍允许从环境变量或 `.czrc` 读取 AI 配置：
+
+```bash
+CZG_CREDENTIAL_PROVIDER=none node .report-foundry/commit/cli/commit.cjs
 ```
 
 ### 直接运行 commit.cjs，一次性覆盖 AI 默认策略
@@ -179,6 +192,10 @@ node .report-foundry/commit/cli/commit.cjs
 
 ```yaml
 env:
+  # 0：紧凑模式；1：启动前诊断并展示 type 选择详情
+  CZG_DEBUG: "1"
+  # 0：启用 AI；1：完全跳过 AI 和凭据适配器
+  CZG_NO_AI: "1"
   # ai：优先采用 AI；rule：优先采用路径规则
   CZG_AI_TYPE_PRIORITY: ai
   CZG_AI_SCOPE_PRIORITY: ai
@@ -188,8 +205,7 @@ env:
   CZG_AI_MANUAL_TYPE: "1"
   # 1：保留 scope 人工选择
   CZG_AI_MANUAL_SCOPE: "1"
-  # 0：紧凑模式；1：启动前诊断并展示 type 选择详情
-  CZG_DEBUG: "0"
 ```
 
-修改后，后续交互式 `git commit` 都会使用新的钩子默认值。
+上例与当前 profile 一致。修改后，后续交互式 `git commit` 都会使用新的钩子默认值；
+只要 `CZG_NO_AI` 仍为 `"1"`，AI 优先级和语言设置就不会生效。

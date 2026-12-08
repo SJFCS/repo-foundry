@@ -81,11 +81,12 @@ docs: 📝 refresh guide
 
 ![AI-assisted commit and commit conventions](docs/assets/repo-foundry-ai-commit.svg)
 
-AI is an optional accelerator. The `prepare-commit-msg` hook enables AI priority for type and
-scope, requests bilingual subject/body output, and accepts the AI-selected type, so the model may
-choose either from the values allowed by repository policy. `czg` still confirms the message and
-commitlint validates it. If no key is available, a request fails, or AI is disabled, the commit
-flow falls back to plain czg.
+AI is an optional accelerator. The LeFthook profile is authoritative for `git commit`. The current
+profile sets `CZG_NO_AI=1`, so the hook uses repository rules and `czg` without requesting AI; it
+still performs manual type and scope selection. When AI is enabled, the model may choose type and
+scope from values allowed by repository policy, `czg` confirms the message, and commitlint
+validates it. If no key is available, a request fails, or AI is disabled, the flow falls back to
+plain `czg`.
 
 You can write OpenAI-compatible settings to the local czg configuration:
 
@@ -98,11 +99,12 @@ czg \
   --api-model="gpt-4o-mini"
 ```
 
-The repository's `git commit` flow reads `CZ_OPENAI_API_KEY` or czg's local configuration. To
-disable AI temporarily:
+The repository's AI flow reads `CZ_OPENAI_API_KEY` or czg's local configuration. LeFthook hard
+overrides its configured variables, so a one-off `CZG_NO_AI=... git commit` does not change the
+profile. Run `commit.cjs` directly to exercise AI without editing `.lefthook.yaml`:
 
 ```bash
-CZG_NO_AI=1 git commit
+CZG_NO_AI=0 node .report-foundry/commit/cli/commit.cjs
 ```
 
 Do not add AI authorship trailers to commit messages or pull requests.

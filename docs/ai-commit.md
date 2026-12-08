@@ -39,9 +39,14 @@ docs: 📝 refresh repository guide
 8. commitlint 在 `commit-msg` 阶段做最后一次 policy 校验，包括 type、scope 所有权、
    gitmoji 和 subject 长度。
 
-当前 `.lefthook.yaml` 的 `prepare-commit-msg` 命令默认启用 AI 优先选择 type 和 scope；
-`CZG_AI_MANUAL_TYPE=1` 会先让用户确认 type，再按该 type 重新解析规则。AI 选择 scope
-时只能使用最终 type 的 scope，不能借用其他 type 已占用的 scope。
+当前 `.lefthook.yaml` 的 profile 设置 `CZG_NO_AI=1`，因此默认 `git commit` 不请求 AI，
+也不加载 Bitwarden；它仍会先让用户确认 type，并在 czg 中保留 scope 选择。把 profile
+改为 `CZG_NO_AI=0`，或直接运行 `CZG_NO_AI=0 node .report-foundry/commit/cli/commit.cjs`，
+才会进入上面的 AI 流程。
+
+AI 开启后，scope 只能使用最终 type 的菜单，不能借用其他 type 已占用的值。当前 profile
+同时设置 `CZG_AI_MANUAL_TYPE=1`，因此 type 会先由前置选择器写入 `CZG_TYPE`；
+`CZG_AI_TYPE_PRIORITY=ai` 保留在 profile 中，但不参与这次 type 决策。
 
 AI 输入有差异长度和 subject 长度限制，完整实现位于
 `.report-foundry/commit/ai/`。
@@ -75,21 +80,27 @@ czg ai -N=3 -M="gpt-4o-mini"
 
 ## 本仓库的 AI 密钥来源
 
-交互式 `git commit` 由 `.report-foundry/commit/cli/prepare-commit-msg.sh` 启动。它默认从
-Bitwarden 的 `deepseek-key` 条目读取密钥并注入 `CZ_OPENAI_API_KEY`。
+交互式 `git commit` 由 `.report-foundry/commit/cli/prepare-commit-msg.sh` 启动。当 AI 开启
+且环境中没有密钥时，它会默认从 Bitwarden 的 `deepseek-key` 条目读取密钥并注入
+`CZ_OPENAI_API_KEY`。当前 profile 设置 `CZG_NO_AI=1`，所以默认 `git commit` 会跳过这段
+凭据读取。
 
 如果 Bitwarden 未配置、解锁失败或条目不存在，脚本不会阻断提交，而是退回普通 czg 模式。
-如果已经提供 `CZ_OPENAI_TOKEN` 或 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。也可以直接
-这样启动提交：
+如果已经提供 `CZ_OPENAI_TOKEN` 或 `CZ_OPENAI_API_KEY`，脚本会跳过 Bitwarden。当前 profile
+仍会因 `CZG_NO_AI=1` 跳过 AI；要在不修改 profile 的情况下使用环境中的密钥，可直接运行：
 
 ```bash
-CZ_OPENAI_API_KEY="$OPENAI_API_KEY" git commit
+CZ_OPENAI_API_KEY="$OPENAI_API_KEY" CZG_NO_AI=0 \
+  node .report-foundry/commit/cli/commit.cjs
 ```
 
-不使用 Bitwarden，但仍希望走 `git commit` 钩子时，可以显式关闭凭据适配器：
+如果把 profile 的 `CZG_NO_AI` 改为 `0`，则 `CZ_OPENAI_API_KEY="$OPENAI_API_KEY" git commit`
+也会走 AI 流程。
+
+AI 开启时，如果不使用 Bitwarden、但仍希望保留环境变量或 `.czrc` 配置：
 
 ```bash
-CZG_CREDENTIAL_PROVIDER=none git commit
+CZG_CREDENTIAL_PROVIDER=none node .report-foundry/commit/cli/commit.cjs
 ```
 
 此时 `commit.cjs` 会继续读取环境变量或 `.czrc` 中的 AI 配置；没有可用 Key 时退回普通
@@ -99,11 +110,13 @@ CZG_CREDENTIAL_PROVIDER=none git commit
 node .report-foundry/commit/cli/commit.cjs
 ```
 
-或者显式关闭 AI：
+当前 profile 已关闭 AI。若 profile 改为启用 AI，要临时关闭而不修改钩子，可直接运行：
 
 ```bash
-CZG_NO_AI=1 git commit
+CZG_NO_AI=1 node .report-foundry/commit/cli/commit.cjs
 ```
+
+`CZG_NO_AI=0 git commit` 或 `CZG_NO_AI=1 git commit` 都不会覆盖 LeFthook 的硬编码值。
 
 Git 本身不认识 `--no-ai`；需要交给 `commit.cjs` 的参数时，应直接运行
 `node .report-foundry/commit/cli/commit.cjs --no-ai`，而不是把该参数传给 `git commit`。
@@ -205,11 +218,15 @@ czg 的 scope 候选可以按 type 隔离，但 `defaultScope` 和 `skipQuestion
 node .commitlintrc.cjs
 ```
 
-查看 czg 启动前的规则匹配、最终默认值和实际跳过项：
+当前 profile 已设置 `CZG_DEBUG=1`，直接运行 `git commit` 即可查看 czg 启动前的规则匹配、
+最终默认值和实际跳过项：
 
 ```bash
-CZG_DEBUG=1 git commit
+git commit
 ```
+
+如果 profile 改回紧凑模式，可用
+`CZG_DEBUG=1 node .report-foundry/commit/cli/commit.cjs` 做一次性诊断。
 
 该输出会区分纯路径规则结果 `ruleResult` 和叠加 AI/环境变量后的 `final`，并列出每条
 规则命中的文件、被排除的文件以及 `czgPrompt.skipQuestions`。

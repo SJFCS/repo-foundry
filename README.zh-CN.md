@@ -76,8 +76,11 @@ docs: 📝 refresh guide
 
 ![AI-assisted commit and commit conventions](docs/assets/repo-foundry-ai-commit.svg)
 
-AI 是可选加速器，可以根据暂存差异建议 type、scope 和 subject。最终结果仍由仓库规则和
-commitlint 约束。没有密钥、请求失败或主动关闭 AI 时，提交流程会回退到普通 czg 模式。
+AI 是可选加速器，可以根据暂存差异建议 type、scope 和 subject。`git commit` 以 LeFthook
+profile 为准；当前 profile 设置 `CZG_NO_AI=1`，所以钩子不会请求 AI，只使用仓库规则和
+`czg`，但仍会要求人工确认 type 和 scope。启用 AI 后，模型只能在仓库允许的范围内建议
+type 和 scope，最终仍由 commitlint 约束。没有密钥、请求失败或关闭 AI 时，流程会回退到
+普通 czg 模式。
 
 可以把 OpenAI 兼容配置写入本地 czg 配置：
 
@@ -90,10 +93,12 @@ czg \
   --api-model="gpt-4o-mini"
 ```
 
-本仓库的 `git commit` 会读取 `CZ_OPENAI_API_KEY` 或 czg 的本地配置。临时关闭 AI：
+本仓库的 AI 流程会读取 `CZ_OPENAI_API_KEY` 或 czg 的本地配置。LeFthook 会硬覆盖其中
+配置的变量，因此 `CZG_NO_AI=... git commit` 不会改变 profile。需要一次性启用 AI 而不修改
+`.lefthook.yaml` 时，直接运行：
 
 ```bash
-CZG_NO_AI=1 git commit
+CZG_NO_AI=0 node .report-foundry/commit/cli/commit.cjs
 ```
 
 不要在提交消息或 Pull Request 中添加 AI 署名尾注。

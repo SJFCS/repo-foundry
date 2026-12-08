@@ -65,8 +65,10 @@ scope. The canonical values live in `.report-foundry/commit/policy.cjs`.
   and czg, then commitlint validates the result.
 - `git commit -m ...` skips the interactive czg path but still runs commitlint.
 - commitlint also enforces scope ownership, gitmoji presence, and the subject length limit.
-- `CZG_DEBUG=1 git commit` prints the per-rule file matches, final context, and effective
-  `skipQuestions` immediately before czg starts.
+- The current LeFthook profile sets `CZG_DEBUG=1`, so `git commit` prints the per-rule file
+  matches, final context, and effective `skipQuestions` immediately before czg starts. After
+  changing the profile, use `CZG_DEBUG=1 node .report-foundry/commit/cli/commit.cjs` for a
+  one-off diagnostic.
 - `COMMITLINT_DEBUG=1 node .commitlintrc.cjs` prints the resolved context for the staged files.
 - `node --test .report-foundry/commit/tests` runs the commit pipeline tests.
 - `mise exec -- commitlint --edit <message-file>` validates a message without committing.
