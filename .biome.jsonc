@@ -2,8 +2,8 @@
   // Biome 负责 JavaScript、TypeScript、CSS、JSON、JSONC 和 YAML。
   // 配置放在仓库根目录，Biome、编辑器扩展和 Lefthook 会自动发现。
   //
-  // Markdown 由 Biome、zhfmt、markdownlint-cli2 顺序处理；MDX 由 Prettier 负责。
-  // 具体命令只在 .lefthook.yaml 中维护，避免多处配置漂移。
+  // Markdown 与 MDX 由 Prettier、zhfmt、markdownlint-cli2 顺序处理。
+  // 具体命令在 .lefthook.yaml 与 .mise.toml 中保持一致，避免多处配置漂移。
 
   "formatter": {
     "enabled": true,
@@ -18,8 +18,8 @@
     "rules": {
       // 保留 Biome 官方推荐规则。
       // YAML 专用规则目前仍在 nursery 组，必须显式启用。
-      // 严重级别沿用 Biome 默认值；如需让警告也阻止提交，
-      // 可在 biome check 后添加 --error-on-warnings。
+      // 严重级别沿用 Biome 默认值；Lefthook 和 mise 任务都附加 --error-on-warnings，
+      // 因此警告也会阻止提交或检查通过。
       "preset": "recommended",
       "nursery": {
         "noDuplicateMapKeys": "error",

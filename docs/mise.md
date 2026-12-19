@@ -55,6 +55,26 @@ mise install
 mise -E devops install
 ```
 
+## 格式化与检查
+
+仓库级格式化与检查由 mise 任务统一提供，输入范围为已跟踪文件及未被忽略的新增文件：
+
+```bash
+mise run format
+mise run lint
+```
+
+`mise run format` 按文件类型格式化并自动修复可修复问题，`mise run lint` 只检查、不修改文件。
+两个入口都按文件类型拆成子任务，可按需单独运行：
+
+```bash
+mise run format:markdown
+mise run lint:biome
+```
+
+Lefthook 的暂存文件钩子复用同一组命令和参数；调整格式化或检查规则时，应同步修改 `.mise.toml`
+与 `.lefthook.yaml`。
+
 ## Vale 样式同步
 
 Vale 本体由 mise 管理，Elastic 和 TechTerms 包则通过 `vale sync` 安装到 `.vale/styles/`。

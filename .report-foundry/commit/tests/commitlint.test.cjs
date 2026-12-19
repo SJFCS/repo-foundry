@@ -16,7 +16,7 @@ const {
 const { prepareContext, serializeContext } = require("../core/workflow.cjs");
 
 test("typeMode controls which types appear in the prompt", () => {
-  const files = ["docs/guide.md", "package.json"];
+  const files = ["content/docs/guide.mdx", "package.json"];
   const matched = createCzgPrompt(
     policy,
     prepareContext({ policy, files, env: { CZG_TYPE_MODE: "matched" } }),
@@ -34,6 +34,7 @@ test("typeMode controls which types appear in the prompt", () => {
     all.types.map(({ value }) => value),
     policy.types.map(({ value }) => value),
   );
+  assert.ok(all.types.every(({ emoji }) => typeof emoji === "string"));
   assert.deepEqual(
     matched.scopeOverrides.docs.map(({ value }) => value),
     ["docs"],
@@ -49,7 +50,7 @@ test("typeMode all still skips type when only one type matched", () => {
     policy,
     prepareContext({
       policy,
-      files: ["docs/guide.md"],
+      files: ["content/docs/guide.mdx"],
       env: { CZG_TYPE_MODE: "all" },
     }),
   );
@@ -105,7 +106,7 @@ test("scope prompt follows the selected type", () => {
     policy,
     prepareContext({
       policy,
-      files: ["docs/guide.md", "package.json"],
+      files: ["content/docs/guide.mdx", "package.json"],
       env: {},
     }),
   );
@@ -122,7 +123,7 @@ test("scope menu keeps skip and custom below a selected scope", () => {
     policy,
     prepareContext({
       policy,
-      files: [".report-foundry/commit/cli/commit.cjs"],
+      files: ["app/page.tsx"],
       env: {
         CZG_TYPE: "fix",
         CZG_AI_MANUAL_SCOPE: "1",
@@ -130,14 +131,14 @@ test("scope menu keeps skip and custom below a selected scope", () => {
     }),
   );
 
-  assert.equal(prompt.defaultScope, "🤖 哈哈哈");
+  assert.equal(prompt.defaultScope, "site");
   assert.equal(prompt.customScopesAlign, "bottom");
 });
 
 test("manual scope keeps a path-rule scope in the selected type menu", () => {
   const context = prepareContext({
     policy,
-    files: [".report-foundry/commit/cli/commit.cjs"],
+    files: ["app/page.tsx"],
     env: {
       CZG_TYPE: "fix",
       CZG_AI_MANUAL_SCOPE: "1",
@@ -145,27 +146,22 @@ test("manual scope keeps a path-rule scope in the selected type menu", () => {
   });
   const prompt = createCzgPrompt(policy, context);
 
-  assert.equal(prompt.defaultScope, "🤖 哈哈哈");
-  assert.deepEqual(
-    prompt.scopeOverrides.fix.map(({ value }) => value),
-    ["🤖 哈哈哈"],
-  );
+  assert.equal(prompt.defaultScope, "site");
+  assert.deepEqual(prompt.scopeOverrides.fix, ["site"]);
 });
 
 test("commitlint rejects scopes owned by another type and keeps custom scopes", () => {
   const context = prepareContext({
     policy,
-    files: ["docs/guide.md", ".report-foundry/commit/cli/commit.cjs"],
+    files: ["content/docs/guide.mdx", ".report-foundry/commit/cli/commit.cjs"],
     env: {},
   });
 
-  assert.deepEqual(validateScopeForType({ type: "fix", scope: "design" }, policy, context), [
+  assert.deepEqual(validateScopeForType({ type: "fix", scope: "docs" }, policy, context), [
     false,
-    'scope "design" does not belong to type "fix"',
+    'scope "docs" does not belong to type "fix"',
   ]);
-  assert.deepEqual(validateScopeForType({ type: "fix", scope: "🤖 哈哈哈" }, policy, context), [
-    true,
-  ]);
+  assert.deepEqual(validateScopeForType({ type: "fix", scope: "site" }, policy, context), [true]);
   assert.deepEqual(validateScopeForType({ type: "fix", scope: "custom" }, policy, context), [true]);
 });
 
@@ -176,6 +172,16 @@ test("commitlint enforces the gitmoji and subject length", () => {
   ]);
   assert.deepEqual(validateSubjectEmoji({ type: "fix", subject: "🐛 adjust layout" }, policy), [
     true,
+  ]);
+  assert.deepEqual(validateSubjectEmoji({ type: "chore", subject: "🔧 bump to v0.1.1" }, policy), [
+    true,
+  ]);
+  assert.deepEqual(validateSubjectEmoji({ type: "chore", subject: "🎉 bump to v0.1.1" }, policy), [
+    true,
+  ]);
+  assert.deepEqual(validateSubjectEmoji({ type: "chore", subject: "✨ bump to v0.1.1" }, policy), [
+    false,
+    'subject must start with "🔧" or "🎉" for type "chore"',
   ]);
   assert.deepEqual(
     validateSubjectLength({ type: "fix", subject: `🐛 ${"x".repeat(66)}` }, policy),
@@ -190,7 +196,7 @@ test("commitlint enforces the gitmoji and subject length", () => {
 test("commitlint config registers the policy plugin", () => {
   const context = prepareContext({
     policy,
-    files: ["docs/guide.md", ".report-foundry/commit/cli/commit.cjs"],
+    files: ["content/docs/guide.mdx", ".report-foundry/commit/cli/commit.cjs"],
     env: {},
   });
   const config = createCommitlintConfig(policy, createCzgPrompt(policy, context), context);
@@ -198,9 +204,9 @@ test("commitlint config registers the policy plugin", () => {
 
   assert.equal(config.rules["czg-scope-type"][0], 2);
   assert.equal(typeof plugin["czg-scope-type"], "function");
-  assert.deepEqual(plugin["czg-scope-type"]({ type: "fix", scope: "design" }), [
+  assert.deepEqual(plugin["czg-scope-type"]({ type: "fix", scope: "docs" }), [
     false,
-    'scope "design" does not belong to type "fix"',
+    'scope "docs" does not belong to type "fix"',
   ]);
 });
 

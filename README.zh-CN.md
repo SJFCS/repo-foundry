@@ -52,6 +52,8 @@ mise run setup
 和 Vale；随后同步 Elastic、TechTerms 两个 Vale 包，注册 Lefthook 钩子，并把当前仓库的
 Git 编辑器设为 `cat`。存在 `devops` 环境配置时一并安装其中的工具。
 
+初始化完成后，可运行 `mise run format` 格式化仓库文件，或运行 `mise run lint` 执行只读检查。
+
 ## 提交规范
 
 仓库统一使用 Conventional Commits，并把 gitmoji 放在类型之后：
@@ -175,6 +177,6 @@ repo-foundry 的流程设计参考了许多开源项目和公开规范。
 - 环境与钩子：mise、Lefthook、Prek、Gitleaks、git-cliff、GitHub CLI。
 - 提交链路：czg、cz-git、commitlint、Node.js。
 - 格式化与检查：Biome、Prettier、markdownlint-cli2、Vale、zhfmt、Lychee、Taplo、Ruff、
-  shfmt、ShellCheck、Terraform、goimports、kubeconform。
+  shfmt、ShellCheck、Terraform、goimports。
 
 感谢这些项目的维护者和贡献者。

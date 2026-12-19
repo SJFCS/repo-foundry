@@ -49,85 +49,34 @@ pre-commit:
         parallel: true
         jobs:
           # ------------------------------------------------------
-          # JavaScript / TypeScript / CSS / JSON / YAML / Markdown / MDX(biom2.7)
+          # JavaScript / TypeScript / CSS / JSON / YAML
           # ------------------------------------------------------
           - name: biome
             glob: "*.{js,jsx,ts,tsx,mjs,cjs,css,scss,json,jsonc,yaml,yml}"
             stage_fixed: true
-            run: mise exec -- biome check --write {staged_files}
+            run: mise exec -- biome check --write --reporter=concise --error-on-warnings {staged_files}
 
           # ------------------------------------------------------
-          # Kubernetes Manifest
-          # ------------------------------------------------------
-          - name: kubeconform
-            # 只检查，不修改文件
-            glob: "*.{yaml,yml}"
-            run: |
-              set --
-              for file in {staged_files}; do
-                if awk '
-                  /^[[:space:]]*apiVersion:[[:space:]]*[^[:space:]]/ {
-                    api = 1
-                  }
-                  /^[[:space:]]*kind:[[:space:]]*[^[:space:]]/ {
-                    kind = 1
-                  }
-                  END {
-                    exit !(api && kind)
-                  }
-                ' "$file"; then
-                  set -- "$@" "$file"
-                fi
-              done
-
-              if [ "$#" -gt 0 ]; then
-                mise exec -- kubeconform \
-                  -strict \
-                  -summary \
-                  -ignore-missing-schemas \
-                  -cache "${XDG_CACHE_HOME:-$HOME/.cache}/kubeconform" \
-                  "$@"
-              fi
-
-          # ------------------------------------------------------
-          # MDX
-          # ------------------------------------------------------
-          - name: mdx
-            glob: "*.mdx"
-            group:
-              jobs:
-                - name: mdx-format
-                  stage_fixed: true
-                  run: mise exec -- prettier --write {staged_files}
-                - name: markdown-linkcheck
-                  interactive: true
-                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
-
-          # ------------------------------------------------------
-          # Markdown
+          # Markdown / MDX
           # ------------------------------------------------------
           - name: markdown
-            glob: "*.md"
+            glob: "*.{md,mdx}"
             group:
               jobs:
-                - name: markdown-format
+                - name: format
                   stage_fixed: true
-                  run: mise exec -- biome check --write {staged_files}
-
+                  run: mise exec -- prettier --write {staged_files}
                 - name: zhfmt
                   stage_fixed: true
                   run: mise exec -- zhfmt {staged_files}
-
                 - name: markdown-lint
                   stage_fixed: true
                   run: mise exec -- markdownlint-cli2 --fix {staged_files}
-
                 - name: markdown-vale
                   run: mise exec -- vale --no-global {staged_files}
-
                 - name: markdown-linkcheck
                   interactive: true
-                  run: mise exec -- lychee --suggest {staged_files}
+                  run: mise exec -- lychee --config .lychee.toml --suggest {staged_files}
 
           # ------------------------------------------------------
           # Go
@@ -191,6 +140,7 @@ pre-commit:
 prepare-commit-msg:
   commands:
     czg:
+      # LEFTHOOK_EXCLUDE=czg git commit --amend --no-edit
       interactive: true
       env:
         # 0：紧凑模式；1：输出诊断，并在前置 type 选择器展示规则和文件详情
@@ -205,7 +155,7 @@ prepare-commit-msg:
         # 0：采用 AI 从路径匹配 type 中选择；1：AI 前使用前置选择器人工确认 type
         CZG_AI_MANUAL_TYPE: "1"
         # 0：采用 AI 选择的 scope；1：仍保留 scope 人工选择
-        CZG_AI_MANUAL_SCOPE: "1"
+        CZG_AI_MANUAL_SCOPE: "0"
       run: |
         # git commit -m/-F 跳过 czg
 

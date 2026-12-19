@@ -57,6 +57,9 @@ GitHub CLI, and Vale. It then syncs the Elastic and TechTerms Vale packages, reg
 Lefthook hooks, and sets the repository-local Git editor to `cat`. When a `devops` environment is
 configured, it also installs that environment's tools.
 
+After initialization, run `mise run format` to format repository files, or `mise run lint` to run
+the same checks without modifying files.
+
 ## Commit convention
 
 The repository uses Conventional Commits with the gitmoji after the type:
@@ -186,6 +189,6 @@ repo-foundry's workflow design draws on many open-source projects and public spe
 - Environment and hooks: mise, Lefthook, Prek, Gitleaks, git-cliff, GitHub CLI.
 - Commit pipeline: czg, cz-git, commitlint, Node.js.
 - Formatting and checks: Biome, Prettier, markdownlint-cli2, Vale, zhfmt, Lychee, Taplo, Ruff,
-  shfmt, ShellCheck, Terraform, goimports, kubeconform.
+  shfmt, ShellCheck, Terraform, goimports.
 
 Thanks to the maintainers and contributors of these projects.
